@@ -48,14 +48,18 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         rewriter.visit_block_mut(&mut f.block);
     }
 
-    let undefined_decls: Vec<TokenStream2> = owned_fns
+    let undefined_decls: Vec<TokenStream2> = match owned_fns
         .iter()
         .map(|f| {
             let name = &f.sig.ident;
-            let ty = parser_type(f);
-            quote_spanned! { f.sig.ident.span() => let mut #name: SettableParser<#ty> = SettableParser::undefined(); }
+            let ty = parser_type(f)?;
+            Ok(quote_spanned! { f.sig.ident.span() => let mut #name: SettableParser<#ty> = SettableParser::undefined(); })
         })
-        .collect();
+        .collect::<syn::Result<Vec<_>>>()
+    {
+        Ok(v) => v,
+        Err(err) => return err.to_compile_error(),
+    };
 
     let set_calls: Vec<TokenStream2> = owned_fns
         .iter()
@@ -80,18 +84,22 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
     // is only ever exposed through `.borrow()` (a `SettableParserRef`, resolved via `Weak`
     // upgrade back to the one shared `RefCell` — already pointer-stable at the leaf, see
     // `SettableParserRef::children()`), so this treatment is deliberately scoped to `start` alone.
-    let field_decls: Vec<TokenStream2> = owned_fns
+    let field_decls: Vec<TokenStream2> = match owned_fns
         .iter()
         .map(|f| {
             let name = &f.sig.ident;
-            let ty = parser_type(f);
-            if name == "start" {
+            let ty = parser_type(f)?;
+            Ok(if name == "start" {
                 quote_spanned! { f.sig.ident.span() => #name: std::rc::Rc<SettableParser<#ty>> }
             } else {
                 quote_spanned! { f.sig.ident.span() => #name: SettableParser<#ty> }
-            }
+            })
         })
-        .collect();
+        .collect::<syn::Result<Vec<_>>>()
+    {
+        Ok(v) => v,
+        Err(err) => return err.to_compile_error(),
+    };
 
     let field_inits: Vec<TokenStream2> = owned_fns
         .iter()
@@ -109,22 +117,29 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         .iter()
         .find(|f| f.sig.ident == "start")
         .expect("#[grammar] requires a fn start() rule");
-    let start_type = parser_type(start_fn);
+    let start_type = match parser_type(start_fn) {
+        Ok(t) => t,
+        Err(err) => return err.to_compile_error(),
+    };
 
-    let public_parsers: Vec<TokenStream2> = owned_fns
+    let public_parsers: Vec<TokenStream2> = match owned_fns
         .iter()
         .filter(|f| matches!(f.vis, syn::Visibility::Public(_)))
         .map(|f| {
             let name = &f.sig.ident;
-            let ty = parser_type(f);
+            let ty = parser_type(f)?;
             let fvis = &f.vis;
-            quote! {
+            Ok(quote! {
                 #fvis fn #name(&self) -> SettableParserRef<#ty> {
                     self.#name.borrow()
                 }
-            }
+            })
         })
-        .collect();
+        .collect::<syn::Result<Vec<_>>>()
+    {
+        Ok(v) => v,
+        Err(err) => return err.to_compile_error(),
+    };
 
     let output = quote! {
         #[derive(Debug)]
@@ -173,34 +188,37 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
     output
 }
 
-fn parser_type(f: &syn::ItemFn) -> &syn::Type {
+fn parser_type(f: &syn::ItemFn) -> syn::Result<&syn::Type> {
+    // On error, span the offending node (the return type, or the signature) so the diagnostic
+    // points at the rule itself rather than at the `#[grammar]` attribute the macro expands from.
     let ty = match &f.sig.output {
         syn::ReturnType::Type(_, ty) => ty,
-        syn::ReturnType::Default => panic!("grammar rule must have a return type"),
+        syn::ReturnType::Default => {
+            return Err(syn::Error::new_spanned(
+                &f.sig,
+                "grammar rule must have a return type of `impl Parser<T>`",
+            ));
+        }
     };
-    // ty is &Box<Type> — now drill into impl Parser<T>
-
-    // 1. Unwrap Box<Type> → Type::ImplTrait
-    let impl_trait = match ty.as_ref() {
-        syn::Type::ImplTrait(it) => it,
-        _ => panic!("return type must be impl Parser<T>"),
-    };
-
-    // 2. Find the Parser<T> bound in the + separated bounds list
-    for bound in &impl_trait.bounds {
-        if let syn::TypeParamBound::Trait(tb) = bound {
-            let seg = tb.path.segments.last().unwrap();
-            if seg.ident == "Parser" {
-                // 3. Extract T from the angle brackets
-                if let syn::PathArguments::AngleBracketed(args) = &seg.arguments
+    // ty is &Box<Type> — drill into impl Parser<T>: unwrap Type::ImplTrait, find the Parser<T>
+    // bound in the `+`-separated list, and extract T from its angle brackets.
+    if let syn::Type::ImplTrait(impl_trait) = ty.as_ref() {
+        for bound in &impl_trait.bounds {
+            if let syn::TypeParamBound::Trait(tb) = bound {
+                let seg = tb.path.segments.last().unwrap();
+                if seg.ident == "Parser"
+                    && let syn::PathArguments::AngleBracketed(args) = &seg.arguments
                     && let Some(syn::GenericArgument::Type(t)) = args.args.first()
                 {
-                    return t;
+                    return Ok(t);
                 }
             }
         }
     }
-    panic!("return type must be impl Parser<T>")
+    Err(syn::Error::new_spanned(
+        ty,
+        "grammar rule return type must be `impl Parser<T>`",
+    ))
 }
 
 struct ParserCallRewriter {
