@@ -7,7 +7,7 @@ upstream fixes and features go in, in upstream order.
 
 - One box is one Rust commit, unless the item says otherwise. Tick the box in the same commit.
 - Todd writes the code from hints; Claude reviews it.
-- An item is done when its tests are in and `cargo test --workspace` and clippy are clean.
+- An item is done when its tests are in and `just ci` passes.
 - **Reproduced** means the bug was triggered in our code on 2026-12-16. Start those items with a
   failing test.
 - Read an upstream commit with `git show <sha>` in `~/code/dart/dart-petitparser`. That clone stays at
