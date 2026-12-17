@@ -20,6 +20,22 @@ pre-existing `type` → `pascal_type` rename (a Rust keyword collision, not a tr
 the resolution mechanics that make renaming necessary are the same). Fixed by renaming the rule
 to `pascal_constant` in `tests/example-grammars/pascal.rs`, mirroring `pascal_type`.
 
+The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is pinned to `ca5b73a`
+(2026-02-15, detached HEAD), the last Prolog change before upstream's August 2026 rework. It
+depends on `petitparser ^7.0.0`, matching the core pin above; the later `v7.3.0` needs
+`petitparser ^7.3.0` and Dart 3.14 (3.14.3 is installed here since 2026-12-16). For the Prolog
+port, also read `git show v7.3.0:lib/src/prolog/parser.dart`: it merges grammar and parser into one
+typed definition (closer to `#[grammar]`) and clears the variable scope at the *start* of each
+rule/query, where `ca5b73a` clears it only after a complete rule, so variables can leak between
+queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progress; see
+"Porting 7.0.2 → 7.3.0" below.
+
+## Porting 7.0.2 → 7.3.0 (started 2026-12-16)
+The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
+at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
+the upstream commits in upstream order, one Rust commit per item. Keep the dart clone at `v7.0.2`
+until the list is done.
+
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
 - Give type signatures, key gotchas, and design rationale

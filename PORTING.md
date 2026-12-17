@@ -1,0 +1,128 @@
+# Porting plan: Prolog and dart-petitparser 7.3.0
+
+Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
+upstream fixes and features go in, in upstream order.
+
+## How we work
+
+- One box is one Rust commit, unless the item says otherwise. Tick the box in the same commit.
+- Todd writes the code from hints; Claude reviews it.
+- An item is done when its tests are in and `cargo test --workspace` and clippy are clean.
+- **Reproduced** means the bug was triggered in our code on 2026-12-16. Start those items with a
+  failing test.
+- Read an upstream commit with `git show <sha>` in `~/code/dart/dart-petitparser`. That clone stays at
+  `v7.0.2` until Step 2 is done.
+
+## Step 1: Prolog
+
+The source is `dart-petitparser-examples` at `ca5b73a`, which has 19 tests. All are
+translated; the 8 evaluator tests are in `evaluator_tests.rs`.
+
+### Types and grammar
+
+- [x] Types: `Variable`, `Node`, `Term`, `Rule`, `Bindings`
+  - `Variable` has an `id` and a `name`. Equality uses the name; bindings use the id.
+- [x] `Display` for terms, rules and the database
+- [x] Grammar in `parser.rs`; delete `grammar.rs`
+  - Use `any()` with `star_lazy` for `/* */` comments, as 7.3.0 does. The pinned version rejects
+    `/* c */ foo.`
+- [x] Variable numbering, once per rule
+  - The same name shares an id within a rule, each `_` gets a new id, and ids are never reused.
+  - The `numbering_*` tests check the ids directly, since printed output can't show them.
+- [x] Number the goal once per query, in the public `Database::query` only
+- [x] `database` tests (5) and `term` tests (4), not counting the linter tests
+- [x] Linter tests (2)
+  - `database_linter` is `#[ignore]`d: the optional `:-` part triggers a false `NullableRepeater`
+    report. Turn it on with the `SkipParser` fix under "Our own bugs".
+
+### Evaluator
+
+- [x] `match_node` and `substitute`
+- [x] `merge_bindings`
+- [x] `query` for the database, rules and terms, including `true` and `,`
+- [x] Forrester family tests (7)
+- [x] Einstein puzzle test (1)
+
+## Step 2: Port 7.0.2 to 7.3.0
+
+About 25 of the 104 upstream commits matter to us. They are grouped where one Rust commit covers
+several.
+
+### Parsers
+
+- [ ] `c926f64` Real string parsers
+  - Reproduced: a custom message is lost on short input, `string_ignore_case("İ")` can't match itself,
+    and equal `string()`s are never linted as duplicates.
+- [ ] `208ec79`, `16a6121` Regression tests for character ranges
+  - Tests only. We don't merge ranges, so neither bug exists here.
+
+### Equality, repeaters and analysis
+
+- [ ] `97be055`, `34f2476` Compare parsers by remembering pairs
+  - Reproduced: two different parsers are reported as equal.
+- [ ] `40737ff` Non-consuming separated repeaters, and `newline` equality
+  - Reproduced: the repeater loops forever when neither the element nor the separator consumes input.
+    `newline` parsers with different messages compare equal.
+- [ ] `853519b` `range_ci`
+- [ ] `a57b1ad` Linter and path fixes
+  - Reproduced: `NestedChoice` skips the last alternative, and separated repeaters cause false
+    `LeftRecursion` reports. Also makes `find_path` breadth-first.
+- [ ] `59edf43` Start-position checks and cycle sets
+  - Reproduced: `.input()` panics when the start is past the end. Also covers lazy and greedy
+    repeaters in the analyzer.
+- [ ] `114f3fb` `only_if` equality, builder reuse and `UnusedResult`
+  - Reproduced: `only_if` ignores its message when compared, and building a cloned
+    `ExpressionBuilder` breaks the first parser.
+
+### Expressions
+
+- [ ] `0bad1ef`, `3f1f8ab`, `e7c4113` Prefix operators after infix ones
+  - The largest item, likely several commits. Reproduced: `2^-2` stops after the `2` when minus is in a
+    lower-precedence group. Also moves `wrapper` to `ExpressionBuilder`.
+
+### Performance
+
+- [ ] `0e2638e`, `95bdf84` Fewer allocations in repeaters, faster line and column lookup
+  - Run the benchmarks first, and skip these if they show no gain.
+
+### Locations and lints
+
+- [ ] `0c8dfc5`, `200747c` Locations on `Context` and `Token`, plus `Token::map`
+- [ ] `5c98d74`, `2f6a94c` `ShadowedChoice` and `UnmergedCharacterChoice` lints
+- [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
+  `UnusedResult`
+  - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
+
+### Finish
+
+- [ ] `0b798c8`, `9e87047`, `bc2ebaf`, `319fdd9` Port any tests we're missing
+- [ ] Move the Dart clone to `v7.3.0` and update CLAUDE.md
+
+## Our own bugs
+
+These are not upstream bugs. Both were reproduced and can be fixed at any point.
+
+- [ ] Treat `SkipParser` as a sequence in the analyzer
+  - `expr.skip('(', ')')` in a recursive rule is falsely reported as `LeftRecursion`, and
+    `p.skip_left(q).opt()` as `NullableRepeater`. Best done before `a57b1ad`, which changes the same
+    code.
+- [ ] Fold Unicode case in `char_ci` and `pattern_ci`
+  - Ours fold ASCII only, so `pattern_ci("ä")` rejects `Ä`. Fits well with `853519b`.
+
+## Decisions for Todd
+
+Three new upstream features need a yes or no. None of them blocks the work above.
+
+- [ ] `.then` (`8e76007`): builds typed sequences by chaining, alongside `seq!`
+- [ ] `Indent` (`30c1f12`, `71cb183`): parses indentation-based syntax. We never ported it, and it is
+  now stable upstream.
+- [ ] Streaming (`8c807d8` through `4c70d2f`): parses input that arrives in chunks. Upstream reworked
+  it several times, so port the final 7.3.0 form.
+
+## Not in this plan
+
+- **Blocked until we have `transformParser` and `copy`:** the debug tools (`747eccd`, `569376b`,
+  `13205cd`, `fa0d387`) and `optimize` (`7920c02`).
+- **Dart only:** the range optimizer (`6fe2a0d`, `e96a596`), `ref` and `resolve` (`3d793e2`, `999730f`,
+  `5487660`), and class modifiers (`5453720`, `f848cd0`).
+- **Nothing to port:** the docs, CI and test-layout commits.
