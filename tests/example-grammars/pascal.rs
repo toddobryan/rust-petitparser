@@ -55,9 +55,9 @@ where
     P: Parser<S> + Clone,
 {
     // `spacer` itself requires one-or-more whitespace/comment units (mirroring dart's
-    // `spacer()`); trimming must allow *zero* occurrences, so wrap it in `.star()` here
-    // rather than passing it directly.
-    p.trim_with(spacer.clone().star(), spacer.star())
+    // `spacer()`). Pass it bare: `trim_with` repeats each trimmer zero or more times, as
+    // dart's `TrimmingParser` does, so a `.star()` trimmer would panic.
+    p.trim_with(spacer.clone(), spacer)
 }
 
 fn token_str<S, P>(literal: &'static str, spacer: P) -> Rc<dyn Parser<String>>

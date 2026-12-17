@@ -7,3 +7,4 @@ pub mod map;
 pub mod only_if;
 pub mod pick;
 pub mod token;
+pub mod trim;

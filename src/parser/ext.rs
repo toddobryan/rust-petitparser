@@ -11,6 +11,7 @@ use crate::parser::action::map::MapParser;
 use crate::parser::action::only_if::OnlyIfParser;
 use crate::parser::action::pick::PickParser;
 use crate::parser::action::token::TokenParser;
+use crate::parser::action::trim::TrimmingParser;
 use crate::parser::character::whitespace;
 use crate::parser::combinator::lookahead::{AndParser, NotParser};
 use crate::parser::combinator::skip::SkipParser;
@@ -21,7 +22,7 @@ use crate::parser::repeater::greedy::GreedyRepeatingParser;
 use crate::parser::repeater::lazy::LazyRepeatingParser;
 use crate::parser::repeater::possessive::PossessiveRepeatingParser;
 use crate::parser::repeater::separated::{SeparatedList, SeparatedListRepeatingParser, Trailing};
-use crate::prelude::{any, seq, seq3};
+use crate::prelude::any;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -260,7 +261,7 @@ where
     }
 
     fn trim(self) -> impl Parser<T> {
-        self.trim_with(whitespace().star(), whitespace().star())
+        self.trim_with(whitespace(), whitespace())
     }
 
     fn trim_with<A, Aft, B, Bef>(self, before: B, after: A) -> impl Parser<T>
@@ -270,7 +271,11 @@ where
         Aft: Debug + 'static,
         Bef: Debug + 'static,
     {
-        seq!(before, self, after => |_, val, _| val)
+        TrimmingParser {
+            delegate: Rc::new(self),
+            before: Rc::new(before),
+            after: Rc::new(after),
+        }
     }
 
     fn and(self) -> impl Parser<T> {

@@ -95,6 +95,7 @@ pub enum ParserKind<'a> {
     Skip,
     Success(NeverEq),
     Token,
+    Trim,
     Undefined {
         message: &'a str,
     },

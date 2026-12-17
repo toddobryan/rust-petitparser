@@ -1,0 +1,73 @@
+use std::fmt::Debug;
+use std::rc::Rc;
+
+use crate::core::{
+    context::{Context, HasContext},
+    kind::ParserKind,
+    parser::{HasChildren, Parser},
+};
+
+#[derive(Clone, Debug)]
+pub struct TrimmingParser<T, Bef, Aft> {
+    pub delegate: Rc<dyn Parser<T>>,
+    pub before: Rc<dyn Parser<Bef>>,
+    pub after: Rc<dyn Parser<Aft>>,
+}
+
+impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> HasChildren
+    for TrimmingParser<T, Bef, Aft>
+{
+    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+        vec![
+            self.before.clone(),
+            self.delegate.clone(),
+            self.after.clone(),
+        ]
+    }
+
+    fn kind(&self) -> ParserKind<'_> {
+        ParserKind::Trim
+    }
+}
+
+impl<T, Bef, Aft> Parser<T> for TrimmingParser<T, Bef, Aft>
+where
+    T: Debug + 'static,
+    Bef: Debug + 'static,
+    Aft: Debug + 'static,
+{
+    fn parse_on(&self, context: &Context) -> crate::prelude::ParseResult<T> {
+        let pos_after_prefix = trim(self.before.as_ref(), context);
+        let result = self
+            .delegate
+            .parse_on(&context.with_position(pos_after_prefix))?;
+        let end_pos = trim(self.after.as_ref(), &result.context);
+        result.context.success_with_position(result.value, end_pos)
+    }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        let pos_after_prefix = trim(self.before.as_ref(), context);
+        let pos_after_delegate = self
+            .delegate
+            .fast_parse_on(&context.with_position(pos_after_prefix))?;
+        Some(trim(
+            self.after.as_ref(),
+            &context.with_position(pos_after_delegate),
+        ))
+    }
+}
+
+fn trim<X: 'static>(parser: &dyn Parser<X>, context: &Context) -> usize {
+    let mut pos = context.position;
+    loop {
+        match parser.fast_parse_on(&context.with_position(pos)) {
+            None => {
+                break pos;
+            }
+            Some(new_pos) => {
+                assert!(pos < new_pos, "{:?} must consume input", parser);
+                pos = new_pos;
+            }
+        }
+    }
+}

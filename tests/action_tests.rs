@@ -244,13 +244,36 @@ fn trim_test() {
     assert_success!(p, "  hello  ", "hello");
 }
 
+// Ported from dart's parser_action_test.dart 'trim' group. trim_with repeats
+// each trimming parser until it fails, zero or more times (issue #1), so the
+// trimmers are passed bare, without .star().
+#[gtest]
+fn trim_default() {
+    let p = char('a').trim();
+    assert_success!(p, "a", 'a');
+    assert_success!(p, " a", 'a');
+    assert_success!(p, "a ", 'a');
+    assert_success!(p, " a ", 'a');
+    assert_success!(p, "  a", 'a');
+    assert_success!(p, "a  ", 'a');
+    assert_success!(p, "  a  ", 'a');
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
+    assert_failure!(p, " b", "expected 'a', but found 'b'", 1);
+    assert_failure!(p, "  b", "expected 'a', but found 'b'", 2);
+}
+
 #[gtest]
 fn trim_with_custom_both_sides() {
-    let p = char('a').trim_with(char('*').star(), char('*').star());
-    assert_success!(p, "a", 'a', 1);
-    assert_success!(p, "*a", 'a', 2);
-    assert_success!(p, "*a*", 'a', 3);
-    assert_success!(p, "**a**", 'a', 5);
+    let p = char('a').trim_with(char('*'), char('*'));
+    assert_success!(p, "a", 'a');
+    assert_success!(p, "*a", 'a');
+    assert_success!(p, "a*", 'a');
+    assert_success!(p, "*a*", 'a');
+    assert_success!(p, "**a", 'a');
+    assert_success!(p, "a**", 'a');
+    assert_success!(p, "**a**", 'a');
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
     assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
     assert_failure!(p, "*b", "expected 'a', but found 'b'", 1);
     assert_failure!(p, "**b", "expected 'a', but found 'b'", 2);
@@ -258,15 +281,46 @@ fn trim_with_custom_both_sides() {
 
 #[gtest]
 fn trim_with_distinct_left_and_right() {
-    let p = char('a').trim_with(char('*').star(), char('#').star());
-    assert_success!(p, "a", 'a', 1);
-    assert_success!(p, "*a", 'a', 2);
-    assert_success!(p, "a#", 'a', 2);
-    assert_success!(p, "*a#", 'a', 3);
-    assert_success!(p, "**a##", 'a', 5);
+    let p = char('a').trim_with(char('*'), char('#'));
+    assert_success!(p, "a", 'a');
+    assert_success!(p, "*a", 'a');
+    assert_success!(p, "a#", 'a');
+    assert_success!(p, "*a#", 'a');
+    assert_success!(p, "**a", 'a');
+    assert_success!(p, "a##", 'a');
+    assert_success!(p, "**a##", 'a');
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
     assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
     assert_failure!(p, "*b", "expected 'a', but found 'b'", 1);
     assert_failure!(p, "**b", "expected 'a', but found 'b'", 2);
+    assert_failure!(p, "#a", "expected 'a', but found '#'", 0);
+    // The right trimmer is '#', so a trailing '*' is left unconsumed.
+    assert_success!(p, "a*", 'a', 1);
+}
+
+// The table from issue #1.
+#[gtest]
+fn trim_with_issue_1_table() {
+    let p = digit().trim_with(char('*'), char('*')).end();
+    assert_success!(p, "1", '1');
+    assert_success!(p, "*1*", '1');
+    assert_success!(p, "**1**", '1');
+}
+
+// Like dart's TrimmingParser, a trimmer that succeeds without consuming input
+// would loop forever, so it must panic instead.
+#[gtest]
+#[should_panic(expected = "must consume input")]
+fn trim_with_non_consuming_trimmer_panics_in_parse_on() {
+    let p = char('a').trim_with(epsilon(), epsilon());
+    let _ = p.parse("a");
+}
+
+#[gtest]
+#[should_panic(expected = "must consume input")]
+fn trim_with_non_consuming_trimmer_panics_in_fast_parse_on() {
+    let p = char('a').trim_with(epsilon(), epsilon());
+    let _ = p.fast_parse_on(&Context::new("a", 0));
 }
 
 #[gtest]

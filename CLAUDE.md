@@ -80,6 +80,7 @@ src/
       only_if.rs  - OnlyIfParser (predicate gate on success value)
       flat_map.rs - FlatMapParser (monadic bind: value → next parser)
       constant.rs - ConstantParser<T,V> (.constant(value) — replace matched value with a clone, V: Clone)
+      trim.rs     - TrimmingParser<T,Bef,Aft> (trim/trim_with: repeat each trimmer zero or more times)
     repeater/
       possessive.rs  - PossessiveRepeatingParser<T> { min, max }
       separated.rs   - SeparatedRepeatingParser (rep_sep/star_sep/plus_sep)
@@ -280,7 +281,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 704 tests passing (2026-12-16) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 712 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -309,8 +310,16 @@ hit the compiler error cold):
   `Seq10`+ needed yet (max real usage so far is `seq8`).
 - `map`, `flat_map`, `rep`, `times`, `star`, `plus`, `opt`, `token`, `trim`, `trim_with(before, after)`,
   `input`, `all_matches`. `trim_with` is `trim()`'s generalization to caller-supplied delimiter
-  parsers (`seq3(before, self, after).map(|(_, val, _)| val)`, requires `Bef: Debug, Aft: Debug`) —
-  added for Pascal's `spacer()`-based token trimming (dart's `.trim([custom])`).
+  parsers (dart's `.trim(left, right)`), built as its own `TrimmingParser<T, Bef, Aft>`
+  (`src/parser/action/trim.rs`, `ParserKind::Trim`), a port of dart's `TrimmingParser`. Each
+  trimmer is repeated until it fails, zero or more times, and runs only through `fast_parse_on`
+  (its values are never built, even on the slow path); a trimmer that succeeds without consuming
+  panics with "must consume input", as dart asserts. So pass a bare trimmer (`char('*')`,
+  `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
+  replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
+  the example grammars had worked around by passing `.star()` trimmers. The analyzer doesn't yet
+  treat `Trim` as a sequence (same gap as `Skip`, see PORTING.md); when it does, the trimmers must
+  count as optional, not as required sequence parts.
 - `only_if`, `only_if_with_message`, `only_if_with_factory`
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
@@ -974,14 +983,14 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       static `const KEYWORDS: &[&str]` of the 36 keywords actually used in the grammar (grepped
       from `grammar.dart`), checked by a plain `is_keyword()` — no need to replicate the stateful
       collection trick.
-    - **Gotcha (the one real bug during porting):** `spacer()` itself is `.plus()` (one-or-more
-      whitespace/comment units, matching dart exactly), but dart's `TrimmingParser.trim(spacer)`
-      loops it internally so the *trim* is effectively zero-or-more even though a single
-      application of `spacer()` requires ≥1. Our `trim_with` has no such internal loop, so
-      `token_parser` must pass `spacer.star()` (not bare `spacer`) as both delimiters — passing
-      the bare rule made every token require leading/trailing whitespace, breaking anything
-      without it (e.g. `program foo;` with no space before `foo`... actually *any* token at the
-      very start of input, since there's nothing to trim there at all).
+    - **Gotcha (the one real bug during porting), since fixed at the root:** `spacer()` itself is
+      `.plus()` (one-or-more whitespace/comment units, matching dart exactly), but dart's
+      `TrimmingParser.trim(spacer)` loops it internally so the *trim* is effectively
+      zero-or-more even though a single application of `spacer()` requires ≥1. Our `trim_with`
+      originally had no such loop, so `token_parser` passed `spacer.star()` as a workaround (the
+      bare rule made every token require leading/trailing whitespace). `trim_with` now loops like
+      dart's (issue #1), so `token_parser` passes bare `spacer` again — a `.star()` trimmer would
+      now panic with "must consume input".
     - `statement()`'s relational-operator choice (`<, <=, =, <>, >=, >, in`) is ported in dart's
       exact (PEG-ordered, `<` before `<=`) order — for input `<=` this would wrongly match just
       `<` and backtrack out the whole optional relational clause. This is a latent bug inherited

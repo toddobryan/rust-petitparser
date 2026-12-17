@@ -43,7 +43,7 @@ where
     S: Debug + 'static,
     P: Parser<S> + Clone,
 {
-    p.trim_with(spacer.clone().star(), spacer.star())
+    p.trim_with(spacer.clone(), spacer)
 }
 
 fn token_str<S, P>(literal: &'static str, spacer: P) -> impl Parser<()>
@@ -250,19 +250,19 @@ pub mod smalltalk_grammar {
 
     pub fn true_literal() -> impl Parser<Literal> {
         seq!(string("true"), word().not())
-            .trim_with(spacer().star(), spacer().star())
+            .trim_with(spacer(), spacer())
             .map(|_| Literal::Bool(true))
     }
 
     pub fn false_literal() -> impl Parser<Literal> {
         seq!(string("false"), word().not())
-            .trim_with(spacer().star(), spacer().star())
+            .trim_with(spacer(), spacer())
             .map(|_| Literal::Bool(false))
     }
 
     pub fn nil_literal() -> impl Parser<Literal> {
         seq!(string("nil"), word().not())
-            .trim_with(spacer().star(), spacer().star())
+            .trim_with(spacer(), spacer())
             .map(|_| Literal::Nil)
     }
 

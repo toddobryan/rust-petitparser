@@ -10,7 +10,7 @@ where
     S: Debug + 'static,
     P: Parser<S> + Clone,
 {
-    p.trim_with(spacer.clone().star(), spacer.star())
+    p.trim_with(spacer.clone(), spacer)
 }
 
 fn token_str<S, P>(literal: &'static str, spacer: P) -> impl Parser<()>
