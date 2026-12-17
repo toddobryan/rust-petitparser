@@ -4,6 +4,7 @@ mod expr;
 mod json;
 mod math;
 mod pascal;
+mod prolog;
 mod smalltalk;
 mod tabular;
 mod uri;
