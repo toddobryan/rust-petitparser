@@ -361,6 +361,91 @@ fn multiple_pattern_ci() {
     );
 }
 
+/// Checks that `p` accepts every char in `accept` and rejects every char in `reject`, failing
+/// with `expected {description}, but found {c:?}`.
+fn check_chars<P: Parser<char>>(p: &P, description: &str, accept: &[char], reject: &[char]) {
+    for &c in accept {
+        let input = c.to_string();
+        assert_success!(p, &input, c, 1);
+    }
+    for &c in reject {
+        let input = c.to_string();
+        let message = format!("expected {description}, but found {c:?}");
+        assert_failure!(p, &input, message.as_str(), 0);
+    }
+}
+
+// Upstream 208ec79: merging sorted ranges took the later range's stop even when that range sat
+// inside the running one, so `a-ec-d` shrank to `a-d`. We don't merge ranges, so these pass.
+
+#[gtest]
+fn contained_range() {
+    check_chars(
+        &pattern("a-ec-d"),
+        "[a-ec-d]",
+        &['a', 'b', 'c', 'd', 'e'],
+        &['f'],
+    );
+}
+
+#[gtest]
+fn contained_range_negated() {
+    check_chars(
+        &pattern("^a-ec-d"),
+        "[^a-ec-d]",
+        &['f'],
+        &['a', 'b', 'c', 'd', 'e'],
+    );
+}
+
+// Upstream 16a6121: `pattern(..., ignoreCase: true)` changed the case of the pattern text before
+// parsing it, so a range crossing a case boundary (`[-b` became `[-B`) inverted, and a range
+// spanning both cases (`A-z`) lost its non-letters. We keep the ranges as written and fold the
+// input char at match time, so these pass.
+
+#[gtest]
+fn pattern_ci_range() {
+    check_chars(
+        &pattern_ci("b-d"),
+        "[b-d] (case-insensitive)",
+        &['b', 'c', 'd', 'B', 'C', 'D'],
+        &['a', 'A', 'e', 'E', '1'],
+    );
+}
+
+#[gtest]
+fn pattern_ci_range_crossing_case_boundary() {
+    check_chars(
+        &pattern_ci("[-b"),
+        "[[-b] (case-insensitive)",
+        &['[', '\\', ']', '^', '_', '`', 'a', 'b', 'A', 'B'],
+        &['Z', 'c', 'C', '0'],
+    );
+}
+
+#[gtest]
+fn pattern_ci_range_spanning_both_cases() {
+    check_chars(
+        &pattern_ci("A-z"),
+        "[A-z] (case-insensitive)",
+        &['A', 'Z', '[', '\\', ']', '^', '_', '`', 'a', 'z'],
+        &['@', '{', '0'],
+    );
+}
+
+// Fails until `pattern_ci` folds Unicode case: it folds ASCII only, so 'А' (Cyrillic) misses
+// `а-в`. Un-ignore it in the PORTING.md item "Fold Unicode case in `char_ci` and `pattern_ci`".
+#[gtest]
+#[ignore = "pattern_ci folds ASCII case only (PORTING.md: Fold Unicode case)"]
+fn pattern_ci_range_non_ascii() {
+    check_chars(
+        &pattern_ci("а-в"),
+        "[а-в] (case-insensitive)",
+        &['а', 'б', 'в', 'А', 'Б', 'В'],
+        &['г', 'Г', 'a', 'A'],
+    );
+}
+
 #[gtest]
 fn everything_range() {
     let p = pattern("\u{0}-\u{10ffff}");
