@@ -93,6 +93,11 @@ pub enum ParserKind<'a> {
     /// A `SettableParserRef` (weak back-reference). See `Settable`.
     SettableRef,
     Skip,
+    String {
+        literal: &'a str,
+        message: &'a str,
+        ignore_case: bool,
+    },
     Success(NeverEq),
     Token,
     Trim,

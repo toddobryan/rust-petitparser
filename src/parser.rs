@@ -6,3 +6,4 @@ pub(crate) mod misc;
 pub(crate) mod predicate;
 pub(crate) mod regex;
 pub(crate) mod repeater;
+pub(crate) mod string;

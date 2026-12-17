@@ -50,7 +50,7 @@ several.
 
 ### Parsers
 
-- [ ] `c926f64` Real string parsers
+- [x] `c926f64` Real string parsers
   - Reproduced: a custom message is lost on short input, `string_ignore_case("İ")` can't match itself,
     and equal `string()`s are never linted as duplicates.
 - [ ] `208ec79`, `16a6121` Regression tests for character ranges

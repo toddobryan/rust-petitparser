@@ -345,6 +345,7 @@ impl LinterRule for UnnecessaryInput {
             ) || matches!(delegate.kind(), ParserKind::Input { .. })
                 || matches!(delegate.kind(), ParserKind::Newline)
                 || matches!(delegate.kind(), ParserKind::Predicate { .. })
+                || matches!(delegate.kind(), ParserKind::String { .. })
                 || matches!(delegate.kind(), ParserKind::CharacterRepeating { .. }))
         {
             issues.push(LinterIssue {

@@ -625,6 +625,37 @@ fn duplicate_parser_flags_two_structurally_equal_children() {
     assert_one_issue(root, &[&DuplicateParser], "Duplicate parser");
 }
 
+// Two string("foo") parsers are equal (upstream c926f64 compares the literal
+// and the message). Built on PredicateParser, each got its own closure, so
+// they compared by closure pointer and were never equal.
+#[gtest]
+fn duplicate_parser_flags_two_equal_strings() {
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string("foo")));
+    assert_one_issue(root, &[&DuplicateParser], "Duplicate parser");
+}
+
+#[gtest]
+fn duplicate_parser_no_issue_when_strings_differ() {
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string("bar")));
+    assert_no_issues(root, &[&DuplicateParser]);
+}
+
+// A case-sensitive and a case-insensitive parser for the same literal accept
+// different input, so they must not compare equal.
+#[gtest]
+fn duplicate_parser_no_issue_for_string_and_string_ignore_case() {
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string_ignore_case("foo")));
+    assert_no_issues(root, &[&DuplicateParser]);
+}
+
+// Upstream c926f64 adds StringParser to UnnecessaryFlatten (our
+// UnnecessaryInput): string() already returns the matched input.
+#[gtest]
+fn unnecessary_input_flags_string() {
+    let root: Rc<dyn HasChildren> = Rc::new(string("foo").input());
+    assert_one_issue(root, &[&UnnecessaryInput], "Unnecessary input");
+}
+
 #[gtest]
 fn duplicate_parser_no_issue_when_children_differ() {
     // Distinct messages make the two digits structurally unequal (message is part of the

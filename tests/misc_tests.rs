@@ -89,6 +89,75 @@ fn string_emoji() {
     assert_success!(p, "🎉🎂 party", "🎉🎂", 2);
 }
 
+// Ported from dart 7.3.0's parser_predicate_test.dart 'string' and
+// 'string (ignore-case)' groups (upstream c926f64). A failure reports the
+// parser's message whether the input is too short or just different.
+
+#[gtest]
+fn string_default() {
+    let p = string("foo");
+    let message = "Expected string: \"foo\"";
+    assert_success!(p, "foo", "foo");
+    assert_failure!(p, "", message, 0);
+    assert_failure!(p, "f", message, 0);
+    assert_failure!(p, "fo", message, 0);
+    assert_failure!(p, "Foo", message, 0);
+}
+
+#[gtest]
+fn string_message() {
+    let p = string("foo").with_message("special expected".to_string());
+    assert_success!(p, "foo", "foo");
+    assert_failure!(p, "", "special expected", 0);
+    assert_failure!(p, "f", "special expected", 0);
+    assert_failure!(p, "fo", "special expected", 0);
+    assert_failure!(p, "Foo", "special expected", 0);
+}
+
+#[gtest]
+fn string_ignore_case_default() {
+    let p = string_ignore_case("foo");
+    let message = "Expected string (case-insensitive): \"foo\"";
+    assert_success!(p, "foo", "foo");
+    assert_success!(p, "FOO", "FOO");
+    assert_success!(p, "fOo", "fOo");
+    assert_failure!(p, "", message, 0);
+    assert_failure!(p, "f", message, 0);
+    assert_failure!(p, "fo", message, 0);
+    assert_failure!(p, "foc", message, 0);
+}
+
+#[gtest]
+fn string_ignore_case_message() {
+    let p = string_ignore_case("foo").with_message("special expected".to_string());
+    assert_success!(p, "foo", "foo");
+    assert_success!(p, "FOO", "FOO");
+    assert_failure!(p, "", "special expected", 0);
+    assert_failure!(p, "f", "special expected", 0);
+    assert_failure!(p, "fo", "special expected", 0);
+    assert_failure!(p, "Foc", "special expected", 0);
+}
+
+// "İ" (U+0130) lowercases to two chars ("i" + U+0307), so a parser that
+// lowercases the whole literal to measure its length expects 2 chars and
+// can't match the 1-char "İ" in the input. Positions are given explicitly
+// because the macros' default is the input's length in bytes.
+#[gtest]
+fn string_ignore_case_matches_dotted_capital_i() {
+    let p = string_ignore_case("İ");
+    assert_success!(p, "İ", "İ", 1);
+    assert_success!(p, "İx", "İ", 1);
+}
+
+// Guards the case folding against shrinking to ASCII only, which is what
+// dart does (equalsIgnoreAsciiCase). See "Fold Unicode case" in PORTING.md.
+#[gtest]
+fn string_ignore_case_folds_non_ascii() {
+    let p = string_ignore_case("äb");
+    assert_success!(p, "ÄB", "ÄB", 2);
+    assert_success!(p, "äB", "äB", 2);
+}
+
 // labeled
 
 #[gtest]

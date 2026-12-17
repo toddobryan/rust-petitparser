@@ -5,24 +5,6 @@ use crate::core::result::{Failure, ParseResult};
 use std::fmt::Debug;
 use std::rc::Rc;
 
-pub fn string(literal: &str) -> PredicateParser {
-    let literal = literal.to_string();
-    PredicateParser {
-        length: literal.chars().count(),
-        message: format!("Expected string: \"{}\"", literal),
-        predicate: Rc::new(move |s| s == literal),
-    }
-}
-
-pub fn string_ignore_case(literal: &str) -> PredicateParser {
-    let literal = literal.to_string().to_lowercase();
-    PredicateParser {
-        length: literal.chars().count(),
-        message: format!("Expected string (case-insensitive): \"{}\"", literal),
-        predicate: Rc::new(move |s| s.to_lowercase() == literal),
-    }
-}
-
 pub struct PredicateParser {
     pub length: usize,
     pub predicate: Rc<dyn Fn(&str) -> bool>,
@@ -90,7 +72,7 @@ impl Parser<String> for PredicateParser {
         } else {
             Err(Failure {
                 context: context.clone(),
-                message: "Input buffer is too short for predicate".to_string(),
+                message: self.message.clone(),
             })
         }
     }

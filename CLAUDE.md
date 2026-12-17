@@ -85,7 +85,8 @@ src/
       possessive.rs  - PossessiveRepeatingParser<T> { min, max }
       separated.rs   - SeparatedRepeatingParser (rep_sep/star_sep/plus_sep)
       lazy.rs        - LazyRepeatingParser<T, TC> { delegate, limit, min, max }
-    predicate.rs  - PredicateParser, string(&str), string_ignore_case(&str)
+    predicate.rs  - PredicateParser (fixed-length predicate over the input)
+    string.rs     - StringParser, string(&str), string_ignore_case(&str)
     regex.rs      - RegexParser, RegexMatch, regex(&str)
     ext.rs        - ParserExt<T> extension trait: map, flat_map, rep, times, star, plus, opt,
                     token, trim, input, input_with_message, only_if, only_if_with_message,
@@ -305,7 +306,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 712 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 722 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -370,7 +371,12 @@ hit the compiler error cold):
 - `skip_left(before)`, `skip_right(after)`, `end()` — variants of skip
 - `constant(value)` — replaces the matched value with a clone of `value` (`V: Clone + Debug`)
 - `labeled(label)` — replaces failure message
-- `string(&str)`, `string_ignore_case(&str)` via `PredicateParser`
+- `string(&str)`, `string_ignore_case(&str)` via `StringParser` (`src/parser/string.rs`, dart's
+  `c926f64` "real string parsers"): stores the literal and its chars, compares char by char
+  (case-insensitive folds per char via `chars_eq_ignore_case`, so `string_ignore_case("İ")` matches
+  itself), and returns the literal (case-sensitive) or the matched input (case-insensitive). Its
+  `ParserKind::String { literal, message, ignore_case }` makes equal strings structurally equal, so
+  `DuplicateParser` and `UnnecessaryInput` see them.
 - `eof()`, `eof_with_message()` via `EndOfInputParser`
 - `epsilon()`, `epsilon_with(T)`, `success(T)`, `failure()`, `failure_with_message(String)`
 - `position()` — returns current position as `usize` without consuming
