@@ -306,7 +306,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 727 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 733 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1339,8 +1339,10 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`) and `*const ()`/fn-ptr
     identity tokens for reference-equality variants (`PredicateChar`/`Predicate`/`OnlyIf`/
     `CharacterRepeating`). `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
-    `is_parser_iterable_equal` in `src/reflection/equality.rs`, porting dart's `isEqualTo` with the
-    left-only `ptr()` cycle guard. `MapParser` (bare generic `f: F`) is the sole conservative-`false`
+    `is_parser_iterable_equal` in `src/reflection/equality.rs`, porting dart's `isEqualTo`. The
+    cycle guard remembers `(left, right)` pointer *pairs* (upstream `97be055`/`34f2476`): an earlier
+    left-only guard let a left node, once matched, equal any later right node of the same kind
+    (tests in `equality.rs`'s `#[cfg(test)] mod`). `MapParser` (bare generic `f: F`) is the sole conservative-`false`
     case; `PredicateChar`/`Predicate`/`only_if` get faithful reference equality via `Rc::ptr_eq`/
     fn-ptr. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
     implementors (`TabularDefinition`): the payload is a `CustomParserKind` trait object (`Any +
