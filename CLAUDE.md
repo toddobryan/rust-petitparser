@@ -266,7 +266,9 @@ hit the compiler error cold):
 
 ## Testing
 - Run with `just test` (`just test prolog` filters): `cargo nextest run --workspace`, then
-  `cargo test --doc --workspace`, because nextest skips doctests. `just ci` adds fmt, clippy and docs.
+  `cargo test --doc --workspace`, because nextest skips doctests. `just ci` adds fmt, clippy and docs,
+  and `.github/workflows/ci.yml` runs the same checks on pushes to `main` and on PRs.
+- `just hooks`, once per clone, turns on the pre-commit formatting check in `.githooks/`.
 - Uses `googletest` crate: `#[gtest]`, `assert_that!`, `eq`, `not`
 - Tests split across multiple files: `character_tests.rs`, `combinator_tests.rs`, `repeater_tests.rs`,
   `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `has_children_tests.rs` (the `HasChildren`

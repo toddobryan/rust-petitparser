@@ -1,4 +1,4 @@
-# The checks to pass before pushing, cheapest first, so a red one stops early.
+# Everything CI runs, so a red build is reproducible locally.
 ci: fmt clippy test docs
 
 fmt:
@@ -18,6 +18,11 @@ test *args:
 docs:
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 
-# Format in place.
+# Once per clone: the pre-commit hook checks formatting.
+hooks:
+    git config core.hooksPath .githooks
+    @echo "core.hooksPath -> .githooks (pre-commit: cargo fmt --all --check)"
+
+# Format in place, which is what the pre-commit hook tells you to run.
 fmt-fix:
     cargo fmt --all
