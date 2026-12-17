@@ -51,6 +51,52 @@ fn all_matches_overlapping() {
     assert_that!(matches, eq(&vec![('a', 'a'), ('a', 'a'), ('a', 'a')]));
 }
 
+// Issue #2: all_matches must also try the position just past the last
+// character, so an empty match at the end of the input is found.
+#[gtest]
+fn all_matches_tries_end_of_input() {
+    let matches: Vec<()> = eof()
+        .all_matches(Context::new("ab", 0), false)
+        .into_iter()
+        .collect();
+    assert_that!(matches, eq(&vec![()]));
+}
+
+#[gtest]
+fn all_matches_empty_input() {
+    let matches: Vec<()> = eof()
+        .all_matches(Context::new("", 0), false)
+        .into_iter()
+        .collect();
+    assert_that!(matches, eq(&vec![()]));
+}
+
+#[gtest]
+fn all_matches_empty_match_at_end() {
+    let matches: Vec<String> = digit()
+        .star_string()
+        .all_matches(Context::new("1a", 0), false)
+        .into_iter()
+        .collect();
+    assert_that!(
+        matches,
+        eq(&vec!["1".to_string(), "".to_string(), "".to_string()])
+    );
+}
+
+#[gtest]
+fn all_matches_empty_match_at_end_overlapping() {
+    let matches: Vec<String> = digit()
+        .star_string()
+        .all_matches(Context::new("1a", 0), true)
+        .into_iter()
+        .collect();
+    assert_that!(
+        matches,
+        eq(&vec!["1".to_string(), "".to_string(), "".to_string()])
+    );
+}
+
 #[gtest]
 fn accept() {
     let p = &char('a');
