@@ -108,6 +108,11 @@ These are not upstream bugs. Both were reproduced and can be fixed at any point.
     code.
 - [ ] Fold Unicode case in `char_ci` and `pattern_ci`
   - Ours fold ASCII only, so `pattern_ci("ä")` rejects `Ä`. Fits well with `853519b`.
+  - Decided 2026-12-17: Unicode is the only mode, with no ASCII option (see "Unicode is the only
+    mode" in CLAUDE.md). Reuse the per-char helper that `string_ignore_case` gets in `c926f64`, for
+    `char_ci`, `one_of_ci` and `none_of_ci` too. `pattern_ci` needs more thought: it checks ranges
+    with one lowercase and one uppercase char, but Unicode case mappings can be several chars.
+    Add non-ASCII tests; dart's are all ASCII.
 
 ## Decisions for Todd
 

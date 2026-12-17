@@ -37,7 +37,7 @@ where
             let result = self.delegate.parse_on(&ctx)?;
             assert!(
                 ctx.position < result.context.position,
-                "{:?} must consume input",
+                "{:?} must always consume",
                 self.delegate
             );
             elements.push(result.value);
@@ -49,7 +49,7 @@ where
                 Ok(s) => {
                     assert!(
                         ctx.position < s.context.position,
-                        "{:?} must consume input",
+                        "{:?} must always consume",
                         self.delegate
                     );
                     elements.push(s.value);
@@ -68,7 +68,7 @@ where
             let new_pos: usize = self
                 .delegate
                 .fast_parse_on(&context.with_position(current))?;
-            assert!(current < new_pos, "{:?} must consume input", self.delegate);
+            assert!(current < new_pos, "{:?} must always consume", self.delegate);
             count += 1;
             current = new_pos;
         }
@@ -78,7 +78,7 @@ where
             match result {
                 None => break,
                 Some(new_pos) => {
-                    assert!(current < new_pos, "{:?} must consume input", self.delegate);
+                    assert!(current < new_pos, "{:?} must always consume", self.delegate);
                     count += 1;
                     current = new_pos;
                 }

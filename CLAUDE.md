@@ -200,8 +200,32 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 - `choice_impl!` macro uses `Option<Failure>` accumulation pattern (avoids needing to separate "first" from "rest").
 - `impl_seq!` macro uses `?` operator with sequential context threading.
 - `MatchesIterable` implements `IntoIterator` → `MatchesIterator`; supports `overlapping` flag.
-- Repetition parsers (`star`, `plus`) include an infinite-loop guard: if the inner parser succeeds without advancing position, break.
+- Repeaters guard against infinite loops by **panicking**, not breaking, when the delegate succeeds
+  without consuming input, as dart asserts. Possessive (`star`/`plus`/`rep`), greedy and lazy
+  repeaters and `trim_with`'s trimmers all use dart's exact wording, `"{:?} must always consume"`
+  (the delegate's `Debug`), on both `parse_on` and `fast_parse_on`; keep any new check on the
+  same wording. So `p.star().star()` panics rather than stopping. **The separated repeaters
+  (`star_sep` etc.) have no guard yet** and loop forever when neither the element nor the
+  separator consumes input (PORTING.md, `40737ff`).
 - `PredicateParser.length` is in **chars** (`.chars().count()`), not bytes — required for Unicode/emoji correctness.
+- **Unicode is the only mode; there is no ASCII option** (decided 2026-12-17). Input is UTF-8 and
+  the buffer is `Rc<[char]>`, so ASCII needs nothing special: an ASCII grammar works on ASCII input
+  as-is. The choice only matters in two places:
+  - **Character classes** are Unicode (`letter`/`word`/`lowercase`/`uppercase`/`whitespace` use
+    `is_alphabetic()` etc.), already a deliberate departure from dart's ASCII `letter()`/`word()`.
+    **Exception: `digit()` stays ASCII** (`is_digit(radix)`), because grammars call
+    `c.to_digit(10).unwrap()` on its matches, which would panic on e.g. Arabic-Indic `٣`.
+  - **Case-insensitive matching folds Unicode case**, where dart folds ASCII only
+    (`equalsIgnoreAsciiCase`). Compare one char at a time with a shared helper
+    (`a == b || a.to_lowercase().eq(b.to_lowercase())`), never by lowercasing a whole string:
+    `"İ"` lowercases to 2 chars, so string-level lowercasing changes lengths and breaks matching
+    (the `string_ignore_case("İ")` bug). Accepted limitations: look-alikes match (Kelvin sign
+    `K` U+212A matches `k`, Ohm sign `Ω` matches `ω`), and case pairs of different lengths don't
+    (`"straße"` vs `"STRASSE"`; full case folding would need variable-length matches). If a
+    benchmark ever shows the lookup cost, add an ASCII fast path inside the helper
+    (`eq_ignore_ascii_case` when both chars are ASCII), not an ASCII mode. Tests ported from dart
+    are all ASCII and can't catch a regression to ASCII-only folding, so keep our own non-ASCII
+    tests (e.g. `string_ignore_case_folds_non_ascii`).
 - `AndParser` returns `Parser<T>` — preserves the matched value but resets position to original (lookahead).
 - `NotParser` returns `Parser<Failure>` — inner failure becomes the success value. Error message: `"Expected failure, got success: {:?}"` on the value.
 - `SettableParser` uses `Rc<RefCell<Rc<dyn Parser<T>>>>` — the "owner" (strong Rc). No `Option`:
@@ -314,7 +338,7 @@ hit the compiler error cold):
   (`src/parser/action/trim.rs`, `ParserKind::Trim`), a port of dart's `TrimmingParser`. Each
   trimmer is repeated until it fails, zero or more times, and runs only through `fast_parse_on`
   (its values are never built, even on the slow path); a trimmer that succeeds without consuming
-  panics with "must consume input", as dart asserts. So pass a bare trimmer (`char('*')`,
+  panics with "must always consume", as dart asserts. So pass a bare trimmer (`char('*')`,
   `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
   replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
   the example grammars had worked around by passing `.star()` trimmers. The analyzer doesn't yet
@@ -990,7 +1014,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       originally had no such loop, so `token_parser` passed `spacer.star()` as a workaround (the
       bare rule made every token require leading/trailing whitespace). `trim_with` now loops like
       dart's (issue #1), so `token_parser` passes bare `spacer` again — a `.star()` trimmer would
-      now panic with "must consume input".
+      now panic with "must always consume".
     - `statement()`'s relational-operator choice (`<, <=, =, <>, >=, >, in`) is ported in dart's
       exact (PEG-ordered, `<` before `<=`) order — for input `<=` this would wrongly match just
       `<` and backtrack out the whole optional relational clause. This is a latent bug inherited

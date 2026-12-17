@@ -60,7 +60,7 @@ fn star_with_opt_that_doesnt_consume_should_panic() {
         panic_message(result.as_ref()),
         eq("PossessiveRepeatingParser { delegate: CharParser \
             { kind: Exact('x'), message: None }, min: 0, max: None } \
-             must consume input")
+             must always consume")
     );
 }
 
@@ -605,7 +605,7 @@ fn star_lazy_with_non_consuming_delegate_should_panic() {
         .expect_err("the function did not panic");
     assert_that!(
         panic_message(result.as_ref()),
-        eq("Delegate parser EpsilonParser { result: () } must always consume")
+        eq("EpsilonParser { result: () } must always consume")
     );
 
     let result = panic::catch_unwind(panic::AssertUnwindSafe(|| {

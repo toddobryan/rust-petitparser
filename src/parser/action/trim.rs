@@ -65,7 +65,7 @@ fn trim<X: 'static>(parser: &dyn Parser<X>, context: &Context) -> usize {
                 break pos;
             }
             Some(new_pos) => {
-                assert!(pos < new_pos, "{:?} must consume input", parser);
+                assert!(pos < new_pos, "{:?} must always consume", parser);
                 pos = new_pos;
             }
         }

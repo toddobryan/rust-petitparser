@@ -310,14 +310,14 @@ fn trim_with_issue_1_table() {
 // Like dart's TrimmingParser, a trimmer that succeeds without consuming input
 // would loop forever, so it must panic instead.
 #[gtest]
-#[should_panic(expected = "must consume input")]
+#[should_panic(expected = "must always consume")]
 fn trim_with_non_consuming_trimmer_panics_in_parse_on() {
     let p = char('a').trim_with(epsilon(), epsilon());
     let _ = p.parse("a");
 }
 
 #[gtest]
-#[should_panic(expected = "must consume input")]
+#[should_panic(expected = "must always consume")]
 fn trim_with_non_consuming_trimmer_panics_in_fast_parse_on() {
     let p = char('a').trim_with(epsilon(), epsilon());
     let _ = p.fast_parse_on(&Context::new("a", 0));

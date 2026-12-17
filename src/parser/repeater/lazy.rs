@@ -62,7 +62,7 @@ where
                             Ok(success) => {
                                 assert!(
                                     current.position() < success.position(),
-                                    "Delegate parser {:?} must always consume",
+                                    "{:?} must always consume",
                                     self.delegate
                                 );
                                 current = success.context;
