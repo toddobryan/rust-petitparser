@@ -1,10 +1,13 @@
 use std::{iter::zip, rc::Rc};
 
-use crate::core::{
-    context::{Context, HasContext},
-    kind::ParserKind,
-    parser::{HasChildren, Parser},
-    result::{Failure, ParseResult},
+use crate::{
+    core::{
+        context::{Context, HasContext},
+        kind::ParserKind,
+        parser::{HasChildren, Parser},
+        result::{Failure, ParseResult},
+    },
+    parser::character::chars_eq_ignore_case,
 };
 
 #[derive(Clone, Debug)]
@@ -94,8 +97,4 @@ pub fn string_ignore_case(literal: &str) -> StringParser {
         message: format!("Expected string (case-insensitive): \"{}\"", literal),
         ignore_case: true,
     }
-}
-
-fn chars_eq_ignore_case(a: char, b: char) -> bool {
-    a == b || a.to_lowercase().eq(b.to_lowercase())
 }

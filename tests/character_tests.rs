@@ -433,10 +433,8 @@ fn pattern_ci_range_spanning_both_cases() {
     );
 }
 
-// Fails until `pattern_ci` folds Unicode case: it folds ASCII only, so 'А' (Cyrillic) misses
-// `а-в`. Un-ignore it in the PORTING.md item "Fold Unicode case in `char_ci` and `pattern_ci`".
+// Upstream 16a6121's Cyrillic case. Dart folds case by expanding the range; we fold the input char.
 #[gtest]
-#[ignore = "pattern_ci folds ASCII case only (PORTING.md: Fold Unicode case)"]
 fn pattern_ci_range_non_ascii() {
     check_chars(
         &pattern_ci("а-в"),
@@ -715,6 +713,108 @@ fn none_of_ci_fails_on_uppercase_member() {
 fn none_of_ci_uppercase_pattern_fails_on_lowercase() {
     let failure = none_of_ci("AEIOU").parse("eel").unwrap_err();
     assert_that!(failure.context.position, eq(0));
+}
+
+// Unicode case folding. Dart folds ASCII only, so none of its tests cover these. See "Unicode is
+// the only mode" in CLAUDE.md.
+
+#[gtest]
+fn char_ci_folds_non_ascii() {
+    assert_success!(char_ci('ä'), "Ä", 'Ä', 1);
+    assert_success!(char_ci('Ä'), "ä", 'ä', 1);
+    assert_success!(char_ci('ж'), "Ж", 'Ж', 1);
+}
+
+#[gtest]
+fn one_of_ci_folds_non_ascii() {
+    let p = one_of_ci("äö");
+    assert_success!(p, "Ö", 'Ö', 1);
+    assert_success!(p, "ä", 'ä', 1);
+    let failure = p.parse("Ü").unwrap_err();
+    assert_that!(failure.context.position, eq(0));
+}
+
+#[gtest]
+fn none_of_ci_folds_non_ascii() {
+    let p = none_of_ci("äö");
+    assert_success!(p, "Ü", 'Ü', 1);
+    let failure = p.parse("Ä").unwrap_err();
+    assert_that!(failure.context.position, eq(0));
+}
+
+#[gtest]
+fn pattern_ci_folds_non_ascii() {
+    check_chars(
+        &pattern_ci("ä"),
+        "'ä' (case-insensitive)",
+        &['ä', 'Ä'],
+        &['a', 'A', 'ö'],
+    );
+}
+
+#[gtest]
+fn negated_pattern_ci_folds_non_ascii() {
+    check_chars(
+        &pattern_ci("^ä"),
+        "^'ä' (case-insensitive)",
+        &['a', 'A', 'ö', 'Ö'],
+        &['ä', 'Ä'],
+    );
+}
+
+// The case-insensitive change must leave the case-sensitive negated pattern alone.
+#[gtest]
+fn negated_pattern_is_case_sensitive() {
+    check_chars(&pattern("^y"), "^'y'", &['Y', 'x'], &['y']);
+    check_chars(&pattern("^ä"), "^'ä'", &['Ä', 'a'], &['ä']);
+}
+
+// A case mapping to several chars is skipped: 'ß' uppercases to "SS" and 'İ' lowercases to
+// "i\u{307}", so neither folds to a single char in the range.
+#[gtest]
+fn pattern_ci_skips_multi_char_case_mappings() {
+    check_chars(
+        &pattern_ci("s"),
+        "'s' (case-insensitive)",
+        &['s', 'S'],
+        &['ß'],
+    );
+    check_chars(
+        &pattern_ci("i"),
+        "'i' (case-insensitive)",
+        &['i', 'I'],
+        &['İ'],
+    );
+    check_chars(
+        &pattern_ci("^s"),
+        "^'s' (case-insensitive)",
+        &['ß'],
+        &['s', 'S'],
+    );
+}
+
+// An accepted inconsistency (see "Unicode is the only mode" in CLAUDE.md). `char_ci` lowercases
+// both chars, and 'Σ' lowercases to 'σ', not final sigma 'ς'. `pattern_ci` folds only the input
+// char, and 'ς' uppercases to 'Σ', which is in the range. Change this test only on purpose.
+#[gtest]
+fn char_ci_and_pattern_ci_disagree_on_final_sigma() {
+    let failure = char_ci('Σ').parse("ς").unwrap_err();
+    assert_that!(failure.context.position, eq(0));
+    assert_success!(char_ci('Σ'), "σ", 'σ', 1);
+    check_chars(
+        &pattern_ci("Σ"),
+        "'Σ' (case-insensitive)",
+        &['Σ', 'σ', 'ς'],
+        &[],
+    );
+}
+
+// `plus_string` on a char parser takes the `CharacterRepeatingParser` fast path, which calls the
+// same `CharKind::matches`.
+#[gtest]
+fn pattern_ci_plus_string_folds_non_ascii() {
+    let p = pattern_ci("а-в").plus_string();
+    assert_success!(p, "аБвГ", &"аБв".to_string(), 3);
 }
 
 // with_message

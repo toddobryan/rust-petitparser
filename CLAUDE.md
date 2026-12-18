@@ -230,7 +230,15 @@ landed on `main` — this paragraph is the only remaining record of the alternat
     `"İ"` lowercases to 2 chars, so string-level lowercasing changes lengths and breaks matching
     (the `string_ignore_case("İ")` bug). Accepted limitations: look-alikes match (Kelvin sign
     `K` U+212A matches `k`, Ohm sign `Ω` matches `ω`), and case pairs of different lengths don't
-    (`"straße"` vs `"STRASSE"`; full case folding would need variable-length matches). If a
+    (`"straße"` vs `"STRASSE"`; full case folding would need variable-length matches).
+    **`pattern_ci` ranges use a different rule** (`range_contains_ci`): a range can't be
+    lowercased, so the *input* char alone is folded, to itself or its lowercase or uppercase when
+    those are single chars, and each is checked against the range. So `char_ci(x)` and
+    `pattern_ci("x")` can disagree: `char_ci('Σ')` rejects final sigma `ς` (`Σ` lowercases to `σ`)
+    while `pattern_ci("Σ")` accepts it (`ς` uppercases to `Σ`); Kelvin `K` and titlecase `ǅ` go
+    the other way. Accepted (decided 2026-12-18) and pinned by
+    `char_ci_and_pattern_ci_disagree_on_final_sigma`; making `chars_eq_ignore_case` use the range
+    rule would make `string_ignore_case` asymmetric instead. If a
     benchmark ever shows the lookup cost, add an ASCII fast path inside the helper
     (`eq_ignore_ascii_case` when both chars are ASCII), not an ASCII mode. Tests ported from dart
     are all ASCII and can't catch a regression to ASCII-only folding, so keep our own non-ASCII
@@ -314,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 739 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 749 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 

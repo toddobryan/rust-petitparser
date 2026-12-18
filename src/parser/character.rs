@@ -35,29 +35,17 @@ impl CharKind {
         match self {
             Any => true,
             Exact(expected) => c == *expected,
-            ExactCi(expected) => c.eq_ignore_ascii_case(expected),
+            ExactCi(expected) => chars_eq_ignore_case(c, *expected),
             Letter => c.is_alphabetic(),
             Digit(radix) => c.is_digit(*radix),
             OneOf(chars) => chars.contains(&c),
-            OneOfCi(chars) => chars
-                .iter()
-                .map(|c| c.to_ascii_lowercase())
-                .collect::<Vec<_>>()
-                .contains(&c.to_ascii_lowercase()),
+            OneOfCi(chars) => chars.iter().any(|&x| chars_eq_ignore_case(x, c)),
             NoneOf(chars) => !chars.contains(&c),
-            NoneOfCi(chars) => !chars
-                .iter()
-                .map(|c| c.to_ascii_lowercase())
-                .collect::<Vec<_>>()
-                .contains(&c.to_ascii_lowercase()),
+            NoneOfCi(chars) => !chars.iter().any(|&x| chars_eq_ignore_case(x, c)),
             Pattern(ranges) => ranges.iter().any(|r| r.contains(&c)),
-            PatternCi(ranges) => ranges.iter().any(|r| {
-                r.contains(&c.to_ascii_lowercase()) || r.contains(&c.to_ascii_uppercase())
-            }),
+            PatternCi(ranges) => ranges.iter().any(|r| range_contains_ci(r, c)),
             NegatedPattern(ranges) => !ranges.iter().any(|r| r.contains(&c)),
-            NegatedPatternCi(ranges) => !ranges.iter().any(|r| {
-                r.contains(&c.to_ascii_lowercase()) || r.contains(&c.to_ascii_uppercase())
-            }),
+            NegatedPatternCi(ranges) => !ranges.iter().any(|r| range_contains_ci(r, c)),
             Range(start, end) => *start <= c && c <= *end,
             Lowercase => c.is_lowercase(),
             Uppercase => c.is_uppercase(),
@@ -449,5 +437,23 @@ where
         test: Rc::new(test),
         description: description.into(),
         message: None,
+    }
+}
+
+pub(crate) fn chars_eq_ignore_case(a: char, b: char) -> bool {
+    a == b || a.to_lowercase().eq(b.to_lowercase())
+}
+
+fn range_contains_ci(r: &RangeInclusive<char>, c: char) -> bool {
+    r.contains(&c)
+        || single(c.to_lowercase()).is_some_and(|l| r.contains(&l))
+        || single(c.to_uppercase()).is_some_and(|u| r.contains(&u))
+}
+
+fn single(mut iter: impl Iterator<Item = char>) -> Option<char> {
+    match (iter.next(), iter.next()) {
+        (None, _) => None,
+        (Some(c), None) => Some(c),
+        (Some(_), Some(_)) => None,
     }
 }

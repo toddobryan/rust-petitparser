@@ -55,8 +55,8 @@ several.
     and equal `string()`s are never linted as duplicates.
 - [x] `208ec79`, `16a6121` Regression tests for character ranges
   - Tests only. We don't merge ranges, so neither bug exists here.
-  - Dart's Cyrillic case (`pattern_ci("а-в")` accepting `А`) fails, since we fold ASCII only. It is
-    in as `pattern_ci_range_non_ascii`, ignored until "Fold Unicode case" below.
+  - Dart's Cyrillic case (`pattern_ci("а-в")` accepting `А`) is `pattern_ci_range_non_ascii`. It
+    failed until "Fold Unicode case" below, which turned it on.
 
 ### Equality, repeaters and analysis
 
@@ -108,14 +108,11 @@ These are not upstream bugs. Both were reproduced and can be fixed at any point.
   - `expr.skip('(', ')')` in a recursive rule is falsely reported as `LeftRecursion`, and
     `p.skip_left(q).opt()` as `NullableRepeater`. Best done before `a57b1ad`, which changes the same
     code.
-- [ ] Fold Unicode case in `char_ci` and `pattern_ci`
-  - Ours fold ASCII only, so `pattern_ci("ä")` rejects `Ä`. Fits well with `853519b`.
-  - Decided 2026-12-17: Unicode is the only mode, with no ASCII option (see "Unicode is the only
-    mode" in CLAUDE.md). Reuse the per-char helper that `string_ignore_case` gets in `c926f64`, for
-    `char_ci`, `one_of_ci` and `none_of_ci` too. `pattern_ci` needs more thought: it checks ranges
-    with one lowercase and one uppercase char, but Unicode case mappings can be several chars.
-    Add non-ASCII tests; dart's are all ASCII. Start by un-ignoring `pattern_ci_range_non_ascii`
-    in `character_tests.rs` (dart's `16a6121` Cyrillic case), which fails today.
+- [x] Fold Unicode case in `char_ci` and `pattern_ci`
+  - `char_ci`, `one_of_ci`, `none_of_ci` and `string_ignore_case` share `chars_eq_ignore_case`.
+    `pattern_ci` folds the input char with `range_contains_ci`, skipping case mappings longer than
+    one char. The two rules disagree on a few chars such as final sigma; that is accepted and
+    written up under "Unicode is the only mode" in CLAUDE.md.
 
 ## Decisions for Todd
 
