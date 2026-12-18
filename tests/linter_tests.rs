@@ -477,6 +477,20 @@ fn nullable_repeater_nonnullable_element_and_sep_no_issue() {
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
+#[gtest]
+fn nullable_repeater_no_issue_for_skip_with_one_nullable_part() {
+    // skip_left(q) is skip(q, epsilon()). A skip is a sequence, so it can match empty only if all
+    // three parts can; the epsilon() alone must not make it nullable.
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').skip_left(char('b')).opt());
+    assert_no_issues(root, &[&NullableRepeater]);
+}
+
+#[gtest]
+fn nullable_repeater_flags_skip_with_all_parts_nullable() {
+    let root: Rc<dyn HasChildren> = Rc::new(epsilon().skip(epsilon(), epsilon()).star());
+    assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Linter: LeftRecursion
 // ─────────────────────────────────────────────────────────────────────────────
@@ -501,6 +515,32 @@ fn left_recursion_flags_self_reference() {
 fn left_recursion_no_issue_for_non_recursive_parser() {
     let root: Rc<dyn HasChildren> = Rc::new(digit());
     assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
+fn left_recursion_no_issue_for_recursion_inside_skip() {
+    // s = '(' s ')' | 'x'. The '(' consumes input before s recurses, so this is not left
+    // recursion: the analyzer must stop at the skip's first non-nullable part.
+    let mut s: SettableParser<char> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(choice2(s_ref.skip(char('('), char(')')), char('x')));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
+fn left_recursion_flags_recursion_inside_skip_with_nullable_before() {
+    // Same shape, but the skip's `before` is epsilon(), so s recurses without consuming input.
+    // Every parser on the cycle (choice, skip, ref) gets its own issue, so check for at least one
+    // rather than exactly one.
+    let mut s: SettableParser<char> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(choice2(s_ref.skip(epsilon(), epsilon()), char('x')));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let issues = linter(root, &[&LeftRecursion]);
+    let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
+    assert_that!(titles, not(is_empty()));
+    assert!(titles.iter().all(|t| *t == "Left recursion"), "{titles:?}");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

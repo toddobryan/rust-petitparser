@@ -28,6 +28,14 @@ fn is_directly_nullable(p: &Rc<dyn HasChildren>) -> bool {
     )
 }
 
+/// A parser that runs its `children()` one after another, in order: our stand-in for dart's
+/// `SequentialParser` marker. `Trim` is left out on purpose: its trimmers can match zero times, so
+/// treating them as required parts would hide the delegate. It waits for upstream `a57b1ad`, which
+/// replaces this with `sequence_steps`, where each part carries an `optional` flag.
+fn is_sequence(p: &Rc<dyn HasChildren>) -> bool {
+    matches!(p.kind(), ParserKind::Seq | ParserKind::Skip)
+}
+
 pub(crate) fn ptr(p: &Rc<dyn HasChildren>) -> PtrKey {
     Rc::as_ptr(p) as PtrKey
 }
@@ -169,7 +177,7 @@ impl Analyzer {
         sentinel_ptr: PtrKey,
     ) -> bool {
         let mut changed: bool = false;
-        if matches!(parser.kind(), ParserKind::Seq) {
+        if is_sequence(parser) {
             for child in parser.children() {
                 let mut is_nullable = false;
                 let to_add: Vec<PtrKey> = first_sets[&ptr(&child)].iter().copied().collect();
@@ -248,7 +256,7 @@ impl Analyzer {
     }
 
     fn compute_cycle_children(&self, parser: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
-        if matches!(parser.kind(), ParserKind::Seq) {
+        if is_sequence(parser) {
             let mut children: Vec<Rc<dyn HasChildren>> = Vec::new();
             for child in parser.children() {
                 children.push(child.clone());

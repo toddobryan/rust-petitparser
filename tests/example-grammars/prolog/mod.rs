@@ -65,7 +65,6 @@ mod tests {
     }
 
     #[gtest]
-    #[ignore = "false NullableRepeater report until the analyzer treats SkipParser as a sequence"]
     fn database_linter() {
         assert_that!(lint(Rc::new(PrologGrammar::new())), is_empty());
     }

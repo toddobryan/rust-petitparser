@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 755 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 760 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -358,9 +358,12 @@ hit the compiler error cold):
   panics with "must always consume", as dart asserts. So pass a bare trimmer (`char('*')`,
   `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
   replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
-  the example grammars had worked around by passing `.star()` trimmers. The analyzer doesn't yet
-  treat `Trim` as a sequence (same gap as `Skip`, see PORTING.md); when it does, the trimmers must
-  count as optional, not as required sequence parts.
+  the example grammars had worked around by passing `.star()` trimmers. The analyzer treats `Trim`
+  like a choice (the default branch), which is close to right: the trimmers' first sets are
+  included and `Trim` is nullable only if its delegate is, but the right trimmer is followed even
+  when the delegate can't match empty. Don't add it to `is_sequence` (`analyzer.rs`), which would
+  make the trimmers required; upstream `a57b1ad`'s `sequence_steps` with `optional` flags is the
+  real fix (PORTING.md).
 - `only_if`, `only_if_with_message`, `only_if_with_factory`
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)

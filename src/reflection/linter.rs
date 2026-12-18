@@ -9,6 +9,7 @@ pub enum LinterType {
     Error,
 }
 
+#[derive(Debug)]
 pub struct LinterIssue {
     pub title: String,
     pub severity: LinterType,

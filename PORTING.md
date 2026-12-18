@@ -32,8 +32,8 @@ translated; the 8 evaluator tests are in `evaluator_tests.rs`.
 - [x] Number the goal once per query, in the public `Database::query` only
 - [x] `database` tests (5) and `term` tests (4), not counting the linter tests
 - [x] Linter tests (2)
-  - `database_linter` is `#[ignore]`d: the optional `:-` part triggers a false `NullableRepeater`
-    report. Turn it on with the `SkipParser` fix under "Our own bugs".
+  - `database_linter` was `#[ignore]`d, because the optional `:-` part triggered a false
+    `NullableRepeater` report. The `SkipParser` fix under "Our own bugs" turned it on.
 
 ### Evaluator
 
@@ -107,12 +107,14 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. Both were reproduced and can be fixed at any point.
+These are not upstream bugs. Both were reproduced, and both are fixed.
 
-- [ ] Treat `SkipParser` as a sequence in the analyzer
-  - `expr.skip('(', ')')` in a recursive rule is falsely reported as `LeftRecursion`, and
-    `p.skip_left(q).opt()` as `NullableRepeater`. Best done before `a57b1ad`, which changes the same
-    code.
+- [x] Treat `SkipParser` as a sequence in the analyzer
+  - `expr.skip('(', ')')` in a recursive rule was falsely reported as `LeftRecursion`, and
+    `p.skip_left(q).opt()` as `NullableRepeater`. `is_sequence` in `analyzer.rs` now covers `Seq`
+    and `Skip`, for both first sets and cycle children.
+  - `Trim` is not a plain sequence, since its trimmers are optional; `a57b1ad`'s `sequence_steps`
+    handles it, and separated repeaters too.
 - [x] Fold Unicode case in `char_ci` and `pattern_ci`
   - `char_ci`, `one_of_ci`, `none_of_ci` and `string_ignore_case` share `chars_eq_ignore_case`.
     `pattern_ci` folds the input char with `range_contains_ci`, skipping case mappings longer than
