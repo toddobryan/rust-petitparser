@@ -9,6 +9,7 @@ use crate::{
         formatting::format_iterable,
         linter::{LinterIssue, LinterRule, LinterType},
         path::ParserPath,
+        utilities::is_repeating,
     },
 };
 
@@ -198,16 +199,11 @@ impl LinterRule for NullableRepeater {
         parser: &Rc<dyn HasChildren>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(
-            parser.kind(),
-            ParserKind::PossessiveRepeating { .. }
-                | ParserKind::GreedyRepeating { .. }
-                | ParserKind::LazyRepeating { .. }
-                | ParserKind::SeparatedListRepeating { .. }
-        ) && parser
-            .children()
-            .first()
-            .is_some_and(|p| analyzer.is_nullable(p))
+        if is_repeating(parser)
+            && parser
+                .children()
+                .first()
+                .is_some_and(|p| analyzer.is_nullable(p))
         {
             if matches!(parser.kind(), ParserKind::SeparatedListRepeating { .. })
                 && let Some(sep) = parser.children().get(1)

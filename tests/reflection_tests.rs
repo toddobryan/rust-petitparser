@@ -1,5 +1,5 @@
-//! Tests for `Analyzer::all_children` / `find_path` / `find_all_paths`, ported from
-//! dart-petitparser's `reflection_test.dart` (`allChildren` and `findPath` groups).
+//! Tests for `Analyzer::all_children` / `find_path` / `find_all_paths` / `follow_set`, ported from
+//! dart-petitparser's `reflection_test.dart` (`allChildren`, `findPath` and `follow-set` groups).
 //!
 //! Key divergence from dart: dart's parsers are shared object references, so the same terminal
 //! can appear at multiple positions in a graph and be compared by identity. Our combinators wrap
@@ -11,7 +11,7 @@
 
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
-use std::rc::Rc;
+use std::{collections::BTreeSet, rc::Rc};
 
 /// Thin data-pointer identity of a node, for order-independent set membership.
 fn addr(p: &Rc<dyn HasChildren>) -> *const () {
@@ -188,4 +188,258 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
     let a = Analyzer::new(root.clone());
     let paths = a.find_all_paths(&root, &|_| false);
     assert_that!(paths.is_empty(), is_true());
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// follow-set (dart v7.0.2's 'follow-set' group)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The follow set of `p` as labels, standing in for dart's `expectTerminals`. Dart runs each member
+/// as a parser over every printable char and ""; ours are type-erased, so they're labelled by
+/// `kind()` instead: an exact char parser is that char, and "can be followed by the end of input"
+/// is "". Any other member shows up by its `Debug`, so an unexpected one fails visibly.
+fn follow(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
+    let mut labels: BTreeSet<String> = analyzer.follow_set(p).iter().map(label).collect();
+    if analyzer.is_followed_by_end(p) {
+        labels.insert(String::new());
+    }
+    labels
+}
+
+fn label(p: &Rc<dyn HasChildren>) -> String {
+    match p.kind() {
+        ParserKind::Char {
+            kind: CharKind::Exact(c),
+            ..
+        } => c.to_string(),
+        other => format!("{other:?}"),
+    }
+}
+
+fn labels(expected: &[&str]) -> BTreeSet<String> {
+    expected.iter().map(|s| s.to_string()).collect()
+}
+
+/// The node a rule's references lead to: the parser `set` stored. Each `.borrow()` of a rule is its
+/// own node in our graph, with its own follow set, so dart's follow set of the rule is the one on
+/// this node, which every reference shares.
+fn body<T: 'static>(rule: &SettableParser<T>) -> Rc<dyn HasChildren> {
+    HasChildren::children(rule)[0].clone()
+}
+
+#[gtest]
+fn follow_set_plus() {
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').plus());
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(
+        follow(&analyzer, &parser.children()[0]),
+        eq(&labels(&["a", ""]))
+    );
+}
+
+#[gtest]
+fn follow_set_star() {
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(
+        follow(&analyzer, &parser.children()[0]),
+        eq(&labels(&["a", ""]))
+    );
+}
+
+#[gtest]
+fn follow_set_optional() {
+    // Our opt() is rep(0, Some(1)).map(..), not dart's OptionalParser, so the char is two levels
+    // down. The repeater in between has max 1, so the char can't be followed by itself.
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').opt());
+    let analyzer = Analyzer::new(parser.clone());
+    let inner = parser.children()[0].children()[0].clone();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &inner), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_choice() {
+    let parser: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_epsilon_choice() {
+    let parser: Rc<dyn HasChildren> = Rc::new(choice2(char('a').constant(()), epsilon()));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_sequence() {
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["b"])));
+    assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_epsilon_sequence() {
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(epsilon(), char('a')));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["a"])));
+    assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_optional_sequence() {
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b').opt()));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children();
+    assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["b", ""])));
+    assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_uebersetzerbau_grammar() {
+    // S = A B c d; A = a | B; B = b | e, with e = epsilon(). Dart shares plain parsers here; we
+    // make every symbol a rule so that each is one node we can ask about (see `body`).
+    let mut s = SettableParser::<()>::undefined();
+    let mut rule_a = SettableParser::<()>::undefined();
+    let mut rule_b = SettableParser::<()>::undefined();
+    let mut a = SettableParser::<()>::undefined();
+    let mut b = SettableParser::<()>::undefined();
+    let mut c = SettableParser::<()>::undefined();
+    let mut d = SettableParser::<()>::undefined();
+    let mut e = SettableParser::<()>::undefined();
+    a.set(char('a').constant(()));
+    b.set(char('b').constant(()));
+    c.set(char('c').constant(()));
+    d.set(char('d').constant(()));
+    e.set(epsilon());
+    rule_b.set(choice2(b.borrow(), e.borrow()));
+    rule_a.set(choice2(a.borrow(), rule_b.borrow()));
+    s.set(seq4(rule_a.borrow(), rule_b.borrow(), c.borrow(), d.borrow()).constant(()));
+    let s_body = body(&s);
+    let analyzer = Analyzer::new(Rc::new(s));
+    assert_that!(follow(&analyzer, &s_body), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &body(&rule_a)), eq(&labels(&["b", "c"])));
+    assert_that!(follow(&analyzer, &body(&rule_b)), eq(&labels(&["b", "c"])));
+    assert_that!(follow(&analyzer, &body(&a)), eq(&labels(&["b", "c"])));
+    assert_that!(follow(&analyzer, &body(&b)), eq(&labels(&["b", "c"])));
+    assert_that!(follow(&analyzer, &body(&c)), eq(&labels(&["d"])));
+    assert_that!(follow(&analyzer, &body(&d)), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &body(&e)), eq(&labels(&["b", "c"])));
+}
+
+#[gtest]
+fn follow_set_dragon_grammar() {
+    // E = T E'; E' = ('+' T E')?; T = F T'; T' = ('*' F T')?; F = '(' E ')' | 'i'
+    let mut e = SettableParser::<()>::undefined();
+    let mut ep = SettableParser::<()>::undefined();
+    let mut t = SettableParser::<()>::undefined();
+    let mut tp = SettableParser::<()>::undefined();
+    let mut f = SettableParser::<()>::undefined();
+    e.set(seq2(t.borrow(), ep.borrow()).constant(()));
+    ep.set(
+        seq3(char('+').constant(()), t.borrow(), ep.borrow())
+            .opt()
+            .constant(()),
+    );
+    t.set(seq2(f.borrow(), tp.borrow()).constant(()));
+    tp.set(
+        seq3(char('*').constant(()), f.borrow(), tp.borrow())
+            .opt()
+            .constant(()),
+    );
+    f.set(choice2(
+        seq3(char('(').constant(()), e.borrow(), char(')').constant(())).constant(()),
+        char('i').constant(()),
+    ));
+    let e_body = body(&e);
+    let analyzer = Analyzer::new(Rc::new(e));
+    assert_that!(follow(&analyzer, &e_body), eq(&labels(&[")", ""])));
+    assert_that!(follow(&analyzer, &body(&ep)), eq(&labels(&[")", ""])));
+    assert_that!(follow(&analyzer, &body(&t)), eq(&labels(&[")", "+", ""])));
+    assert_that!(follow(&analyzer, &body(&tp)), eq(&labels(&[")", "+", ""])));
+    assert_that!(
+        follow(&analyzer, &body(&f)),
+        eq(&labels(&[")", "+", "*", ""]))
+    );
+}
+
+#[gtest]
+fn follow_set_ambiguous_grammar() {
+    // S = A B | a; A = S B | b; B = B A | a
+    let mut s = SettableParser::<()>::undefined();
+    let mut rule_a = SettableParser::<()>::undefined();
+    let mut rule_b = SettableParser::<()>::undefined();
+    let mut a = SettableParser::<()>::undefined();
+    let mut b = SettableParser::<()>::undefined();
+    s.set(choice2(
+        seq2(rule_a.borrow(), rule_b.borrow()).constant(()),
+        a.borrow(),
+    ));
+    rule_a.set(choice2(
+        seq2(s.borrow(), rule_b.borrow()).constant(()),
+        b.borrow(),
+    ));
+    a.set(char('a').constant(()));
+    rule_b.set(choice2(
+        seq2(rule_b.borrow(), rule_a.borrow()).constant(()),
+        a.borrow(),
+    ));
+    b.set(char('b').constant(()));
+    let s_body = body(&s);
+    let analyzer = Analyzer::new(Rc::new(s));
+    assert_that!(follow(&analyzer, &s_body), eq(&labels(&["a", ""])));
+    assert_that!(
+        follow(&analyzer, &body(&rule_a)),
+        eq(&labels(&["a", "b", ""]))
+    );
+    assert_that!(
+        follow(&analyzer, &body(&rule_b)),
+        eq(&labels(&["a", "b", ""]))
+    );
+    assert_that!(follow(&analyzer, &body(&a)), eq(&labels(&["a", "b", ""])));
+    assert_that!(follow(&analyzer, &body(&b)), eq(&labels(&["a", "b", ""])));
+}
+
+#[gtest]
+fn follow_set_recursive_grammar() {
+    // S = P | p; P = S '+' S
+    let mut s = SettableParser::<()>::undefined();
+    let mut rule_p = SettableParser::<()>::undefined();
+    let mut p = SettableParser::<()>::undefined();
+    let mut plus = SettableParser::<()>::undefined();
+    s.set(choice2(rule_p.borrow(), p.borrow()));
+    rule_p.set(seq3(s.borrow(), plus.borrow(), s.borrow()).constant(()));
+    p.set(char('p').constant(()));
+    plus.set(char('+').constant(()));
+    let s_body = body(&s);
+    let analyzer = Analyzer::new(Rc::new(s));
+    assert_that!(follow(&analyzer, &s_body), eq(&labels(&["+", ""])));
+    assert_that!(follow(&analyzer, &body(&rule_p)), eq(&labels(&["+", ""])));
+    assert_that!(follow(&analyzer, &body(&p)), eq(&labels(&["+", ""])));
+}
+
+#[gtest]
+fn follow_set_self_reference() {
+    // The reference's only child is itself, so its follow set is copied into itself.
+    let mut s = SettableParser::<()>::undefined();
+    let s_ref = s.borrow();
+    s.set(s_ref);
+    let s_body = body(&s);
+    let analyzer = Analyzer::new(Rc::new(s));
+    assert_that!(follow(&analyzer, &s_body), eq(&labels(&[""])));
 }

@@ -26,6 +26,19 @@ pub(crate) fn is_directly_nullable(p: &Rc<dyn HasChildren>) -> bool {
 /// `SequentialParser` marker. `Trim` is left out on purpose: its trimmers can match zero times, so
 /// treating them as required parts would hide the delegate. It waits for upstream `a57b1ad`, which
 /// replaces this with `sequence_steps`, where each part carries an `optional` flag.
-pub(crate) fn is_sequence(p: &Rc<dyn HasChildren>) -> bool {
-    matches!(p.kind(), ParserKind::Seq | ParserKind::Skip)
+pub(crate) fn is_sequence(parser: &Rc<dyn HasChildren>) -> bool {
+    matches!(parser.kind(), ParserKind::Seq | ParserKind::Skip)
+}
+
+/// A repeater: our stand-in for dart's `parser is RepeatingParser`, so it includes the separated
+/// repeater, as dart's class does. `CharacterRepeating` is left out because dart's
+/// `RepeatingCharacterParser` isn't a `RepeatingParser`; it's a leaf with no delegate.
+pub(crate) fn is_repeating(parser: &Rc<dyn HasChildren>) -> bool {
+    matches!(
+        parser.kind(),
+        ParserKind::PossessiveRepeating { .. }
+            | ParserKind::GreedyRepeating { .. }
+            | ParserKind::LazyRepeating { .. }
+            | ParserKind::SeparatedListRepeating { .. }
+    )
 }

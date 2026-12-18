@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 761 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 774 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1309,11 +1309,20 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   ### >>> THE IMMEDIATE NEXT STEP: finish the linter <<<
   The linter infrastructure is now fully landed. **Done so far:**
   - `src/reflection/analyzer.rs` — `Analyzer` struct with DFS graph walk (`parsers` Vec); it
-    builds the first and cycle sets in `new()` by calling free functions laid out like dart's
-    `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets, with
-    the search stack seeded with the starting parser as in dart), and `utilities.rs`
-    (`is_directly_nullable`, `is_sequence`). Public API: `new(root)`, `parsers`,
-    `is_nullable(&p)`, `first_set(&p)`, `cycle_set(&p)`. `PtrKey = *const ()` for Rc identity.
+    builds the first, cycle and follow sets in `new()` by calling free functions laid out like
+    dart's `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets,
+    with the search stack seeded with the starting parser as in dart), `follow_set.rs` (dart
+    v7.0.2's follow sets, built from the first sets), and `utilities.rs` (`is_directly_nullable`,
+    `is_sequence`, `is_repeating`). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
+    `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`. Like
+    `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
+    reports it, where dart keeps it in the set. Follow sets filter first-set members with
+    dart's `isNullable` (every directly nullable leaf, not just the sentinel), and a repeater with
+    `max: Some(1)` isn't followed by its own delegate, because our `opt()` is `rep(0, Some(1))`
+    while dart's `optional()` isn't a repeater. Every `.borrow()` of a rule is its own graph node,
+    so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
+    follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
+    of dart's `expectTerminals`. `PtrKey = *const ()` for Rc identity.
     Sentinel pattern: a private `Rc<dyn HasChildren>` wrapping `EpsilonParser<()>` is seeded into
     first_sets as the nullable marker; NOT in `parsers`, but IS in `by_ptr`.
   - `src/reflection/linter.rs` — `LinterType` (Info/Warning/Error), `LinterIssue`, `LinterRule`

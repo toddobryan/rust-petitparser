@@ -2,6 +2,7 @@ pub(crate) mod analyzer;
 pub(crate) mod cycle_set;
 pub(crate) mod equality;
 pub(crate) mod first_set;
+pub(crate) mod follow_set;
 pub(crate) mod formatting;
 pub(crate) mod linter;
 pub(crate) mod linter_rules;

@@ -74,6 +74,14 @@ several.
 - [ ] `a57b1ad` Linter and path fixes
   - Reproduced: `NestedChoice` skips the last alternative, and separated repeaters cause false
     `LeftRecursion` reports. Also makes `find_path` breadth-first.
+  - Several commits. Planned order: `sequence_steps` and the nullable-terminal filter for first and
+    cycle sets; `follow_steps`; breadth-first paths and `find_path_to`; then the linter fixes.
+  - [x] Prerequisite: split first and cycle sets into `first_set.rs`/`cycle_set.rs` like dart, and
+    seed the cycle-set stack with the starting parser.
+  - [x] Prerequisite: port dart v7.0.2's follow sets (`follow_set.rs`, `follow_set`,
+    `is_followed_by_end`), which we had never ported, so `a57b1ad` has something to change. One
+    divergence: a repeater with `max: Some(1)` isn't followed by its own delegate, because our
+    `opt()` is `rep(0, Some(1))` where dart's `optional()` isn't a repeater at all.
 - [ ] `59edf43` Start-position checks and cycle sets
   - Reproduced: `.input()` panics when the start is past the end. Also covers lazy and greedy
     repeaters in the analyzer.
