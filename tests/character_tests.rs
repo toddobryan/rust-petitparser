@@ -119,6 +119,15 @@ fn none_of_fails_on_member() {
     assert_that!(failure.context.position, eq(0));
 }
 
+// Upstream 853519b's 'empty' cases: an empty set excludes nothing, so every char is accepted.
+#[gtest]
+fn none_of_empty_accepts_everything() {
+    let p = none_of("");
+    for c in ['a', '0', '\0', '🙄'] {
+        assert_success!(p, &c.to_string(), c, 1);
+    }
+}
+
 // lowercase / uppercase
 
 #[gtest]
@@ -570,6 +579,36 @@ fn range_unicode() {
 #[should_panic(expected = "In range, start must be <= end")]
 fn invalid_range() {
     let _ = rust_petitparser::prelude::range('o', 'e');
+}
+
+// range_ci (upstream 853519b). Dart expands the range with each char's other case; we fold the
+// input char instead, as `pattern_ci` does.
+
+#[gtest]
+fn range_ci_ascii() {
+    check_chars(
+        &range_ci('b', 'd'),
+        "[b-d] (case-insensitive)",
+        &['b', 'c', 'd', 'B', 'C', 'D'],
+        &['a', 'A', 'e', 'E', '1'],
+    );
+}
+
+// The rejected 'a' and 'A' are Latin; they look like the Cyrillic 'а' and 'А' that are accepted.
+#[gtest]
+fn range_ci_non_ascii() {
+    check_chars(
+        &range_ci('а', 'в'),
+        "[а-в] (case-insensitive)",
+        &['а', 'б', 'в', 'А', 'Б', 'В'],
+        &['г', 'Г', 'a', 'A'],
+    );
+}
+
+#[gtest]
+#[should_panic(expected = "start must be <= end")]
+fn invalid_range_ci() {
+    let _ = range_ci('o', 'e');
 }
 
 // whitespace

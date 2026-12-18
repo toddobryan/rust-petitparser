@@ -150,12 +150,31 @@ fn string_ignore_case_matches_dotted_capital_i() {
 }
 
 // Guards the case folding against shrinking to ASCII only, which is what
-// dart does (equalsIgnoreAsciiCase). See "Fold Unicode case" in PORTING.md.
+// dart does. Upstream 853519b even tests that `string('ä', ignoreCase: true)`
+// rejects "Ä"; we accept it on purpose. See "Unicode is the only mode" in
+// CLAUDE.md.
 #[gtest]
 fn string_ignore_case_folds_non_ascii() {
     let p = string_ignore_case("äb");
     assert_success!(p, "ÄB", "ÄB", 2);
     assert_success!(p, "äB", "äB", 2);
+}
+
+// Upstream 853519b. '@'/'`' and '['/'{' differ only in bit 0x20, like a
+// letter's two cases, so an ASCII fast path that just compares `c | 0x20`
+// would wrongly treat them as the same letter.
+#[gtest]
+fn string_ignore_case_ascii_boundaries() {
+    let p = string_ignore_case("@[`{");
+    let message = "Expected string (case-insensitive): \"@[`{\"";
+    assert_success!(p, "@[`{", "@[`{");
+    assert_failure!(p, "`{`{", message, 0);
+    assert_failure!(p, "@[@{", message, 0);
+}
+
+#[gtest]
+fn string_ignore_case_empty() {
+    assert_success!(string_ignore_case(""), "", "", 0);
 }
 
 // labeled

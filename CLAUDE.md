@@ -231,7 +231,7 @@ landed on `main` — this paragraph is the only remaining record of the alternat
     (the `string_ignore_case("İ")` bug). Accepted limitations: look-alikes match (Kelvin sign
     `K` U+212A matches `k`, Ohm sign `Ω` matches `ω`), and case pairs of different lengths don't
     (`"straße"` vs `"STRASSE"`; full case folding would need variable-length matches).
-    **`pattern_ci` ranges use a different rule** (`range_contains_ci`): a range can't be
+    **`pattern_ci` and `range_ci` ranges use a different rule** (`range_contains_ci`): a range can't be
     lowercased, so the *input* char alone is folded, to itself or its lowercase or uppercase when
     those are single chars, and each is checked against the range. So `char_ci(x)` and
     `pattern_ci("x")` can disagree: `char_ci('Σ')` rejects final sigma `ς` (`Σ` lowercases to `σ`)
@@ -322,14 +322,14 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 749 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 755 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
 ## What's Implemented
 - Character parsers: `any`, `char`, `char_ci`, `letter`, `digit`, `digit_with_radix`, `one_of`, `one_of_ci`,
-  `none_of`, `none_of_ci`, `lowercase`, `uppercase`, `whitespace`, `word`, `predicate`, `range(start, end)`
-  (validates `start <= end` at construction time — same as dart's `RangeCharPredicate` constructor —
+  `none_of`, `none_of_ci`, `lowercase`, `uppercase`, `whitespace`, `word`, `predicate`, `range(start, end)`,
+  `range_ci(start, end)` (both validate `start <= end` at construction time — same as dart's `RangeCharPredicate` constructor —
   not at match time, both for parity and so the invalid-range case is a plain panic-on-construction
   test rather than needing an actual parse attempt to trigger). `any_of`/`any_of_ci`
   exist too, as deliberate thin aliases for `one_of`/`one_of_ci` (`src/parser/character.rs`) — dart's actual

@@ -23,6 +23,7 @@ pub enum CharKind {
     NegatedPattern(Vec<RangeInclusive<char>>),
     NegatedPatternCi(Vec<RangeInclusive<char>>),
     Range(char, char),
+    RangeCi(char, char),
     Lowercase,
     Uppercase,
     Whitespace,
@@ -47,6 +48,13 @@ impl CharKind {
             NegatedPattern(ranges) => !ranges.iter().any(|r| r.contains(&c)),
             NegatedPatternCi(ranges) => !ranges.iter().any(|r| range_contains_ci(r, c)),
             Range(start, end) => *start <= c && c <= *end,
+            RangeCi(start, end) => range_contains_ci(
+                &RangeInclusive {
+                    start: *start,
+                    last: *end,
+                },
+                c,
+            ),
             Lowercase => c.is_lowercase(),
             Uppercase => c.is_uppercase(),
             Whitespace => c.is_whitespace(),
@@ -73,6 +81,7 @@ impl CharKind {
             NoneOf(chars) => format!("none of {:?}", chars),
             NoneOfCi(chars) => format!("none of {:?} (case-insensitive)", chars),
             Range(start, end) => format!("[{}-{}]", start, end),
+            RangeCi(start, end) => format!("[{}-{}] (case-insensitive)", start, end),
             Lowercase => "lowercase letter".to_string(),
             Uppercase => "uppercase letter".to_string(),
             Pattern(ranges) => ranges_to_string(ranges, false, false),
@@ -351,6 +360,14 @@ pub fn range(start: char, end_inclusive: char) -> CharParser {
     assert!(start <= end_inclusive, "In range, start must be <= end");
     CharParser {
         kind: CharKind::Range(start, end_inclusive),
+        message: None,
+    }
+}
+
+pub fn range_ci(start: char, end_inclusive: char) -> CharParser {
+    assert!(start <= end_inclusive, "In range_ci, start must be <= end");
+    CharParser {
+        kind: CharKind::RangeCi(start, end_inclusive),
         message: None,
     }
 }

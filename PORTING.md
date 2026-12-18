@@ -65,7 +65,12 @@ several.
 - [x] `40737ff` Non-consuming separated repeaters, and `newline` equality
   - Reproduced: the repeater loops forever when neither the element nor the separator consumes input.
     `newline` parsers with different messages compare equal.
-- [ ] `853519b` `range_ci`
+- [x] `853519b` `range_ci`
+  - `range_ci` folds the input char with `range_contains_ci`, like `pattern_ci`. Dart expands the
+    range instead.
+  - Tests only for the rest: our `none_of("")` already accepts everything, and dart's new
+    ASCII-only `string(ignoreCase:)` loop isn't ported, since we fold Unicode. Its `'ä'`/`'Ä'` test
+    is the opposite of ours; its ASCII boundary and empty-string tests are in.
 - [ ] `a57b1ad` Linter and path fixes
   - Reproduced: `NestedChoice` skips the last alternative, and separated repeaters cause false
     `LeftRecursion` reports. Also makes `find_path` breadth-first.
