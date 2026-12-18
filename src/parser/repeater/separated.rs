@@ -193,6 +193,12 @@ where
                     break;
                 }
                 Ok(s) => {
+                    assert!(
+                        elements.is_empty() || previous.position < s.context.position,
+                        "{:?} and {:?} must consume",
+                        self.delegate,
+                        self.separator
+                    );
                     elements.push(s.value);
                     current = s.context.clone();
                 }
@@ -259,6 +265,12 @@ where
                     });
                 }
                 Some(pos) => {
+                    assert!(
+                        count == 0 || previous < pos,
+                        "{:?} and {:?} must consume",
+                        self.delegate,
+                        self.separator
+                    );
                     count += 1;
                     current = pos;
                 }

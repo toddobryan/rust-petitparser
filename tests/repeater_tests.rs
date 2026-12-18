@@ -491,6 +491,57 @@ fn with_sep_trailing_required_on_times_at_exact_count_fails_without_separator() 
     assert_failure!(p, "a,b", "expected ',', but reached end of input", 3);
 }
 
+// Ported from upstream 40737ff. A separated repeater only loops forever when the element *and*
+// the separator both succeed without consuming; either one consuming is enough.
+
+#[gtest]
+fn star_with_sep_nullable_element_with_consuming_separator() {
+    let p = epsilon().star_with_sep(char(','), Trailing::Disallowed);
+    assert_success!(
+        p,
+        ",,",
+        &SeparatedList {
+            elements: vec![(), (), ()],
+            separators: vec![',', ',']
+        },
+        2
+    );
+}
+
+#[gtest]
+fn star_with_sep_consuming_element_with_nullable_separator() {
+    let p = any().star_with_sep(epsilon(), Trailing::Disallowed);
+    assert_success!(
+        p,
+        "ab",
+        &SeparatedList {
+            elements: vec!['a', 'b'],
+            separators: vec![()]
+        },
+        2
+    );
+}
+
+#[gtest]
+fn star_with_sep_with_non_consuming_element_and_separator_should_panic() {
+    let p = epsilon().star_with_sep(epsilon(), Trailing::Disallowed);
+    let message = "EpsilonParser { result: () } and EpsilonParser { result: () } must consume";
+    let orig = panic::take_hook();
+    panic::set_hook(Box::new(|_| {}));
+
+    let result = panic::catch_unwind(panic::AssertUnwindSafe(|| p.parse("")))
+        .expect_err("the function did not panic");
+    assert_that!(panic_message(result.as_ref()), eq(message));
+
+    let result = panic::catch_unwind(panic::AssertUnwindSafe(|| {
+        p.fast_parse_on(&Context::new("", 0))
+    }))
+    .expect_err("the function did not panic");
+    assert_that!(panic_message(result.as_ref()), eq(message));
+
+    panic::set_hook(orig);
+}
+
 // lazy
 
 #[gtest]

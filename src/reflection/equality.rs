@@ -106,6 +106,32 @@ mod tests {
         assert!(equal(rec2, rec1));
     }
 
+    // Ported from upstream 40737ff ('isEqualTo checks message').
+
+    #[test]
+    fn newline_compares_message() {
+        assert!(equal(
+            newline_with_message("a".to_string()),
+            newline_with_message("a".to_string())
+        ));
+        assert!(!equal(
+            newline_with_message("a".to_string()),
+            newline_with_message("b".to_string())
+        ));
+    }
+
+    // Ported from upstream 40737ff ('equality and immutability'). Only the equality half: the
+    // indexes `Vec` is moved into the parser, so the caller can't change it afterwards. Dart's
+    // delegate is `digit().seq(letter())`; ours would need a `map` to make a `Vec`, and maps never
+    // compare equal, so `any().star()` stands in.
+
+    #[test]
+    fn elements_at_compares_indexes() {
+        let p = |indexes: Vec<i32>| any().star().elements_at(indexes);
+        assert!(equal(p(vec![1, 0]), p(vec![1, 0])));
+        assert!(!equal(p(vec![1, 0]), p(vec![0, 1])));
+    }
+
     // Ported from upstream 34f2476 ('shared subparser DAG isEqualTo accuracy').
 
     #[test]

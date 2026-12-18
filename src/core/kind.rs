@@ -51,7 +51,9 @@ pub enum ParserKind<'a> {
         max: Option<usize>,
     },
     Map(NeverEq),
-    Newline,
+    Newline {
+        message: Option<&'a str>,
+    },
     Not {
         message: &'a str,
     },

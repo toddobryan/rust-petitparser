@@ -343,7 +343,7 @@ impl LinterRule for UnnecessaryInput {
                 delegate.kind(),
                 ParserKind::Char { .. } | ParserKind::PredicateChar { .. }
             ) || matches!(delegate.kind(), ParserKind::Input { .. })
-                || matches!(delegate.kind(), ParserKind::Newline)
+                || matches!(delegate.kind(), ParserKind::Newline { .. })
                 || matches!(delegate.kind(), ParserKind::Predicate { .. })
                 || matches!(delegate.kind(), ParserKind::String { .. })
                 || matches!(delegate.kind(), ParserKind::CharacterRepeating { .. }))

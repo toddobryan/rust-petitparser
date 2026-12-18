@@ -15,7 +15,9 @@ impl HasChildren for NewlineParser {
     }
 
     fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Newline
+        ParserKind::Newline {
+            message: self.message.as_deref(),
+        }
     }
 }
 
@@ -61,4 +63,10 @@ impl Parser<String> for NewlineParser {
 
 pub fn newline() -> NewlineParser {
     NewlineParser { message: None }
+}
+
+pub fn newline_with_message(message: String) -> NewlineParser {
+    NewlineParser {
+        message: Some(message),
+    }
 }

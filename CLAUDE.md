@@ -204,10 +204,11 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 - Repeaters guard against infinite loops by **panicking**, not breaking, when the delegate succeeds
   without consuming input, as dart asserts. Possessive (`star`/`plus`/`rep`), greedy and lazy
   repeaters and `trim_with`'s trimmers all use dart's exact wording, `"{:?} must always consume"`
-  (the delegate's `Debug`), on both `parse_on` and `fast_parse_on`; keep any new check on the
-  same wording. So `p.star().star()` panics rather than stopping. **The separated repeaters
-  (`star_sep` etc.) have no guard yet** and loop forever when neither the element nor the
-  separator consumes input (PORTING.md, `40737ff`).
+  (the delegate's `Debug`), on both `parse_on` and `fast_parse_on`. So `p.star().star()`
+  panics rather than stopping. **The separated repeaters (`star_sep`/`star_with_sep` etc.) use
+  dart's own different wording, `"{:?} and {:?} must consume"`** (element, then separator), and
+  panic only when an element *and* the separator before it both succeed without consuming;
+  either one consuming is enough. Any new check should copy dart's wording for that parser.
 - `PredicateParser.length` is in **chars** (`.chars().count()`), not bytes — required for Unicode/emoji correctness.
 - **Unicode is the only mode; there is no ASCII option** (decided 2026-12-17). Input is UTF-8 and
   the buffer is `Rc<[char]>`, so ASCII needs nothing special: an ASCII grammar works on ASCII input
@@ -306,7 +307,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 733 tests passing (2026-12-17) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 739 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1379,13 +1380,13 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     is its own `Undefined { message }`. Data variants: `Char { kind: CharKind, message }`,
     `CharRepeating { test: *const (), message, min, max }`, `Choice { joiner: FailureJoiner }` (fn-ptr,
     not generic → no erasure), `ElementsAt { indexes: Vec<i32> }`, `End { message }`, `Failure { message }`,
-    `Input { message }`, `Labeled { label }`, `Not { message }`, `Pick { index: i32 }`,
+    `Input { message }`, `Labeled { label }`, `Newline { message }`, `Not { message }`, `Pick { index: i32 }`,
     `Predicate { predicate: *const (), length, message }`, `PredicateChar { test: *const (), message }`,
     `Regex { pattern: String, message }` (via `regex.as_str()` — `Regex` isn't `PartialEq`),
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
     (`Trailing` derives `PartialEq`). Reference (fn-ptr erased to `*const ()`): `OnlyIf { predicate,
     factory }`. Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
-    `Epsilon`, `FlatMap`, `Map`, `Success`. Unit: `And`, `Newline`, `Position`, `Sequence`, `Skip`,
+    `Epsilon`, `FlatMap`, `Map`, `Success`. Unit: `And`, `Position`, `Sequence`, `Skip`,
     `Settable`, `Token`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a
     `grep "HasChildren for"` skips right past.

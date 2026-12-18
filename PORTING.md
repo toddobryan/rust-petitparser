@@ -62,7 +62,7 @@ several.
 
 - [x] `97be055`, `34f2476` Compare parsers by remembering pairs
   - Reproduced: two different parsers are reported as equal.
-- [ ] `40737ff` Non-consuming separated repeaters, and `newline` equality
+- [x] `40737ff` Non-consuming separated repeaters, and `newline` equality
   - Reproduced: the repeater loops forever when neither the element nor the separator consumes input.
     `newline` parsers with different messages compare equal.
 - [ ] `853519b` `range_ci`

@@ -459,6 +459,13 @@ fn newline_fails_on_non_newline() {
     assert_failure!(newline(), "\x0c", "newline expected", 0);
 }
 
+#[gtest]
+fn newline_with_message_uses_custom_message() {
+    let p = newline_with_message("line break wanted".to_string());
+    assert_failure!(p, "", "line break wanted", 0);
+    assert_failure!(p, "\x0c", "line break wanted", 0);
+}
+
 // position
 
 #[gtest]
