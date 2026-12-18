@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 760 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 761 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1308,8 +1308,11 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
 
   ### >>> THE IMMEDIATE NEXT STEP: finish the linter <<<
   The linter infrastructure is now fully landed. **Done so far:**
-  - `src/reflection/analyzer.rs` — `Analyzer` struct with DFS graph walk (`parsers` Vec), fixed-
-    point first-set computation, and cycle-set computation. Public API: `new(root)`, `parsers`,
+  - `src/reflection/analyzer.rs` — `Analyzer` struct with DFS graph walk (`parsers` Vec); it
+    builds the first and cycle sets in `new()` by calling free functions laid out like dart's
+    `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets, with
+    the search stack seeded with the starting parser as in dart), and `utilities.rs`
+    (`is_directly_nullable`, `is_sequence`). Public API: `new(root)`, `parsers`,
     `is_nullable(&p)`, `first_set(&p)`, `cycle_set(&p)`. `PtrKey = *const ()` for Rc identity.
     Sentinel pattern: a private `Rc<dyn HasChildren>` wrapping `EpsilonParser<()>` is seeded into
     first_sets as the nullable marker; NOT in `parsers`, but IS in `by_ptr`.

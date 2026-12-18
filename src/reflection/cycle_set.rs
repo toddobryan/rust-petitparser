@@ -22,12 +22,14 @@ pub(crate) fn compute_cycle_sets(
 ) -> HashMap<PtrKey, Vec<Rc<dyn HasChildren>>> {
     let mut cycle_sets: HashMap<PtrKey, Vec<Rc<dyn HasChildren>>> = HashMap::new();
     for p in parsers {
+        // The stack starts with `p` itself, as dart's `stack ??= [parser]` does, so a cycle back
+        // to `p` is closed on first sight and listed starting from `p`.
         compute_cycle_set(
             p,
             first_sets,
             sentinel_ptr,
             &mut cycle_sets,
-            &mut Vec::new(),
+            &mut vec![p.clone()],
         );
     }
     cycle_sets

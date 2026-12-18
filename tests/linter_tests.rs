@@ -372,6 +372,26 @@ fn cycle_set_self_reference_detected() {
 }
 
 #[gtest]
+fn cycle_set_starts_at_the_parser_it_was_computed_from() {
+    // Dart seeds the search stack with the starting parser, so a cycle through it is listed
+    // starting there. The root here is the rule's body (the choice that `set` stored), which is
+    // on the cycle body -> ref -> body; the owner `s` isn't, so it must stay alive but can't be
+    // the root.
+    let mut s: SettableParser<char> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(choice2(s_ref, char('x')));
+    let body = HasChildren::children(&s)[0].clone();
+    let a = Analyzer::new(body.clone());
+    let cycle = a.cycle_set(&body);
+    assert_that!(cycle.len(), eq(2));
+    assert!(
+        Rc::ptr_eq(&cycle[0], &body),
+        "cycle starts at {:?}",
+        cycle[0]
+    );
+}
+
+#[gtest]
 fn cycle_set_mutual_recursion_detected() {
     // P = S '+' S; S = P | 'p'  — mutually left-recursive through choice
     let mut s_par: SettableParser<()> = SettableParser::undefined();
