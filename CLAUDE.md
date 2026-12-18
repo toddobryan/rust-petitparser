@@ -39,6 +39,13 @@ until the list is done.
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
 - Give type signatures, key gotchas, and design rationale
+- When suggesting a change to existing code, cite the file and line (`path/to/file.rs:NN` or
+  `:NN-MM`), so Todd can jump to it from the editor
+- Standing permission to edit anything under `.claude/` (settings, hooks, commands) without
+  asking first; still confirm anything destructive
+- Todd works from more than one computer, and Claude's memory stays on one machine. Keep
+  decisions and project state in this file and PORTING.md. To hand off unfinished work, push it
+  on a `wip/<topic>` branch and keep `main` green
 
 ## Workspace Layout
 The repo root **is** the `rust-petitparser` library package, and it also owns a Cargo workspace
