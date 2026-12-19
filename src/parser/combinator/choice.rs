@@ -1,4 +1,4 @@
-use crate::core::context::Context;
+use crate::core::context::{Context, HasContext};
 use crate::core::kind::{ParserKind, PtrKey};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::Failure;
@@ -156,16 +156,16 @@ pub type FailureJoiner = fn(Failure, Failure) -> Failure;
 pub static SELECT_FIRST: FailureJoiner = |failure1, _| failure1;
 pub static SELECT_SECOND: FailureJoiner = |_, failure2| failure2;
 pub static SELECT_FARTHEST: FailureJoiner = |failure1, failure2| {
-    if failure1.context.position <= failure2.context.position {
+    if failure1.context.position() <= failure2.context.position() {
         failure2
     } else {
         failure1
     }
 };
 pub static SELECT_FARTHEST_JOINED: FailureJoiner = |failure1, failure2| {
-    if failure1.context.position < failure2.context.position {
+    if failure1.context.position() < failure2.context.position() {
         failure2
-    } else if failure2.context.position < failure1.context.position {
+    } else if failure2.context.position() < failure1.context.position() {
         failure1
     } else {
         Failure {

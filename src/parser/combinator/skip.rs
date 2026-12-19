@@ -45,20 +45,14 @@ where
         let after = self.after.parse_on(&result.context)?;
         after
             .context
-            .success_with_position(result.value, after.context.position)
+            .success_with_position(result.value, after.context.position())
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         let before = self.before.fast_parse_on(context)?;
-        let result = self.delegate.fast_parse_on(&Context {
-            text: context.text.clone(),
-            buffer: context.buffer.clone(),
-            position: before,
-        })?;
-        self.after.fast_parse_on(&Context {
-            text: context.text.clone(),
-            buffer: context.buffer.clone(),
-            position: result,
-        })
+        let result = self
+            .delegate
+            .fast_parse_on(&context.with_position(before))?;
+        self.after.fast_parse_on(&context.with_position(result))
     }
 }

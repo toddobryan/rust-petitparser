@@ -191,7 +191,10 @@ fn token_accessors_across_mixed_line_endings() {
     );
 
     for token in &tokens {
-        assert_that!(token.context.buffer.iter().collect::<String>(), eq(buffer));
+        assert_that!(
+            token.context.buffer().iter().collect::<String>(),
+            eq(buffer)
+        );
     }
 }
 

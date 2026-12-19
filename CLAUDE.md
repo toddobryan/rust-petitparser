@@ -826,6 +826,12 @@ hit the compiler error cold):
   everywhere a `Context` already gets cloned. Added `Context::new(input: &str, position: usize)
   -> Self` as the one place that actually builds both fields from scratch — used pervasively by
   tests as a replacement for ad hoc buffer-building helpers.
+  - **`Context`'s fields are private** (2026-12-19). Read them with `HasContext`'s `text()`,
+    `buffer()` and `position()`; the first two return `&Rc<..>`, so reading a character doesn't
+    clone an `Rc`. `Context::new` always panics on a position past the end (counted in chars; the
+    end itself is valid). `with_position`, `success_with_position` and `failure_with_position` only
+    `debug_assert!` it, since they run on the hot path. So a position that can pass the end must be
+    a plain `usize`, as in `MatchesIterator::start`, and not a `Context`.
   - **`fast_parse_on`'s signature changed from `(buffer: Rc<[char]>, position: usize) ->
     Option<usize>` to `(context: &Context) -> Option<usize>`** — once `Context` had a second
     field, the old loose-parameter signature would have needed a third parameter bolted on (and
@@ -837,9 +843,9 @@ hit the compiler error cold):
     sync. Confirmed by the user mid-refactor to be a real ergonomics win (not just mechanical
     churn) — see [[feedback_context_unification]] in project memory.
   - **`Token<T>` switched from `{ value, buffer: Rc<[char]>, start: usize, end: usize }` to
-    `{ value, context: Context, end: usize }`** (`src/core/token.rs`) — `context.position`
+    `{ value, context: Context, end: usize }`** (`src/core/token.rs`) — `context.position()`
     subsumes the old `start` field (a new `Token::start()` accessor reads it back),
-    `context.buffer`/`context.text` ride along for free instead of `Token` needing its own
+    `context.buffer()`/`context.text()` ride along for free instead of `Token` needing its own
     separate `text` field. `end: usize` stays a sibling field since `Context` only models one
     position, not a range. `line_and_column_of`/`position_string` changed from taking loose
     `(buffer: Rc<[char]>, position: usize)` to a single `&Context`, and `line_and_column_of` now
@@ -889,8 +895,8 @@ hit the compiler error cold):
     starting later is a parse failure even though `find_at` "found something."
   - **Byte/char offset translation, and a real bug caught only by a dedicated Unicode test**: the
     `regex` crate operates on UTF-8 byte offsets; this codebase indexes by char throughout. A
-    `byte_pos(context)` helper (`context.text.char_indices().nth(context.position).map(|(b,
-    _)| b).unwrap_or(context.text.len())`) converts the incoming char position to the byte offset
+    `byte_pos(context)` helper (`context.text().char_indices().nth(context.position()).map(|(b,
+    _)| b).unwrap_or(context.text().len())`) converts the incoming char position to the byte offset
     `find_at`/`captures_at` need — the `.unwrap_or(text.len())` matters because `char_indices()`
     has no entry for "one past the last char," which is otherwise a legitimate position to search
     from (e.g. a pattern that can match empty). The first draft used this same `byte_pos` value
@@ -903,9 +909,9 @@ hit the compiler error cold):
     port-specific regression test with a non-ASCII prefix
     (`regex_start_and_end_are_char_indexed_not_byte_indexed`/
     `regex_fast_parse_on_position_is_char_indexed_not_byte_indexed` in `tests/character_tests.rs`)
-    to catch at all. Fixed by keeping `byte_pos` scoped to indexing into `context.text`/calling
+    to catch at all. Fixed by keeping `byte_pos` scoped to indexing into `context.text()`/calling
     `find_at`/`captures_at`, while `RegexMatch.start`/the new `Context` position are computed from
-    `context.position` (the original char position) and the matched text's `.chars().count()`,
+    `context.position()` (the original char position) and the matched text's `.chars().count()`,
     never from `byte_pos` directly. Only the overall match's start/end positions need this
     translation — capture-group *text* itself (`m.as_str().to_string()`) needs none.
   - **`groups` excludes the full match (group 0)**, via `captures.iter().skip(1)` — the `regex`

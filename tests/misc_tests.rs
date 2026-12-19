@@ -17,7 +17,7 @@ fn eof_at_end_of_input() {
 fn eof_fails_mid_input() {
     let p = eof();
     let failure = p.parse("a").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]

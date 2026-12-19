@@ -13,7 +13,7 @@ macro_rules! assert_success {
         let set_pos: usize = $input.len(); // default if not provided
         $( let set_pos: usize = $pos; )?
 
-        assert_that!(result.context.position, eq(set_pos), "in parse_on");
+        assert_that!(result.position(), eq(set_pos), "in parse_on");
 
         let pos = $parser.fast_parse_on(&Context::new($input, 0));
         if pos.is_none() {
@@ -36,7 +36,7 @@ macro_rules! assert_failure {
 
         let set_pos: usize = $input.len();
         $( let set_pos: usize = $pos; )?
-        assert_that!(failure.context.position, eq(set_pos));
+        assert_that!(failure.position(), eq(set_pos));
 
         let pos = $parser.fast_parse_on(&Context::new($input, 0));
         assert_that!(pos, eq(None));

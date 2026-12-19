@@ -5,14 +5,14 @@ use std::rc::Rc;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Context {
-    pub text: Rc<String>,
-    pub buffer: Rc<[char]>,
-    pub position: usize,
+    text: Rc<String>,
+    buffer: Rc<[char]>,
+    position: usize,
 }
 
 pub trait HasContext {
-    fn text(&self) -> Rc<String>;
-    fn buffer(&self) -> Rc<[char]>;
+    fn text(&self) -> &Rc<String>;
+    fn buffer(&self) -> &Rc<[char]>;
     fn position(&self) -> usize;
 
     fn success<T>(&self, value: T) -> ParseResult<T> {
@@ -20,6 +20,7 @@ pub trait HasContext {
     }
 
     fn success_with_position<T>(&self, value: T, position: usize) -> ParseResult<T> {
+        check_position(self.buffer(), position);
         Ok(Success {
             context: Context {
                 text: self.text().clone(),
@@ -39,6 +40,7 @@ pub trait HasContext {
         message: impl Into<String>,
         position: usize,
     ) -> ParseResult<T> {
+        check_position(self.buffer(), position);
         Err(Failure {
             context: Context {
                 text: self.text().clone(),
@@ -50,6 +52,7 @@ pub trait HasContext {
     }
 
     fn with_position(&self, new_pos: usize) -> Context {
+        check_position(self.buffer(), new_pos);
         Context {
             text: self.text().clone(),
             buffer: self.buffer().clone(),
@@ -64,6 +67,14 @@ pub trait HasContext {
             position: self.position(),
         })
     }
+}
+
+fn check_position(buffer: &[char], position: usize) {
+    debug_assert!(
+        position <= buffer.len(),
+        "position {position} is past the end of the input (length {})",
+        buffer.len()
+    );
 }
 
 impl Context {
@@ -83,12 +94,12 @@ impl Context {
 }
 
 impl HasContext for Context {
-    fn text(&self) -> Rc<String> {
-        self.text.clone()
+    fn text(&self) -> &Rc<String> {
+        &self.text
     }
 
-    fn buffer(&self) -> Rc<[char]> {
-        self.buffer.clone()
+    fn buffer(&self) -> &Rc<[char]> {
+        &self.buffer
     }
 
     fn position(&self) -> usize {

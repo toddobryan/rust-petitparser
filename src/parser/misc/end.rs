@@ -41,10 +41,10 @@ impl Parser<()> for EndOfInputParser {
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        if context.position < context.buffer.len() {
+        if context.position() < context.buffer().len() {
             None
         } else {
-            Some(context.position)
+            Some(context.position())
         }
     }
 }

@@ -1,4 +1,4 @@
-use crate::core::context::Context;
+use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
@@ -30,7 +30,7 @@ where
             Err(e) => Err(e),
             Ok(s) => Ok(Success {
                 context: s.context.clone(),
-                value: Token::new(s.value, context.clone(), s.context.position),
+                value: Token::new(s.value, context.clone(), s.context.position()),
             }),
         }
     }

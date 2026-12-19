@@ -1,4 +1,4 @@
-use crate::core::context::Context;
+use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::result::ParseResult;
 use std::fmt::Debug;
@@ -8,7 +8,7 @@ pub trait Parser<T: 'static>: Debug + HasChildren + 'static {
     fn parse_on(&self, context: &Context) -> ParseResult<T>;
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        self.parse_on(context).ok().map(|s| s.context.position)
+        self.parse_on(context).ok().map(|s| s.context.position())
     }
 
     fn parse(&self, input: &str) -> ParseResult<T> {

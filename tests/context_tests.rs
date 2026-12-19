@@ -21,15 +21,15 @@ impl TestVals {
 #[gtest]
 fn context() {
     let tv = TestVals::new();
-    assert_that!(tv.context.buffer, eq(&tv.buffer));
-    assert_that!(tv.context.position, eq(0));
+    assert_that!(tv.context.buffer(), eq(&tv.buffer));
+    assert_that!(tv.context.position(), eq(0));
     assert_that!(tv.context, displays_as(eq("Context[0=1:1]")));
 }
 
 #[gtest]
 fn new_accepts_the_end_of_the_input() {
-    assert_that!(Context::new("", 0).position, eq(0));
-    assert_that!(Context::new("abc", 3).position, eq(3));
+    assert_that!(Context::new("", 0).position(), eq(0));
+    assert_that!(Context::new("abc", 3).position(), eq(3));
 }
 
 #[gtest]

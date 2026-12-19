@@ -23,8 +23,8 @@ impl HasChildren for NewlineParser {
 
 impl Parser<String> for NewlineParser {
     fn parse_on(&self, context: &Context) -> ParseResult<String> {
-        let position = context.position;
-        let buffer: &[char] = &context.buffer;
+        let position = context.position();
+        let buffer: &[char] = context.buffer();
         if position < buffer.len() {
             if buffer[position] == '\n' {
                 return context.success_with_position("\n".to_string(), position + 1);
@@ -44,8 +44,8 @@ impl Parser<String> for NewlineParser {
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        let position = context.position;
-        let buffer = context.buffer.clone();
+        let position = context.position();
+        let buffer = context.buffer();
         if position < buffer.len() {
             if buffer[position] == '\n' {
                 return Some(position + 1);

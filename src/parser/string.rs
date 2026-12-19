@@ -26,10 +26,10 @@ impl StringParser {
         }
     }
 
-    /// The position just past the literal, if it matches at `context.position`.
+    /// The position just past the literal, if it matches at the context's position.
     fn match_len(&self, context: &Context) -> Option<usize> {
         // `get` instead of indexing, so a start past the end fails instead of panicking.
-        let rest = context.buffer.get(context.position..)?;
+        let rest = context.buffer().get(context.position()..)?;
         let len = self.chars.len();
         let matched = if self.ignore_case {
             // zip stops at the shorter side, so check the length first.
@@ -38,7 +38,7 @@ impl StringParser {
         } else {
             rest.starts_with(&self.chars)
         };
-        matched.then_some(context.position + len)
+        matched.then_some(context.position() + len)
     }
 }
 
@@ -61,7 +61,7 @@ impl Parser<String> for StringParser {
         match self.match_len(context) {
             Some(end) => {
                 let value = if self.ignore_case {
-                    context.buffer[context.position..end].iter().collect()
+                    context.buffer()[context.position()..end].iter().collect()
                 } else {
                     self.literal.clone()
                 };

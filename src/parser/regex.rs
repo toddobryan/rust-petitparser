@@ -33,11 +33,11 @@ pub struct RegexParser {
 impl RegexParser {
     fn byte_pos<'a>(&'a self, context: &'a Context) -> usize {
         context
-            .text
+            .text()
             .char_indices()
-            .nth(context.position)
+            .nth(context.position())
             .map(|(b, _)| b)
-            .unwrap_or(context.text.len())
+            .unwrap_or(context.text().len())
     }
 }
 
@@ -63,24 +63,24 @@ impl Parser<RegexMatch> for RegexParser {
         let byte_pos = self.byte_pos(context);
         let captures: Captures = self
             .regex
-            .captures_at(context.text.as_str(), byte_pos)
+            .captures_at(context.text(), byte_pos)
             .ok_or(failure.clone())?;
         let overall_match = captures.get_match();
         if overall_match.start() == byte_pos {
-            let text_ref = &context.text[byte_pos..overall_match.end()];
+            let text_ref = &context.text()[byte_pos..overall_match.end()];
             let length = text_ref.chars().count();
             Ok(Success {
                 value: RegexMatch {
                     text: text_ref.to_string(),
-                    start: context.position,
-                    end: context.position + length,
+                    start: context.position(),
+                    end: context.position() + length,
                     groups: captures
                         .iter()
                         .skip(1)
                         .map(|om: Option<Match>| om.map(|m: Match| m.as_str().to_string()))
                         .collect(),
                 },
-                context: context.with_position(context.position + length),
+                context: context.with_position(context.position() + length),
             })
         } else {
             Err(failure)
@@ -89,10 +89,10 @@ impl Parser<RegexMatch> for RegexParser {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         let byte_pos = self.byte_pos(context);
-        let first_match = self.regex.find_at(context.text.as_str(), byte_pos)?;
+        let first_match = self.regex.find_at(context.text(), byte_pos)?;
         if first_match.start() == byte_pos {
-            let length = &context.text[byte_pos..first_match.end()].chars().count();
-            Some(context.position + length)
+            let length = &context.text()[byte_pos..first_match.end()].chars().count();
+            Some(context.position() + length)
         } else {
             None
         }

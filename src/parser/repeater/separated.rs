@@ -194,7 +194,7 @@ where
                 }
                 Ok(s) => {
                     assert!(
-                        elements.is_empty() || previous.position < s.context.position,
+                        elements.is_empty() || previous.position() < s.position(),
                         "{:?} and {:?} must consume",
                         self.delegate,
                         self.separator
@@ -231,7 +231,7 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         let mut count: usize = 0;
-        let mut current: usize = context.position;
+        let mut current: usize = context.position();
         while count < self.min {
             if count > 0 {
                 let sep = self

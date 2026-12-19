@@ -21,15 +21,15 @@ impl<T> Token<T> {
     }
 
     pub fn start(&self) -> usize {
-        self.context.position
+        self.context.position()
     }
 
     pub fn input(&self) -> &[char] {
-        &self.context.buffer[self.context.position..self.end]
+        &self.context.buffer()[self.context.position()..self.end]
     }
 
     pub fn length(&self) -> usize {
-        self.end - self.context.position
+        self.end - self.context.position()
     }
 
     pub fn line(&self) -> usize {
@@ -45,17 +45,17 @@ impl<T> Token<T> {
         let first_token = iter
             .next()
             .expect("Token::join requires at least one token");
-        let buffer = first_token.context.buffer.clone();
-        let mut start: usize = first_token.context.position;
+        let buffer = first_token.context.buffer().clone();
+        let mut start: usize = first_token.context.position();
         let mut end: usize = first_token.end;
         let mut values: Vec<T> = vec![first_token.value];
 
         for tok in iter {
             assert!(
-                tok.context.buffer == buffer,
+                tok.context.buffer() == &buffer,
                 "Token::join requires all tokens use the same buffer"
             );
-            start = min(start, tok.context.position);
+            start = min(start, tok.context.position());
             end = max(end, tok.end);
             values.push(tok.value);
         }
@@ -87,7 +87,7 @@ pub struct TextLocation {
 pub fn line_and_column_of(context: &Context) -> TextLocation {
     let mut line: usize = 1;
     let mut offset: usize = 0;
-    let position: usize = context.position;
+    let position: usize = context.position();
     for token in newline()
         .token()
         .all_matches(context.with_position(0), false)

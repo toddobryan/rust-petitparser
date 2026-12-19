@@ -19,11 +19,11 @@ impl HasChildren for PositionParser {
 
 impl Parser<usize> for PositionParser {
     fn parse_on(&self, context: &Context) -> ParseResult<usize> {
-        context.success(context.position)
+        context.success(context.position())
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        Some(context.position)
+        Some(context.position())
     }
 }
 

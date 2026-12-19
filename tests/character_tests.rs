@@ -103,7 +103,7 @@ fn one_of_matches() {
 fn one_of_fails_on_non_member() {
     let p = one_of("aeiou");
     let failure = p.parse("xyz").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]
@@ -116,7 +116,7 @@ fn none_of_matches_non_member() {
 fn none_of_fails_on_member() {
     let p = none_of("aeiou");
     let failure = p.parse("eel").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 // Upstream 853519b's 'empty' cases: an empty set excludes nothing, so every char is accepted.
@@ -726,7 +726,7 @@ fn one_of_ci_uppercase_pattern_matches_lowercase() {
 #[gtest]
 fn one_of_ci_fails_on_non_member() {
     let failure = one_of_ci("aeiou").parse("xyz").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 // none_of_ci
@@ -739,19 +739,19 @@ fn none_of_ci_matches_non_member() {
 #[gtest]
 fn none_of_ci_fails_on_lowercase_member() {
     let failure = none_of_ci("aeiou").parse("eel").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]
 fn none_of_ci_fails_on_uppercase_member() {
     let failure = none_of_ci("aeiou").parse("Eel").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]
 fn none_of_ci_uppercase_pattern_fails_on_lowercase() {
     let failure = none_of_ci("AEIOU").parse("eel").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 // Unicode case folding. Dart folds ASCII only, so none of its tests cover these. See "Unicode is
@@ -770,7 +770,7 @@ fn one_of_ci_folds_non_ascii() {
     assert_success!(p, "Ö", 'Ö', 1);
     assert_success!(p, "ä", 'ä', 1);
     let failure = p.parse("Ü").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]
@@ -778,7 +778,7 @@ fn none_of_ci_folds_non_ascii() {
     let p = none_of_ci("äö");
     assert_success!(p, "Ü", 'Ü', 1);
     let failure = p.parse("Ä").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
 }
 
 #[gtest]
@@ -838,7 +838,7 @@ fn pattern_ci_skips_multi_char_case_mappings() {
 #[gtest]
 fn char_ci_and_pattern_ci_disagree_on_final_sigma() {
     let failure = char_ci('Σ').parse("ς").unwrap_err();
-    assert_that!(failure.context.position, eq(0));
+    assert_that!(failure.position(), eq(0));
     assert_success!(char_ci('Σ'), "σ", 'σ', 1);
     check_chars(
         &pattern_ci("Σ"),
@@ -1084,7 +1084,7 @@ fn regex_start_and_end_are_char_indexed_not_byte_indexed() {
     };
     let success = p.parse_on(&Context::new("日12", 1)).unwrap();
     assert_that!(success.value, eq(&re_match("12", 1, 3, vec!())));
-    assert_that!(success.context.position, eq(3));
+    assert_that!(success.position(), eq(3));
 }
 
 #[gtest]

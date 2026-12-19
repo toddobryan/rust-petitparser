@@ -29,7 +29,7 @@ where
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        Some(context.position)
+        Some(context.position())
     }
 }
 

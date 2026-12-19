@@ -1,4 +1,4 @@
-use crate::core::context::Context;
+use crate::core::context::{Context, HasContext};
 use crate::core::parser::Parser;
 use std::marker::PhantomData;
 
@@ -6,6 +6,7 @@ pub struct MatchesIterator<T, P> {
     pub parser: P,
     pub context: Context,
     pub overlapping: bool,
+    start: usize,
     _parsed: PhantomData<T>,
 }
 
@@ -17,18 +18,19 @@ where
     type Item = T;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.context.position <= self.context.buffer.len() {
-            match self.parser.parse_on(&self.context) {
+        while self.start <= self.context.buffer().len() {
+            let context = self.context.with_position(self.start);
+            match self.parser.parse_on(&context) {
                 Ok(s) => {
-                    if self.overlapping || self.context.position == s.context.position {
-                        self.context.position += 1;
+                    if self.overlapping || self.start == s.position() {
+                        self.start += 1;
                     } else {
-                        self.context.position = s.context.position;
+                        self.start = s.position();
                     }
                     return Some(s.value);
                 }
                 Err(_) => {
-                    self.context.position += 1;
+                    self.start += 1;
                 }
             }
         }
@@ -54,7 +56,8 @@ where
     fn into_iter(self) -> Self::IntoIter {
         MatchesIterator {
             parser: self.parser,
-            context: self.context.clone(),
+            start: self.context.position(),
+            context: self.context,
             overlapping: self.overlapping,
             _parsed: PhantomData,
         }

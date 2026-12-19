@@ -36,7 +36,7 @@ where
         while elements.len() < self.min {
             let result = self.delegate.parse_on(&ctx)?;
             assert!(
-                ctx.position < result.context.position,
+                ctx.position() < result.position(),
                 "{:?} must always consume",
                 self.delegate
             );
@@ -48,7 +48,7 @@ where
             match result {
                 Ok(s) => {
                     assert!(
-                        ctx.position < s.context.position,
+                        ctx.position() < s.position(),
                         "{:?} must always consume",
                         self.delegate
                     );
@@ -63,7 +63,7 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         let mut count: usize = 0;
-        let mut current = context.position;
+        let mut current = context.position();
         while count < self.min {
             let new_pos: usize = self
                 .delegate

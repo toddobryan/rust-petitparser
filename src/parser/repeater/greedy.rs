@@ -85,7 +85,7 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         let mut count = 0;
-        let mut current: usize = context.position;
+        let mut current: usize = context.position();
         while count < self.min {
             let result = self
                 .delegate

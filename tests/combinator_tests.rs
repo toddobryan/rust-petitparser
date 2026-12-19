@@ -131,11 +131,11 @@ fn and_as_lookahead_in_sequence() {
 fn not_succeeds_when_inner_fails() {
     let p = seq2(char('b').not(), letter());
     let result = p.parse("a").unwrap();
-    assert_that!(result.context.position, eq(1));
+    assert_that!(result.position(), eq(1));
     assert_that!(result.value.1, eq('a'));
 
     let result = p.parse("b").unwrap_err();
-    assert_that!(result.context.position, eq(0));
+    assert_that!(result.position(), eq(0));
 }
 
 #[gtest]

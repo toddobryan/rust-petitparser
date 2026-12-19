@@ -57,12 +57,12 @@ impl HasChildren for PredicateParser {
 
 impl Parser<String> for PredicateParser {
     fn parse_on(&self, context: &Context) -> ParseResult<String> {
-        let start = context.position;
+        let start = context.position();
         let end = start + self.length;
-        if end <= context.buffer.len() {
-            let substring: String = context.buffer[start..end].iter().collect();
+        if end <= context.buffer().len() {
+            let substring: String = context.buffer()[start..end].iter().collect();
             if (self.predicate)(&substring) {
-                context.success_with_position(substring, context.position + self.length)
+                context.success_with_position(substring, context.position() + self.length)
             } else {
                 Err(Failure {
                     context: context.clone(),
@@ -78,9 +78,9 @@ impl Parser<String> for PredicateParser {
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-        let end = context.position + self.length;
-        if end <= context.buffer.len() {
-            let substring: String = context.buffer[context.position..end].iter().collect();
+        let end = context.position() + self.length;
+        if end <= context.buffer().len() {
+            let substring: String = context.buffer()[context.position()..end].iter().collect();
             if (self.predicate)(&substring) {
                 return Some(end);
             }

@@ -48,7 +48,7 @@ impl<T: Debug + 'static> Parser<String> for InputParser<T> {
                 match result {
                     Err(f) => Err(f),
                     Ok(s) => {
-                        let substring = context.buffer()[context.position()..s.context.position]
+                        let substring = context.buffer()[context.position()..s.context.position()]
                             .iter()
                             .collect::<String>();
                         Ok(Success {
