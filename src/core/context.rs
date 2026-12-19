@@ -68,9 +68,15 @@ pub trait HasContext {
 
 impl Context {
     pub fn new(input: &str, position: usize) -> Self {
+        let buffer: Rc<[char]> = input.chars().collect::<Vec<_>>().into();
+        assert!(
+            position <= buffer.len(),
+            "position {position} is past the end of the input (length {})",
+            buffer.len()
+        );
         Self {
             text: Rc::new(input.to_string()),
-            buffer: input.chars().collect::<Vec<_>>().into(),
+            buffer,
             position,
         }
     }

@@ -111,5 +111,10 @@ fn accept_with_start() {
     assert_that!(p.accept_at("abc", 1), is_true());
     assert_that!(p.accept_at("abc", 2), is_false());
     assert_that!(p.accept_at("abc", 3), is_false());
-    assert_that!(p.accept_at("abc", 4), is_false());
+}
+
+#[gtest]
+#[should_panic(expected = "position 4 is past the end of the input (length 3)")]
+fn accept_at_panics_past_the_end_of_the_input() {
+    char('a').accept_at("abc", 4);
 }

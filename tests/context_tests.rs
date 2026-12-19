@@ -26,6 +26,25 @@ fn context() {
     assert_that!(tv.context, displays_as(eq("Context[0=1:1]")));
 }
 
+#[gtest]
+fn new_accepts_the_end_of_the_input() {
+    assert_that!(Context::new("", 0).position, eq(0));
+    assert_that!(Context::new("abc", 3).position, eq(3));
+}
+
+#[gtest]
+#[should_panic(expected = "position 4 is past the end of the input (length 3)")]
+fn new_panics_past_the_end_of_the_input() {
+    Context::new("abc", 4);
+}
+
+#[gtest]
+#[should_panic(expected = "position 2 is past the end of the input (length 1)")]
+fn new_measures_the_input_in_chars() {
+    // 'é' is one char but two bytes, so checking against `input.len()` would let this through.
+    Context::new("é", 2);
+}
+
 // group success
 #[gtest]
 fn success_default() {

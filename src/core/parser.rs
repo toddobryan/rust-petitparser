@@ -12,12 +12,7 @@ pub trait Parser<T: 'static>: Debug + HasChildren + 'static {
     }
 
     fn parse(&self, input: &str) -> ParseResult<T> {
-        let buffer: Rc<[char]> = input.chars().collect::<Vec<_>>().into();
-        self.parse_on(&Context {
-            text: Rc::new(String::from(input)),
-            buffer,
-            position: 0,
-        })
+        self.parse_on(&Context::new(input, 0))
     }
 }
 

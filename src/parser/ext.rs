@@ -41,12 +41,7 @@ where
     }
 
     fn accept_at(&self, input: &str, start: usize) -> bool {
-        self.fast_parse_on(&Context {
-            text: Rc::new(input.to_string()),
-            buffer: input.chars().collect::<Vec<_>>().into(),
-            position: start,
-        })
-        .is_some()
+        self.fast_parse_on(&Context::new(input, start)).is_some()
     }
 
     fn accept(&self, input: &str) -> bool {
