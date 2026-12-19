@@ -11,7 +11,7 @@ use crate::{
     core::{kind::ParserKind, parser::HasChildren},
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::{is_directly_nullable, is_repeating, is_sequence},
+        utilities::{add_all, is_repeating, is_sequence, nullable_terminals},
     },
 };
 
@@ -32,14 +32,7 @@ pub(crate) fn compute_follow_sets(
         }
         follow_sets.insert(ptr(p), p_follow_set);
     }
-    // Dart filters first-set members with `isNullable`, which drops `epsilon()` leaves as well as
-    // the sentinel. Our sets hold pointers, so collect those members' pointers once up front.
-    let nullable: HashSet<PtrKey> = parsers
-        .iter()
-        .filter(|p| p.children().is_empty() && is_directly_nullable(p))
-        .map(ptr)
-        .chain(iter::once(ptr(sentinel)))
-        .collect();
+    let nullable = nullable_terminals(parsers, sentinel);
     loop {
         let mut changed: bool = false;
         for p in parsers {
@@ -63,7 +56,7 @@ fn expand_follow_set(
     match parser.kind() {
         // In v7.0.2 dart's `isSequence` check catches the separated repeater first and treats it
         // as the plain sequence [delegate, separator]. Ours is in neither `is_sequence` nor the
-        // repeating case below, matching how first sets treat it; upstream a57b1ad unrolls it.
+        // repeating case below; upstream a57b1ad's `followSteps`, not ported yet, unrolls it.
         ParserKind::SeparatedListRepeating { .. } => inherit_follow_set(parser, follow_sets),
         // Dart's `OptionalParser` isn't a repeater, but our `opt()` is `rep(0, Some(1))`. A
         // repeater that runs at most once can't be followed by its own delegate.
@@ -134,20 +127,6 @@ fn inherit_follow_set(
     let mut changed = false;
     for child in parser.children() {
         changed |= add_all(follow_sets, ptr(&child), parent.iter().copied());
-    }
-    changed
-}
-
-/// Adds `elements` to the follow set of `target`, returning whether it grew (dart's `addAll`).
-fn add_all(
-    follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
-    target: PtrKey,
-    elements: impl IntoIterator<Item = PtrKey>,
-) -> bool {
-    let set = follow_sets.get_mut(&target).unwrap();
-    let mut changed = false;
-    for element in elements {
-        changed |= set.insert(element);
     }
     changed
 }

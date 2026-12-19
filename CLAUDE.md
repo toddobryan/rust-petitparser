@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 774 tests passing (2026-12-18) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 787 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -358,12 +358,11 @@ hit the compiler error cold):
   panics with "must always consume", as dart asserts. So pass a bare trimmer (`char('*')`,
   `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
   replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
-  the example grammars had worked around by passing `.star()` trimmers. The analyzer treats `Trim`
-  like a choice (the default branch), which is close to right: the trimmers' first sets are
-  included and `Trim` is nullable only if its delegate is, but the right trimmer is followed even
-  when the delegate can't match empty. Don't add it to `is_sequence` (`analyzer.rs`), which would
-  make the trimmers required; upstream `a57b1ad`'s `sequence_steps` with `optional` flags is the
-  real fix (PORTING.md).
+  the example grammars had worked around by passing `.star()` trimmers. For first and
+  cycle sets the analyzer runs `Trim` as steps with optional trimmers (`sequence_steps` in
+  `src/reflection/utilities.rs`, from upstream `a57b1ad`). Don't add it to `is_sequence`, which
+  would make the trimmers required. Follow sets still treat it like a choice until `follow_steps`
+  is ported (PORTING.md).
 - `only_if`, `only_if_with_message`, `only_if_with_factory`
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
@@ -1313,11 +1312,15 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     dart's `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets,
     with the search stack seeded with the starting parser as in dart), `follow_set.rs` (dart
     v7.0.2's follow sets, built from the first sets), and `utilities.rs` (`is_directly_nullable`,
-    `is_sequence`, `is_repeating`). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
+    `is_sequence`, `is_repeating`, `nullable_terminals`, `add_all`, and `sequence_steps`, which
+    gives the ordered steps of a sequence, `Trim` or separated repeater with an `optional` flag
+    each). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`. Like
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
-    reports it, where dart keeps it in the set. Follow sets filter first-set members with
-    dart's `isNullable` (every directly nullable leaf, not just the sentinel), and a repeater with
+    reports it, where dart keeps it in the set. Follow sets, and the first sets
+    of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every
+    directly nullable leaf, not just the sentinel; `nullable_terminals`). In follow sets, a
+    repeater with
     `max: Some(1)` isn't followed by its own delegate, because our `opt()` is `rep(0, Some(1))`
     while dart's `optional()` isn't a repeater. Every `.borrow()` of a rule is its own graph node,
     so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
@@ -1353,10 +1356,11 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     outer Rcs with different ptrs → DFS sees 3 nodes (seq2 + 2 wrappers), not 2. True structural
     sharing only works with `SettableParser`/`.borrow()` weak refs (no wrapping in `Rc::new`).
   - **First-set semantics:** a leaf parser (including `EpsilonParser`) IS inserted into its own
-    first_set as a "start parser" (just like a char parser). When epsilon is a child of a choice or
-    sequence, its own ptr propagates as a non-sentinel entry in the parent's first_set. The
+    first_set as a "start parser" (just like a char parser). When epsilon is a child of a
+    choice, its own ptr propagates as a non-sentinel entry in the parent's first_set. The
     nullable sentinel is separate. So `choice2(char('a'), epsilon())` has a first_set with 2
-    non-sentinel entries (not 1 as might be expected).
+    non-sentinel entries (not 1 as might be expected). A sequence leaves such entries out, so
+    `seq2(epsilon(), char('a'))` has only the `'a'`.
 
   **Rule status (13 dart rules total): PORT COMPLETE — 12 implemented, 1 deliberately skipped.**
   - **Done (12):** `NullableRepeater` ✓, `UnresolvedSettable` ✓, `LeftRecursion` ✓, `NestedChoice` ✓,

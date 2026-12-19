@@ -215,6 +215,28 @@ fn is_nullable_sequence_both_nullable_is_true() {
     assert_that!(a.is_nullable(&p), is_true());
 }
 
+#[gtest]
+fn is_nullable_empty_string_is_true() {
+    let p: Rc<dyn HasChildren> = Rc::new(string(""));
+    let a = Analyzer::new(p.clone());
+    assert_that!(a.is_nullable(&p), is_true());
+
+    let p: Rc<dyn HasChildren> = Rc::new(string("a"));
+    let a = Analyzer::new(p.clone());
+    assert_that!(a.is_nullable(&p), is_false());
+}
+
+#[gtest]
+fn is_nullable_trimming_follows_its_delegate() {
+    let p: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), char('!')));
+    let a = Analyzer::new(p.clone());
+    assert_that!(a.is_nullable(&p), is_false());
+
+    let p: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
+    let a = Analyzer::new(p.clone());
+    assert_that!(a.is_nullable(&p), is_true());
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // is_nullable — composite / transitive
 // ─────────────────────────────────────────────────────────────────────────────
@@ -323,15 +345,15 @@ fn first_set_sequence_stops_at_nonnullable_first_child() {
 
 #[gtest]
 fn first_set_sequence_looks_past_nullable_first_child() {
-    // seq2(epsilon().map(|_| ()), char('a').constant(())): the first child's first_set
-    // includes epsilon (as a leaf "start parser") + nullable sentinel. The sequence
-    // propagates past the nullable first child and also includes char('a').constant(())
-    // from the second child. So: 2 non-sentinel terminals {epsilon, char_a}, not nullable
-    // (the second child char('a') is not nullable, so the whole sequence isn't).
+    // seq2(epsilon().map(|_| ()), char('a').constant(())): the first child's first_set is
+    // epsilon (as a leaf "start parser") + the nullable sentinel. The sequence looks past that
+    // nullable child to the second one, but drops nullable members, epsilon included, as dart's
+    // `addAllNonNullable` does. So: 1 terminal {char_a}, not nullable (the second child char('a')
+    // is not nullable, so the whole sequence isn't).
     let p: Rc<dyn HasChildren> =
         Rc::new(seq2(epsilon().map(|_| ()), char('a').constant(())).map(|_| ()));
     let a = Analyzer::new(p.clone());
-    assert_that!(a.first_set(&p).len(), eq(2));
+    assert_that!(a.first_set(&p).len(), eq(1));
     assert_that!(a.is_nullable(&p), is_false());
 }
 
@@ -407,6 +429,21 @@ fn cycle_set_mutual_recursion_detected() {
     let a = Analyzer::new(root);
     let has_cycle = a.parsers.iter().any(|p| !a.cycle_set(p).is_empty());
     assert_that!(has_cycle, is_true());
+}
+
+#[gtest]
+fn cycle_set_trimming_left_recursion() {
+    // rec = 'a' trimmed by rec on the left: rec runs first, so this is left recursion.
+    let mut rec: SettableParser<char> = SettableParser::undefined();
+    let rec_ref = rec.borrow();
+    rec.set(char('a').trim_with(rec_ref, char('b')));
+    let trimmed = HasChildren::children(&rec)[0].clone();
+    let a = Analyzer::new(trimmed.clone());
+    assert!(
+        a.cycle_set(&trimmed)
+            .iter()
+            .any(|p| Rc::ptr_eq(p, &trimmed))
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -511,6 +548,12 @@ fn nullable_repeater_flags_skip_with_all_parts_nullable() {
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
+#[gtest]
+fn nullable_repeater_flags_star_of_empty_string() {
+    let root: Rc<dyn HasChildren> = Rc::new(string("").star());
+    assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Linter: LeftRecursion
 // ─────────────────────────────────────────────────────────────────────────────
@@ -556,6 +599,45 @@ fn left_recursion_flags_recursion_inside_skip_with_nullable_before() {
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(choice2(s_ref.skip(epsilon(), epsilon()), char('x')));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let issues = linter(root, &[&LeftRecursion]);
+    let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
+    assert_that!(titles, not(is_empty()));
+    assert!(titles.iter().all(|t| *t == "Left recursion"), "{titles:?}");
+}
+
+#[gtest]
+fn left_recursion_no_issue_for_recursion_in_right_trimmer() {
+    // The trimmed 'a' consumes input before the right trimmer recurses.
+    let mut s: SettableParser<char> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(char('a').trim_with(char(' '), s_ref));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
+fn left_recursion_no_issue_for_recursion_in_separator() {
+    // The element 'a' consumes input before the separator recurses.
+    let mut s: SettableParser<()> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(char('a').plus_sep(s_ref, Trailing::Disallowed).constant(()));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
+fn left_recursion_flags_recursion_in_separator_after_nullable_element() {
+    // Same shape, but the element can match empty, so the separator can recurse without consuming.
+    // As above, every parser on the cycle gets its own issue.
+    let mut s: SettableParser<()> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(
+        char('a')
+            .opt()
+            .plus_sep(s_ref, Trailing::Disallowed)
+            .constant(()),
+    );
     let root: Rc<dyn HasChildren> = Rc::new(s);
     let issues = linter(root, &[&LeftRecursion]);
     let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
@@ -610,6 +692,13 @@ fn unreachable_choice_flags_alternative_after_nullable() {
 fn unreachable_choice_no_issue_without_nullable_alternative() {
     let root: Rc<dyn HasChildren> = Rc::new(choice3(char('1'), char('2'), char('3')));
     assert_no_issues(root, &[&UnreachableChoice]);
+}
+
+#[gtest]
+fn unreachable_choice_flags_alternative_after_empty_string() {
+    let root: Rc<dyn HasChildren> =
+        Rc::new(choice2(string("").constant(()), char('a').constant(())));
+    assert_one_issue(root, &[&UnreachableChoice], "Unreachable choice");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

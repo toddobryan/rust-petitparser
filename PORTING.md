@@ -73,15 +73,20 @@ several.
     is the opposite of ours; its ASCII boundary and empty-string tests are in.
 - [ ] `a57b1ad` Linter and path fixes
   - Reproduced: `NestedChoice` skips the last alternative, and separated repeaters cause false
-    `LeftRecursion` reports. Also makes `find_path` breadth-first.
-  - Several commits. Planned order: `sequence_steps` and the nullable-terminal filter for first and
-    cycle sets; `follow_steps`; breadth-first paths and `find_path_to`; then the linter fixes.
+    `LeftRecursion` reports (fixed). Also makes `find_path` breadth-first.
+  - Several commits, in the order below. The last one ticks this item.
   - [x] Prerequisite: split first and cycle sets into `first_set.rs`/`cycle_set.rs` like dart, and
     seed the cycle-set stack with the starting parser.
   - [x] Prerequisite: port dart v7.0.2's follow sets (`follow_set.rs`, `follow_set`,
     `is_followed_by_end`), which we had never ported, so `a57b1ad` has something to change. One
     divergence: a repeater with `max: Some(1)` isn't followed by its own delegate, because our
     `opt()` is `rep(0, Some(1))` where dart's `optional()` isn't a repeater at all.
+  - [x] `sequence_steps` for first and cycle sets, nullable terminals left out of a sequence's first
+    set, and `string("")` nullable. Also fixes a false `LeftRecursion` for recursion in a right
+    trimmer.
+  - [ ] `follow_steps` for follow sets, with dart's trimming and separated-repeater tests
+  - [ ] Breadth-first `find_path`, plus `find_path_to` and the deep-diamond test (hangs today)
+  - [ ] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
 - [ ] `59edf43` Start-position checks and cycle sets
   - Reproduced: `.input()` panics when the start is past the end. Also covers lazy and greedy
     repeaters in the analyzer.
@@ -119,9 +124,9 @@ These are not upstream bugs. Both were reproduced, and both are fixed.
 
 - [x] Treat `SkipParser` as a sequence in the analyzer
   - `expr.skip('(', ')')` in a recursive rule was falsely reported as `LeftRecursion`, and
-    `p.skip_left(q).opt()` as `NullableRepeater`. `is_sequence` in `analyzer.rs` now covers `Seq`
+    `p.skip_left(q).opt()` as `NullableRepeater`. `is_sequence` in `utilities.rs` now covers `Seq`
     and `Skip`, for both first sets and cycle children.
-  - `Trim` is not a plain sequence, since its trimmers are optional; `a57b1ad`'s `sequence_steps`
+  - `Trim` is not a plain sequence, since its trimmers are optional. `sequence_steps` (`a57b1ad`)
     handles it, and separated repeaters too.
 - [x] Fold Unicode case in `char_ci` and `pattern_ci`
   - `char_ci`, `one_of_ci`, `none_of_ci` and `string_ignore_case` share `chars_eq_ignore_case`.

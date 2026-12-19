@@ -9,7 +9,7 @@ use crate::{
     core::parser::HasChildren,
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::is_sequence,
+        utilities::sequence_steps,
     },
 };
 
@@ -74,18 +74,20 @@ fn compute_cycle_set(
     }
 }
 
-/// The children of `parser` that can be reached without consuming input: for a sequence, the
-/// children up to and including the first one that can't match empty; otherwise all of them.
+/// The children of `parser` that can be reached without consuming input. If `parser` runs them in
+/// steps, that's every step up to and including the first one that must run and can't match empty;
+/// otherwise it's all of them.
 fn compute_cycle_children(
     parser: &Rc<dyn HasChildren>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
 ) -> Vec<Rc<dyn HasChildren>> {
-    if is_sequence(parser) {
+    if let Some(steps) = sequence_steps(parser) {
         let mut children: Vec<Rc<dyn HasChildren>> = Vec::new();
-        for child in parser.children() {
-            children.push(child.clone());
-            if !first_sets[&ptr(&child)].contains(&sentinel_ptr) {
+        for step in steps {
+            let is_nullable = first_sets[&ptr(&step.parser)].contains(&sentinel_ptr);
+            children.push(step.parser);
+            if !step.optional && !is_nullable {
                 break;
             }
         }

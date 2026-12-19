@@ -9,7 +9,7 @@ use crate::{
     core::parser::HasChildren,
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::{is_directly_nullable, is_sequence},
+        utilities::{add_all, is_directly_nullable, nullable_terminals, sequence_steps},
     },
 };
 
@@ -22,6 +22,7 @@ pub(crate) fn compute_first_sets(
 ) -> HashMap<PtrKey, HashSet<PtrKey>> {
     let sentinel_ptr = ptr(sentinel);
     let mut first_sets: HashMap<PtrKey, HashSet<PtrKey>> = HashMap::new();
+    let nullable: HashSet<PtrKey> = nullable_terminals(parsers, sentinel);
     for p in parsers {
         let mut p_first_set: HashSet<PtrKey> = HashSet::new();
         if p.children().is_empty() {
@@ -35,7 +36,7 @@ pub(crate) fn compute_first_sets(
     loop {
         let mut changed: bool = false;
         for p in parsers {
-            changed |= expand_first_set(p, &mut first_sets, sentinel_ptr);
+            changed |= expand_first_set(p, &mut first_sets, sentinel_ptr, &nullable);
         }
         if !changed {
             break;
@@ -48,21 +49,22 @@ fn expand_first_set(
     parser: &Rc<dyn HasChildren>,
     first_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
+    nullable: &HashSet<PtrKey>,
 ) -> bool {
     let mut changed: bool = false;
-    if is_sequence(parser) {
-        for child in parser.children() {
-            let mut is_nullable = false;
-            let to_add: Vec<PtrKey> = first_sets[&ptr(&child)].iter().copied().collect();
-            let first_set = first_sets.get_mut(&ptr(parser)).unwrap();
-            for pk in to_add {
-                if pk == sentinel_ptr {
-                    is_nullable = true;
-                } else {
-                    changed |= first_set.insert(pk);
-                }
-            }
-            if !is_nullable {
+    if let Some(steps) = sequence_steps(parser) {
+        for step in steps {
+            let child_ptr = ptr(&step.parser);
+            let child_first: Vec<PtrKey> = first_sets[&child_ptr].iter().copied().collect();
+            changed |= add_all(
+                first_sets,
+                ptr(parser),
+                child_first
+                    .iter()
+                    .copied()
+                    .filter(|pk| !nullable.contains(pk)),
+            );
+            if !step.optional && !child_first.iter().any(|pk| nullable.contains(pk)) {
                 return changed;
             }
         }
@@ -73,10 +75,7 @@ fn expand_first_set(
     } else {
         for child in parser.children() {
             let to_add: Vec<PtrKey> = first_sets[&ptr(&child)].iter().copied().collect();
-            let first_set = first_sets.get_mut(&ptr(parser)).unwrap();
-            for pk in to_add {
-                changed |= first_set.insert(pk);
-            }
+            changed |= add_all(first_sets, ptr(parser), to_add);
         }
     }
     changed

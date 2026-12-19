@@ -1,5 +1,6 @@
-//! Tests for `Analyzer::all_children` / `find_path` / `find_all_paths` / `follow_set`, ported from
-//! dart-petitparser's `reflection_test.dart` (`allChildren`, `findPath` and `follow-set` groups).
+//! Tests for `Analyzer::all_children` / `find_path` / `find_all_paths` / `first_set` / `follow_set`,
+//! ported from dart-petitparser's `reflection_test.dart` (`allChildren`, `findPath`, `first-set` and
+//! `follow-set` groups).
 //!
 //! Key divergence from dart: dart's parsers are shared object references, so the same terminal
 //! can appear at multiple positions in a graph and be compared by identity. Our combinators wrap
@@ -188,6 +189,62 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
     let a = Analyzer::new(root.clone());
     let paths = a.find_all_paths(&root, &|_| false);
     assert_that!(paths.is_empty(), is_true());
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// first-set (the cases upstream a57b1ad adds; the rest of dart's group is in `linter_tests.rs`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The first set of `p` as labels, like [`follow`]: "" stands for "can match the empty input".
+fn first(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
+    let mut labels: BTreeSet<String> = analyzer.first_set(p).iter().map(label).collect();
+    if analyzer.is_nullable(p) {
+        labels.insert(String::new());
+    }
+    labels
+}
+
+#[gtest]
+fn first_set_empty_string() {
+    // It is a leaf, so it's in its own first set, like epsilon().
+    let parser: Rc<dyn HasChildren> = Rc::new(string(""));
+    let analyzer = Analyzer::new(parser.clone());
+    let first_set = analyzer.first_set(&parser);
+    assert_that!(first_set.len(), eq(1));
+    assert!(Rc::ptr_eq(&first_set[0], &parser));
+    assert_that!(analyzer.is_nullable(&parser), is_true());
+}
+
+#[gtest]
+fn first_set_trimming_non_nullable_delegate() {
+    // The delegate has to consume, so the right trimmer can't come first.
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), char('!')));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(first(&analyzer, &parser), eq(&labels(&[" ", "a"])));
+}
+
+#[gtest]
+fn first_set_trimming_nullable_delegate() {
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(first(&analyzer, &parser), eq(&labels(&[" ", "a", "!", ""])));
+}
+
+#[gtest]
+fn first_set_separated_non_nullable_element() {
+    // Not in dart: the element has to consume, so the separator can't come first.
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').plus_sep(char(','), Trailing::Disallowed));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(first(&analyzer, &parser), eq(&labels(&["a"])));
+}
+
+#[gtest]
+fn first_set_separated_nullable_element() {
+    // The first half of dart's 'separated repeating (nullable element)'. An epsilon() member would
+    // be labelled by its Debug, so this also checks that it's filtered out.
+    let parser: Rc<dyn HasChildren> = Rc::new(epsilon().plus_sep(char(','), Trailing::Disallowed));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(first(&analyzer, &parser), eq(&labels(&[",", ""])));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
