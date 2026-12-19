@@ -4,6 +4,7 @@ pub(crate) mod equality;
 pub(crate) mod first_set;
 pub(crate) mod follow_set;
 pub(crate) mod formatting;
+pub(crate) mod internal;
 pub(crate) mod linter;
 pub(crate) mod linter_rules;
 pub(crate) mod path;

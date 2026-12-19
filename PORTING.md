@@ -10,8 +10,8 @@ upstream fixes and features go in, in upstream order.
 - An item is done when its tests are in and `just ci` passes.
 - **Reproduced** means the bug was triggered in our code on 2026-12-16. Start those items with a
   failing test.
-- Read an upstream commit with `git show <sha>` in `~/code/dart/dart-petitparser`. That clone stays at
-  `v7.0.2` until Step 2 is done.
+- Read an upstream commit with `git show <sha>` in `~/code/dart/dart-petitparser`. That clone is
+  at `v7.3.0` (since 2026-12-19); read the older code with `git show v7.0.2:<path>`.
 
 ## Step 1: Prolog
 
@@ -88,7 +88,7 @@ several.
     divergences: `Trailing::Allowed` and `Required` add a final separator step, since dart has no
     trailing separators; and a repeater with `max: Some(1)` lists each child once, so its delegate
     isn't followed by itself but is still followed by the limit.
-  - [ ] Breadth-first `find_path`, plus `find_path_to` and the deep-diamond test (hangs today)
+  - [x] Breadth-first `find_path`, plus `find_path_to`, `find_all_paths_to` and the deep-diamond test
   - [ ] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
 - [ ] `59edf43` Start-position checks and cycle sets
   - Reproduced: `.input()` panics when the start is past the end. Also covers lazy and greedy
@@ -119,7 +119,7 @@ several.
 ### Finish
 
 - [ ] `0b798c8`, `9e87047`, `bc2ebaf`, `319fdd9` Port any tests we're missing
-- [ ] Move the Dart clone to `v7.3.0` and update CLAUDE.md
+- [x] Move the Dart clone to `v7.3.0` and update CLAUDE.md
 
 ## Our own bugs
 
@@ -146,6 +146,22 @@ Three new upstream features need a yes or no. None of them blocks the work above
   now stable upstream.
 - [ ] Streaming (`8c807d8` through `4c70d2f`): parses input that arrives in chunks. Upstream reworked
   it several times, so port the final 7.3.0 form.
+
+## Ideas for after the port
+
+- [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
+  `follow_steps`
+  - `children()` is a flat list, so the analyzer has to know from outside how each kind of parser
+    runs its children. A kind nobody added a case for is silently treated as a choice, as happened
+    with `Skip`, and a custom parser can't describe itself. There are two functions because a flat
+    list of steps can't say "repeat": a separated list is `d (s d)*`, which one shortens and the
+    other unrolls.
+  - Sketch: a `Shape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
+    each parser. `Trim` would be `Seq[Repeat(before), delegate, Repeat(after)]`. Nullability, first
+    sets, follow sets and cycle children would all be computed from it, with no special cases for
+    `opt()` or `Trailing`.
+  - Wait until the port is done: dart still has both functions in 7.3.0, and matching it keeps the
+    remaining analyzer commits easy to port. If it works well here, propose it upstream.
 
 ## Not in this plan
 

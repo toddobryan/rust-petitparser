@@ -10,7 +10,8 @@ use crate::{
         cycle_set::compute_cycle_sets,
         first_set::compute_first_sets,
         follow_set::compute_follow_sets,
-        path::{ParserPath, depth_first_search},
+        internal::path::{breadth_first_search, breadth_first_search_target, depth_first_search},
+        path::ParserPath,
     },
 };
 
@@ -80,20 +81,56 @@ impl Analyzer {
         result
     }
 
+    /// Returns a shortest path from `source` that satisfies `predicate`, if there is one.
+    ///
+    /// The predicate sees the whole path, so every path shorter than the match has to be tried, and
+    /// every path at all if nothing matches. A graph with much sharing can have exponentially many.
+    /// If you only want to reach a known parser, use [`find_path_to`](Self::find_path_to).
+    ///
+    /// # Panics
+    /// If `source` is not part of this analyzer.
     pub fn find_path(
         &self,
         source: &Rc<dyn HasChildren>,
         predicate: &impl Fn(&ParserPath) -> bool,
     ) -> Option<ParserPath> {
-        let mut path: Option<ParserPath> = None;
-        for current in self.find_all_paths(source, predicate) {
-            if path.is_none() || current.len() < path.as_ref()?.len() {
-                path = Some(current);
-            }
-        }
-        path
+        assert!(
+            self.by_ptr.contains_key(&ptr(source)),
+            "source is not part of this analyzer"
+        );
+        breadth_first_search(source, predicate)
     }
 
+    /// Returns a shortest path from `source` to `target`, if there is one.
+    ///
+    /// Visits each parser at most once, however many paths lead to it.
+    ///
+    /// # Panics
+    /// If `source` or `target` is not part of this analyzer.
+    pub fn find_path_to(
+        &self,
+        source: &Rc<dyn HasChildren>,
+        target: &Rc<dyn HasChildren>,
+    ) -> Option<ParserPath> {
+        assert!(
+            self.by_ptr.contains_key(&ptr(source)),
+            "source is not part of this analyzer"
+        );
+        assert!(
+            self.by_ptr.contains_key(&ptr(target)),
+            "target is not part of this analyzer"
+        );
+        breadth_first_search_target(source, |p| ptr(p) == ptr(target))
+    }
+
+    /// Returns all paths from `source` that satisfy `predicate`, depth first.
+    ///
+    /// No path visits a parser twice, so this ends on recursive grammars, and a path that matches is
+    /// not extended further. There can still be exponentially many paths: use
+    /// [`find_path`](Self::find_path) if you only need one.
+    ///
+    /// # Panics
+    /// If `source` is not part of this analyzer.
     pub fn find_all_paths(
         &self,
         source: &Rc<dyn HasChildren>,
@@ -107,6 +144,23 @@ impl Analyzer {
             &mut ParserPath::new(vec![source.clone()], Vec::new()),
             predicate,
         )
+    }
+
+    /// Returns all paths from `source` to `target`, depth first. See
+    /// [`find_all_paths`](Self::find_all_paths) for the cost.
+    ///
+    /// # Panics
+    /// If `source` or `target` is not part of this analyzer.
+    pub fn find_all_paths_to(
+        &self,
+        source: &Rc<dyn HasChildren>,
+        target: &Rc<dyn HasChildren>,
+    ) -> Vec<ParserPath> {
+        assert!(
+            self.by_ptr.contains_key(&ptr(target)),
+            "target is not part of this analyzer"
+        );
+        self.find_all_paths(source, &(|path| ptr(&path.target()) == ptr(target)))
     }
 
     pub fn first_set(&self, p: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {

@@ -55,22 +55,3 @@ impl ParserPath {
         self.indexes.pop();
     }
 }
-
-pub fn depth_first_search(
-    path: &mut ParserPath,
-    predicate: &impl Fn(&ParserPath) -> bool,
-) -> Vec<ParserPath> {
-    if predicate(path) {
-        return vec![path.clone()];
-    }
-    let mut results = Vec::new();
-    let children = path.target().children(); // hoist: owns the Vec, so push/pop below is fine
-    for (i, child) in children.iter().enumerate() {
-        if !path.contains(child) {
-            path.push(child.clone(), i);
-            results.extend(depth_first_search(path, predicate));
-            path.pop();
-        }
-    }
-    results
-}

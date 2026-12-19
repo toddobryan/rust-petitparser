@@ -191,6 +191,129 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
     assert_that!(paths.is_empty(), is_true());
 }
 
+#[gtest]
+fn find_path_to_itself() {
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let a = Analyzer::new(root.clone());
+    let path = a.find_path_to(&root, &root).unwrap();
+    assert!(Rc::ptr_eq(&path.source(), &root));
+    assert!(Rc::ptr_eq(&path.target(), &root));
+    assert_eq!(path.parsers.len(), 1);
+    assert!(path.indexes.is_empty());
+}
+
+#[gtest]
+fn find_path_to_child() {
+    // seq2(char('a'), char('b').star()): the 'b' is child 0 of child 1.
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b').star()));
+    let a = Analyzer::new(root.clone());
+    let star = root.children()[1].clone();
+    let b = star.children()[0].clone();
+    let path = a.find_path_to(&root, &b).unwrap();
+    assert_eq!(path.parsers.len(), 3);
+    assert!(Rc::ptr_eq(&path.parsers[0], &root));
+    assert!(Rc::ptr_eq(&path.parsers[1], &star));
+    assert!(Rc::ptr_eq(&path.parsers[2], &b));
+    assert_eq!(path.indexes, vec![1, 0]);
+}
+
+#[gtest]
+fn find_path_to_finds_shortest() {
+    // dart's 'length', where one terminal is reachable directly and through a repeater. Our shared
+    // node is a rule's body, which both references lead to. The longer route is child 0, so a
+    // depth-first search would find it first.
+    let mut rule: SettableParser<char> = SettableParser::undefined();
+    rule.set(char('a'));
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
+    let a = Analyzer::new(root.clone());
+    let path = a.find_path_to(&root, &body(&rule)).unwrap();
+    assert_eq!(path.parsers.len(), 3); // [root, reference, body], not [root, star, reference, body]
+    assert_eq!(path.indexes, vec![1, 0]);
+}
+
+#[gtest]
+fn find_all_paths_to_finds_every_route() {
+    // The same graph as above, where both routes lead to the rule's body.
+    let mut rule: SettableParser<char> = SettableParser::undefined();
+    rule.set(char('a'));
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
+    let a = Analyzer::new(root.clone());
+    let target = body(&rule);
+    let paths = a.find_all_paths_to(&root, &target);
+    assert_eq!(paths.len(), 2);
+    assert!(paths.iter().all(|p| Rc::ptr_eq(&p.target(), &target)));
+    assert_eq!(paths[0].indexes, vec![0, 0, 0]); // [root, star, reference, body]
+    assert_eq!(paths[1].indexes, vec![1, 0]); // [root, reference, body]
+}
+
+#[gtest]
+fn find_path_to_unreachable_target_is_none() {
+    // Paths only go down, from a parser to its children.
+    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let a = Analyzer::new(root.clone());
+    let children = root.children();
+    assert!(a.find_path_to(&children[0], &root).is_none());
+    assert!(a.find_path_to(&children[0], &children[1]).is_none());
+}
+
+#[gtest]
+fn find_path_terminates_on_a_cycle() {
+    // s = s: the only child of the reference is itself.
+    let mut s: SettableParser<()> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(s_ref);
+    let s_body = body(&s);
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let a = Analyzer::new(root.clone());
+    assert!(a.find_path(&root, &|_| false).is_none());
+    assert!(a.find_path_to(&s_body, &root).is_none());
+}
+
+#[gtest]
+fn find_path_deep_diamond() {
+    // 25 nested choices, each with the same parser as both children, so there are 2^25 paths to the
+    // leaf. Collecting them all to pick the shortest hangs; a breadth-first search doesn't. Our
+    // choice2 wraps each child in its own Rc, so a level has two nodes, but both lead to the same two
+    // nodes below.
+    let mut node: Rc<dyn Parser<char>> = Rc::new(char('x'));
+    for _ in 0..25 {
+        node = Rc::new(choice2(node.clone(), node));
+    }
+    let root: Rc<dyn HasChildren> = node;
+    let mut leaf = root.clone();
+    while let Some(child) = leaf.children().first() {
+        leaf = child.clone();
+    }
+    let a = Analyzer::new(root.clone());
+
+    let path = a.find_path_to(&root, &leaf).unwrap();
+    assert_eq!(path.len(), 26);
+    assert!(Rc::ptr_eq(&path.target(), &leaf));
+
+    let second = root.children()[1].clone();
+    let path = a
+        .find_path(&root, &|p| Rc::ptr_eq(&p.target(), &second))
+        .unwrap();
+    assert_eq!(path.indexes, vec![1]);
+}
+
+#[gtest]
+#[should_panic(expected = "source is not part of this analyzer")]
+fn find_path_unknown_source_panics() {
+    let a = Analyzer::new(Rc::new(char('a')));
+    let other: Rc<dyn HasChildren> = Rc::new(char('b'));
+    a.find_path(&other, &|_| true);
+}
+
+#[gtest]
+#[should_panic(expected = "target is not part of this analyzer")]
+fn find_path_to_unknown_target_panics() {
+    let root: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let a = Analyzer::new(root.clone());
+    let other: Rc<dyn HasChildren> = Rc::new(char('b'));
+    a.find_path_to(&root, &other);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // first-set (the cases upstream a57b1ad adds; the rest of dart's group is in `linter_tests.rs`)
 // ─────────────────────────────────────────────────────────────────────────────

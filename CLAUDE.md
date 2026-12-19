@@ -4,10 +4,13 @@ A Rust port of PetitParser (originally Dart/Java).
 
 ## Reference Checkout
 The dart-petitparser reference clone at `/home/toddobryan/code/dart/dart-petitparser` is pinned
-to tag `v7.0.2` (detached HEAD at `a8579a0`, the latest released version as of 2026-06-24) — use
-this as the ground truth for parity checks rather than `origin/main` (which has unreleased
-CI/dependency-bump churn beyond the tag). Diffed `v7.0.2` against our previous reference point
-(`807dece`, 7 commits past `v7.0.1`): almost entirely doc-comment-only changes, except one new
+to tag `v7.3.0` (detached HEAD at `3cc71f7`, moved from `v7.0.2` on 2026-12-19) — use this as the
+ground truth for parity checks rather than `origin/main`. Until the port below is done, some of our
+code still matches `v7.0.2` (`a8579a0`), so a difference from the clone may just be an unticked item
+in PORTING.md; read the older code with `git show v7.0.2:<path>`.
+
+When we adopted `v7.0.2`, we diffed it against our previous reference point (`807dece`, 7 commits
+past `v7.0.1`): almost entirely doc-comment-only changes, except one new
 combinator — `.constant(value)` (`lib/src/parser/action/constant.dart`) — which we already had
 under the name `.to(value)`, with the identical shape (clone on the slow path, position-only skip
 on the fast path); renamed ours to `.constant(value)` (`src/parser/action/constant.rs`,
@@ -22,7 +25,7 @@ to `pascal_constant` in `tests/example-grammars/pascal.rs`, mirroring `pascal_ty
 
 The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is pinned to `ca5b73a`
 (2026-02-15, detached HEAD), the last Prolog change before upstream's August 2026 rework. It
-depends on `petitparser ^7.0.0`, matching the core pin above; the later `v7.3.0` needs
+depends on `petitparser ^7.0.0`; the later `v7.3.0` needs
 `petitparser ^7.3.0` and Dart 3.14 (3.14.3 is installed here since 2026-12-16). For the Prolog
 port, also read `git show v7.3.0:lib/src/prolog/parser.dart`: it merges grammar and parser into one
 typed definition (closer to `#[grammar]`) and clears the variable scope at the *start* of each
@@ -33,8 +36,7 @@ queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progr
 ## Porting 7.0.2 → 7.3.0 (started 2026-12-16)
 The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
 at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
-the upstream commits in upstream order, one Rust commit per item. Keep the dart clone at `v7.0.2`
-until the list is done.
+the upstream commits in upstream order, one Rust commit per item.
 
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
@@ -322,7 +324,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 794 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 803 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1315,7 +1317,12 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `follow_steps`, which give a parser's steps in order with an `optional` flag each; the first
     serves first and cycle sets, the second follow sets, listing a part that can repeat more than
     once). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
-    `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`. Like
+    `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
+    `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
+    `src/reflection/internal/path.rs`, as in dart's `internal/path.dart`: breadth-first for the two
+    that return one path, depth-first for the two that return all. `find_path`'s predicate sees the
+    whole path, so it can't skip visited nodes and is exponential on a much-shared graph when
+    nothing matches; `find_path_to` visits each node once, so prefer it for a known target. Like
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
     reports it, where dart keeps it in the set. Follow sets, and the first sets
     of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every
@@ -1395,7 +1402,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     (`is_constant_parser`/`is_input`/`is_map_parser`/`is_elements_at_parser`/`is_pick_parser`/
     `is_token_parser`/`is_only_if`; `cast`/`castList` absent, all maps result-producing) + the full
     `ParserPath`/`find_path`/`find_all_paths`/`depth_first_search` machinery
-    (`src/reflection/path.rs` + `analyzer.rs`) — the `sync*` generator ported as recursion returning
+    (`src/reflection/path.rs`, `internal/path.rs` + `analyzer.rs`) — the `sync*` generator ported as recursion returning
     a `Vec<ParserPath>` with `push`/`pop` backtracking and per-path (not global) `ptr` cycle
     avoidance. (The findPath machinery was built in full rather than the originally-planned
     simplified message.)
