@@ -2,13 +2,16 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::{
-    core::{kind::ParserKind, parser::HasChildren},
+    core::{
+        kind::{ParserKind, PtrKey},
+        parser::HasChildren,
+    },
     reflection::{
         analyzer::{Analyzer, ptr},
         equality::{is_parser_iterable_equal, parsers_equal},
         formatting::format_iterable,
+        internal::path::breadth_first_search_target,
         linter::{LinterIssue, LinterRule, LinterType},
-        path::ParserPath,
         utilities::is_repeating,
     },
 };
@@ -162,9 +165,8 @@ impl LinterRule for NestedChoice {
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
-            let length = parser.children().len();
             for (i, child) in parser.children().iter().enumerate() {
-                if i < length - 1 && matches!(child.kind(), ParserKind::Choice { .. }) {
+                if matches!(child.kind(), ParserKind::Choice { .. }) {
                     issues.push(LinterIssue {
                         title: self.title().to_string(),
                         severity: self.severity(),
@@ -495,18 +497,15 @@ impl LinterRule for UnusedResult {
     ) {
         if matches!(parser.kind(), ParserKind::Input { .. }) {
             let deep_children = analyzer.all_children(parser);
-            let ignored_results: Vec<&Rc<dyn HasChildren>> = deep_children
+            let ignored_results: HashSet<PtrKey> = deep_children
                 .iter()
                 .filter(|p| p.is_result_producing())
+                .map(ptr)
                 .collect();
             if !ignored_results.is_empty() {
-                let path = analyzer
-                    .find_path(parser, &|path: &ParserPath| {
-                        ignored_results
-                            .iter()
-                            .any(|ir| ptr(ir) == ptr(&path.target()))
-                    })
-                    .unwrap();
+                let path =
+                    breadth_first_search_target(parser, |p| ignored_results.contains(&ptr(p)))
+                        .expect("ignored_results must be reachable from parser");
                 issues.push(LinterIssue {
                     title: self.title().to_string(),
                     severity: self.severity(),

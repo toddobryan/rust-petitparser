@@ -71,8 +71,8 @@ several.
   - Tests only for the rest: our `none_of("")` already accepts everything, and dart's new
     ASCII-only `string(ignoreCase:)` loop isn't ported, since we fold Unicode. Its `'ä'`/`'Ä'` test
     is the opposite of ours; its ASCII boundary and empty-string tests are in.
-- [ ] `a57b1ad` Linter and path fixes
-  - Reproduced: `NestedChoice` skips the last alternative, and separated repeaters cause false
+- [x] `a57b1ad` Linter and path fixes
+  - Reproduced: `NestedChoice` skips the last alternative (fixed), and separated repeaters cause false
     `LeftRecursion` reports (fixed). Also makes `find_path` breadth-first.
   - Several commits, in the order below. The last one ticks this item.
   - [x] Prerequisite: split first and cycle sets into `first_set.rs`/`cycle_set.rs` like dart, and
@@ -89,7 +89,7 @@ several.
     trailing separators; and a repeater with `max: Some(1)` lists each child once, so its delegate
     isn't followed by itself but is still followed by the limit.
   - [x] Breadth-first `find_path`, plus `find_path_to`, `find_all_paths_to` and the deep-diamond test
-  - [ ] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
+  - [x] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
 - [ ] `59edf43` Start-position checks and cycle sets
   - Reproduced: `.input()` panics when the start is past the end. Also covers lazy and greedy
     repeaters in the analyzer.

@@ -658,6 +658,13 @@ fn nested_choice_flags_choice_nested_directly_inside_another() {
 }
 
 #[gtest]
+fn nested_choice_flags_nested_choice_in_last_position() {
+    // dart's 'with issue at end': [char('1'), [char('2'), char('3')].toChoiceParser()].toChoiceParser()
+    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('1'), choice2(char('2'), char('3'))));
+    assert_one_issue(root, &[&NestedChoice], "Nested choice");
+}
+
+#[gtest]
 fn nested_choice_no_issue_when_nested_choice_is_flattened() {
     // Same shape, but the nested choice is wrapped in .input() (dart's .flatten()) first, so
     // it's no longer directly is_choice() from its parent's perspective. .constant(()) unifies
