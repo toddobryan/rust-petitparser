@@ -248,7 +248,7 @@ fn first_set_separated_nullable_element() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// follow-set (dart v7.0.2's 'follow-set' group)
+// follow-set (dart's 'follow-set' group, including the cases upstream a57b1ad adds)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// The follow set of `p` as labels, standing in for dart's `expectTerminals`. Dart runs each member
@@ -499,4 +499,93 @@ fn follow_set_self_reference() {
     let s_body = body(&s);
     let analyzer = Analyzer::new(Rc::new(s));
     assert_that!(follow(&analyzer, &s_body), eq(&labels(&[""])));
+}
+
+#[gtest]
+fn follow_set_trimming_non_nullable_delegate() {
+    let parser: Rc<dyn HasChildren> =
+        Rc::new(seq2(char('a').trim_with(char(' '), char('!')), char('z')));
+    let analyzer = Analyzer::new(parser.clone());
+    let trim = parser.children()[0].children(); // [left, delegate, right]
+    assert_that!(follow(&analyzer, &trim[0]), eq(&labels(&[" ", "a"])));
+    assert_that!(follow(&analyzer, &trim[1]), eq(&labels(&["!", "z"])));
+    assert_that!(follow(&analyzer, &trim[2]), eq(&labels(&["!", "z"])));
+}
+
+#[gtest]
+fn follow_set_trimming_nullable_delegate() {
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+        char('a').opt().trim_with(char(' '), char('!')),
+        char('z'),
+    ));
+    let analyzer = Analyzer::new(parser.clone());
+    let trim = parser.children()[0].children(); // [left, delegate, right]
+    assert_that!(
+        follow(&analyzer, &trim[0]),
+        eq(&labels(&[" ", "a", "!", "z"]))
+    );
+    assert_that!(follow(&analyzer, &trim[1]), eq(&labels(&["!", "z"])));
+    assert_that!(follow(&analyzer, &trim[2]), eq(&labels(&["!", "z"])));
+}
+
+#[gtest]
+fn follow_set_separated() {
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+        char('a').plus_with_sep(char(','), Trailing::Disallowed),
+        char('z'),
+    ));
+    let analyzer = Analyzer::new(parser.clone());
+    let separated = parser.children()[0].children(); // [element, separator]
+    assert_that!(follow(&analyzer, &separated[0]), eq(&labels(&[",", "z"])));
+    assert_that!(follow(&analyzer, &separated[1]), eq(&labels(&["a"])));
+}
+
+#[gtest]
+fn follow_set_separated_nullable_element() {
+    // Dart's test also checks the first set; that half is `first_set_separated_nullable_element`.
+    let parser: Rc<dyn HasChildren> =
+        Rc::new(epsilon().plus_with_sep(char(','), Trailing::Disallowed));
+    let analyzer = Analyzer::new(parser.clone());
+    let separator = parser.children()[1].clone();
+    assert_that!(follow(&analyzer, &separator), eq(&labels(&[",", ""])));
+}
+
+#[gtest]
+fn follow_set_separated_trailing_allowed() {
+    // Not in dart, which has no trailing separators: the last separator can end the list.
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+        char('a').plus_with_sep(char(','), Trailing::Allowed),
+        char('z'),
+    ));
+    let analyzer = Analyzer::new(parser.clone());
+    let separated = parser.children()[0].children(); // [element, separator]
+    assert_that!(follow(&analyzer, &separated[0]), eq(&labels(&[",", "z"])));
+    assert_that!(follow(&analyzer, &separated[1]), eq(&labels(&["a", "z"])));
+}
+
+#[gtest]
+fn follow_set_separated_trailing_required() {
+    // Not in dart: every element, the last one included, is followed by a separator.
+    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+        char('a').plus_with_sep(char(','), Trailing::Required),
+        char('z'),
+    ));
+    let analyzer = Analyzer::new(parser.clone());
+    let separated = parser.children()[0].children(); // [element, separator]
+    assert_that!(follow(&analyzer, &separated[0]), eq(&labels(&[","])));
+    assert_that!(follow(&analyzer, &separated[1]), eq(&labels(&["a", "z"])));
+}
+
+#[gtest]
+fn follow_set_limited_repeater_running_at_most_once() {
+    // Not in dart: with max 1 the delegate isn't followed by itself, but still by the limit.
+    let lazy: Rc<dyn HasChildren> = Rc::new(char('a').rep_lazy(char('b'), 0, Some(1)));
+    let greedy: Rc<dyn HasChildren> =
+        Rc::new(char('a').rep_greedy(char('b').constant(()), 0, Some(1)));
+    for parser in [lazy, greedy] {
+        let analyzer = Analyzer::new(parser.clone());
+        let children = parser.children(); // [delegate, limit]
+        assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["b"])));
+        assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+    }
 }

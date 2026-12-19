@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 787 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 794 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -358,11 +358,10 @@ hit the compiler error cold):
   panics with "must always consume", as dart asserts. So pass a bare trimmer (`char('*')`,
   `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
   replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
-  the example grammars had worked around by passing `.star()` trimmers. For first and
-  cycle sets the analyzer runs `Trim` as steps with optional trimmers (`sequence_steps` in
+  the example grammars had worked around by passing `.star()` trimmers. The analyzer
+  runs `Trim` as steps with optional trimmers (`sequence_steps` and `follow_steps` in
   `src/reflection/utilities.rs`, from upstream `a57b1ad`). Don't add it to `is_sequence`, which
-  would make the trimmers required. Follow sets still treat it like a choice until `follow_steps`
-  is ported (PORTING.md).
+  would make the trimmers required.
 - `only_if`, `only_if_with_message`, `only_if_with_factory`
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
@@ -1310,20 +1309,21 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   - `src/reflection/analyzer.rs` — `Analyzer` struct with DFS graph walk (`parsers` Vec); it
     builds the first, cycle and follow sets in `new()` by calling free functions laid out like
     dart's `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets,
-    with the search stack seeded with the starting parser as in dart), `follow_set.rs` (dart
-    v7.0.2's follow sets, built from the first sets), and `utilities.rs` (`is_directly_nullable`,
-    `is_sequence`, `is_repeating`, `nullable_terminals`, `add_all`, and `sequence_steps`, which
-    gives the ordered steps of a sequence, `Trim` or separated repeater with an `optional` flag
-    each). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
+    with the search stack seeded with the starting parser as in dart), `follow_set.rs` (follow
+    sets, built from the first sets), and `utilities.rs` (`is_directly_nullable`,
+    `is_sequence`, `is_repeating`, `nullable_terminals`, `add_all`, and `sequence_steps` and
+    `follow_steps`, which give a parser's steps in order with an `optional` flag each; the first
+    serves first and cycle sets, the second follow sets, listing a part that can repeat more than
+    once). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`. Like
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
     reports it, where dart keeps it in the set. Follow sets, and the first sets
     of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every
-    directly nullable leaf, not just the sentinel; `nullable_terminals`). In follow sets, a
-    repeater with
-    `max: Some(1)` isn't followed by its own delegate, because our `opt()` is `rep(0, Some(1))`
-    while dart's `optional()` isn't a repeater. Every `.borrow()` of a rule is its own graph node,
-    so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
+    directly nullable leaf, not just the sentinel; `nullable_terminals`). `follow_steps` differs
+    from dart in two ways: a repeater with `max: Some(1)` isn't followed by its own delegate,
+    because our `opt()` is `rep(0, Some(1))` while dart's `optional()` isn't a repeater; and
+    `Trailing::Allowed`/`Required` add a final separator step. Every `.borrow()` of a rule is its
+    own graph node, so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
     follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
     of dart's `expectTerminals`. `PtrKey = *const ()` for Rc identity.
     Sentinel pattern: a private `Rc<dyn HasChildren>` wrapping `EpsilonParser<()>` is seeded into

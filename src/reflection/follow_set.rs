@@ -1,17 +1,15 @@
-//! Follow-set computation, ported from dart's `lib/src/reflection/internal/follow_set.dart`
-//! (v7.0.2).
+//! Follow-set computation, ported from dart's `lib/src/reflection/internal/follow_set.dart`.
 
 use std::{
     collections::{HashMap, HashSet},
-    iter,
     rc::Rc,
 };
 
 use crate::{
-    core::{kind::ParserKind, parser::HasChildren},
+    core::parser::HasChildren,
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::{add_all, is_repeating, is_sequence, nullable_terminals},
+        utilities::{SequenceStep, add_all, follow_steps, nullable_terminals},
     },
 };
 
@@ -53,44 +51,19 @@ fn expand_follow_set(
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     nullable: &HashSet<PtrKey>,
 ) -> bool {
-    match parser.kind() {
-        // In v7.0.2 dart's `isSequence` check catches the separated repeater first and treats it
-        // as the plain sequence [delegate, separator]. Ours is in neither `is_sequence` nor the
-        // repeating case below; upstream a57b1ad's `followSteps`, not ported yet, unrolls it.
-        ParserKind::SeparatedListRepeating { .. } => inherit_follow_set(parser, follow_sets),
-        // Dart's `OptionalParser` isn't a repeater, but our `opt()` is `rep(0, Some(1))`. A
-        // repeater that runs at most once can't be followed by its own delegate.
-        ParserKind::PossessiveRepeating { max: Some(1), .. }
-        | ParserKind::GreedyRepeating { max: Some(1), .. }
-        | ParserKind::LazyRepeating { max: Some(1), .. } => inherit_follow_set(parser, follow_sets),
-        _ if is_sequence(parser) => expand_follow_set_of_sequence(
-            parser,
-            &parser.children(),
-            follow_sets,
-            first_sets,
-            nullable,
-        ),
-        // A repeater is the sequence [delegate, delegate, limit?]: listing the delegate twice says
-        // it can be followed by itself (dart's `[parser.children[0], ...parser.children]`).
-        _ if is_repeating(parser) => {
-            let children = parser.children();
-            let steps: Vec<Rc<dyn HasChildren>> =
-                iter::once(children[0].clone()).chain(children).collect();
-            expand_follow_set_of_sequence(parser, &steps, follow_sets, first_sets, nullable)
-        }
-        _ => inherit_follow_set(parser, follow_sets),
+    if let Some(steps) = follow_steps(parser) {
+        expand_follow_set_of_sequence(parser, &steps, follow_sets, first_sets, nullable)
+    } else {
+        inherit_follow_set(parser, follow_sets)
     }
 }
 
-/// Each child of a sequence is followed by the first sets of the children after it, up to and
-/// including the first one that can't match empty; if all of them can, it is also followed by
-/// whatever follows the sequence itself.
-///
-/// Dart's v7.0.2 handles the last child separately, but that case falls out of the general one:
-/// with no children after it, nothing stops it reaching the end.
+/// Each step's parser is followed by the first sets of the steps after it, up to and including the
+/// first one that must run and can't match empty; if there is none, it is also followed by whatever
+/// follows `parser` itself.
 fn expand_follow_set_of_sequence(
     parser: &Rc<dyn HasChildren>,
-    children: &[Rc<dyn HasChildren>],
+    steps: &[SequenceStep],
     follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     nullable: &HashSet<PtrKey>,
@@ -98,21 +71,21 @@ fn expand_follow_set_of_sequence(
     // Copied, because a child can be the parser itself (a self-referencing rule).
     let parent: Vec<PtrKey> = follow_sets[&ptr(parser)].iter().copied().collect();
     let mut changed = false;
-    for (i, child) in children.iter().enumerate() {
+    for (i, step) in steps.iter().enumerate() {
         let mut following: Vec<PtrKey> = Vec::new();
         let mut reaches_end = true;
-        for next in &children[i + 1..] {
-            let next_first = &first_sets[&ptr(next)];
+        for next in &steps[i + 1..] {
+            let next_first = &first_sets[&ptr(&next.parser)];
             following.extend(next_first.iter().filter(|k| !nullable.contains(k)));
-            if !next_first.iter().any(|k| nullable.contains(k)) {
+            if !next.optional && !next_first.iter().any(|k| nullable.contains(k)) {
                 reaches_end = false;
                 break;
             }
         }
         if reaches_end {
-            changed |= add_all(follow_sets, ptr(child), parent.iter().copied());
+            changed |= add_all(follow_sets, ptr(&step.parser), parent.iter().copied());
         }
-        changed |= add_all(follow_sets, ptr(child), following);
+        changed |= add_all(follow_sets, ptr(&step.parser), following);
     }
     changed
 }

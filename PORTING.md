@@ -84,7 +84,10 @@ several.
   - [x] `sequence_steps` for first and cycle sets, nullable terminals left out of a sequence's first
     set, and `string("")` nullable. Also fixes a false `LeftRecursion` for recursion in a right
     trimmer.
-  - [ ] `follow_steps` for follow sets, with dart's trimming and separated-repeater tests
+  - [x] `follow_steps` for follow sets, with dart's trimming and separated-repeater tests. Two
+    divergences: `Trailing::Allowed` and `Required` add a final separator step, since dart has no
+    trailing separators; and a repeater with `max: Some(1)` lists each child once, so its delegate
+    isn't followed by itself but is still followed by the limit.
   - [ ] Breadth-first `find_path`, plus `find_path_to` and the deep-diamond test (hangs today)
   - [ ] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
 - [ ] `59edf43` Start-position checks and cycle sets
