@@ -42,7 +42,9 @@ impl SequenceStep {
 /// sequential and any of its children can come first.
 ///
 /// `Trim`'s trimmers are optional because each repeats zero or more times. The separated repeater's
-/// separator is optional because a single element needs none; like dart, this ignores `min`.
+/// separator is optional because a single element needs none; like dart, this ignores `min`. A lazy
+/// or greedy repeater's delegate is optional only when `min` is 0. Its limit is optional because it's
+/// a lookahead that consumes nothing.
 pub(crate) fn sequence_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
         ParserKind::Trim => {
@@ -58,6 +60,17 @@ pub(crate) fn sequence_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<Sequenc
             Some(vec![
                 SequenceStep::required(delegate),
                 SequenceStep::optional(separator),
+            ])
+        }
+        ParserKind::GreedyRepeating { min, .. } | ParserKind::LazyRepeating { min, .. } => {
+            let [delegate, limit] = limited_parts(parser);
+            Some(vec![
+                if min == 0 {
+                    SequenceStep::optional(delegate)
+                } else {
+                    SequenceStep::required(delegate)
+                },
+                SequenceStep::optional(limit),
             ])
         }
         _ if is_sequence(parser) => Some(each_child_once(parser)),
@@ -123,6 +136,13 @@ fn trim_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 3] {
 fn separated_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("SeparatedListRepeating should always have two children")
+    };
+    parts
+}
+
+fn limited_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
+    let Ok(parts) = parser.children().try_into() else {
+        unreachable!("GreedyRepeating and LazyRepeating should always have two children")
     };
     parts
 }

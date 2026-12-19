@@ -242,6 +242,27 @@ fn is_nullable_trimming_follows_its_delegate() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[gtest]
+fn is_nullable_limited_repeater_ignores_its_limit() {
+    // dart's 'limited repeating'. The limit is only a lookahead, so a nullable one doesn't make the
+    // repeater nullable: only `min: 0` or a nullable delegate does.
+    let cases: [(Rc<dyn HasChildren>, bool); 6] = [
+        (Rc::new(char('a').plus_lazy(epsilon())), false),
+        (Rc::new(char('a').opt().plus_lazy(char('b'))), true),
+        (Rc::new(char('a').star_lazy(char('b'))), true),
+        (Rc::new(char('a').plus_greedy(epsilon())), false),
+        (
+            Rc::new(char('a').opt().plus_greedy(char('b').constant(()))),
+            true,
+        ),
+        (Rc::new(char('a').star_greedy(char('b').constant(()))), true),
+    ];
+    for (p, nullable) in cases {
+        let a = Analyzer::new(p.clone());
+        assert_eq!(a.is_nullable(&p), nullable, "{p:?}");
+    }
+}
+
+#[gtest]
 fn is_nullable_transitive_through_choice() {
     // B = b | epsilon → nullable; A = a | B → nullable transitively via B.
     //
@@ -429,6 +450,24 @@ fn cycle_set_mutual_recursion_detected() {
     let a = Analyzer::new(root);
     let has_cycle = a.parsers.iter().any(|p| !a.cycle_set(p).is_empty());
     assert_that!(has_cycle, is_true());
+}
+
+#[gtest]
+fn cycle_set_limited_repeater() {
+    // dart's 'limited repeating left recursion': with plus, the 'a' consumes input before the limit
+    // recurses; with star, the limit can come first.
+    let mut rec: SettableParser<Vec<char>> = SettableParser::undefined();
+    let rec_ref = rec.borrow();
+    rec.set(char('a').plus_lazy(rec_ref));
+    let plus = HasChildren::children(&rec)[0].clone();
+    assert!(Analyzer::new(plus.clone()).cycle_set(&plus).is_empty());
+
+    let mut rec: SettableParser<Vec<char>> = SettableParser::undefined();
+    let rec_ref = rec.borrow();
+    rec.set(char('a').star_lazy(rec_ref));
+    let star = HasChildren::children(&rec)[0].clone();
+    let a = Analyzer::new(star.clone());
+    assert!(a.cycle_set(&star).iter().any(|p| Rc::ptr_eq(p, &star)));
 }
 
 #[gtest]
@@ -622,6 +661,16 @@ fn left_recursion_no_issue_for_recursion_in_separator() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(char('a').plus_sep(s_ref, Trailing::Disallowed).constant(()));
+    let root: Rc<dyn HasChildren> = Rc::new(s);
+    assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
+fn left_recursion_no_issue_for_recursion_in_greedy_limit() {
+    // The element 'a' consumes input before the limit recurses.
+    let mut s: SettableParser<()> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(char('a').plus_greedy(s_ref).constant(()));
     let root: Rc<dyn HasChildren> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }

@@ -95,7 +95,7 @@ several.
   - Several commits. The last one ticks this item.
   - [x] Start-position checks: `Context::new` panics if the position is past the end, counted in
     chars, and `parse` and `accept_at` go through it. `accept_at` used to return `false` there.
-  - [ ] Lazy and greedy repeaters in `sequence_steps`: the delegate is optional when `min == 0`, and
+  - [x] Lazy and greedy repeaters in `sequence_steps`: the delegate is optional when `min == 0`, and
     the limit is always optional.
   - [ ] Cycle sets with Tarjan's algorithm. The current search keeps only the first cycle it finds
     for a parser.
