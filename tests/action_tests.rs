@@ -127,20 +127,27 @@ fn token_test() {
 }
 
 #[gtest]
-fn token_line_and_column() {
+fn token_start_and_end_locations() {
     let p = seq!(
         seq!(char('a'), char('b')),
         seq!(char('\n'), char('c').plus().token()),
         => |(_, _), (_, t)| t);
     let success = p.parse("ab\nccd").unwrap();
-    assert_that!(success.value.line(), eq(2));
-    assert_that!(success.value.column(), eq(1));
+    let token = success.value;
+    assert_that!(
+        &token.start_location(),
+        eq(&TextLocation { line: 2, column: 1 })
+    );
+    assert_that!(
+        &token.end_location(),
+        eq(&TextLocation { line: 2, column: 3 })
+    );
 }
 
 #[gtest]
 fn token_accessors_across_mixed_line_endings() {
     // Same fixture as dart's token test: \n, \r, \r\n, and \n line endings in one buffer,
-    // exercising every Token accessor (value/buffer/start/end/length/line/column/input)
+    // exercising every Token accessor (value/buffer/start/end/length/locations/input)
     // in lockstep with `any().token().star()`.
     let buffer = "1\r12\r\n123\n1234";
     let p = any().token().star();
@@ -169,16 +176,37 @@ fn token_accessors_across_mixed_line_endings() {
         eq(&vec![1usize; 14])
     );
 
-    let expected_lines = vec![1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4];
+    // Each token is one char long, so it ends where the next one starts.
+    let locations: Vec<TextLocation> = [
+        (1, 1),
+        (1, 2),
+        (2, 1),
+        (2, 2),
+        (2, 3),
+        (2, 4),
+        (3, 1),
+        (3, 2),
+        (3, 3),
+        (3, 4),
+        (4, 1),
+        (4, 2),
+        (4, 3),
+        (4, 4),
+        (4, 5),
+    ]
+    .into_iter()
+    .map(|(line, column)| TextLocation { line, column })
+    .collect();
     assert_that!(
-        &tokens.iter().map(|t| t.line()).collect::<Vec<_>>(),
-        eq(&expected_lines)
+        &tokens
+            .iter()
+            .map(|t| t.start_location())
+            .collect::<Vec<_>>()[..],
+        eq(&locations[..14])
     );
-
-    let expected_columns = vec![1, 2, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4];
     assert_that!(
-        &tokens.iter().map(|t| t.column()).collect::<Vec<_>>(),
-        eq(&expected_columns)
+        &tokens.iter().map(|t| t.end_location()).collect::<Vec<_>>()[..],
+        eq(&locations[1..])
     );
 
     let expected_inputs: Vec<Vec<char>> = expected_values.iter().map(|c| vec![*c]).collect();

@@ -1,8 +1,9 @@
 pub use crate::core::context::{Context, HasContext};
 pub use crate::core::kind::{AlwaysDistinct, CustomParserKind, NeverEq, ParserKind};
+pub use crate::core::location::TextLocation;
 pub use crate::core::parser::{HasChildren, Parser};
 pub use crate::core::result::{Failure, ParseResult, Success};
-pub use crate::core::token::{TextLocation, Token, line_and_column_of, position_string};
+pub use crate::core::token::Token;
 pub use crate::expression::builder::ExpressionBuilder;
 pub use crate::expression::group::ExpressionGroup;
 pub use crate::parser::action::continuation::Continuation;

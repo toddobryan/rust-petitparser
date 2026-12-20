@@ -122,6 +122,11 @@ several.
 - [ ] `95bdf84`, `0c8dfc5`, `200747c` Locations on `Context` and `Token`, plus `Token::map`
   - `95bdf84` makes line and column lookup faster, and `0c8dfc5` moves the same loop into
     `locationAt`, so write it once.
+  - Two commits. The last one ticks this item.
+  - [x] `location()` on `Context`, `Success` and `Failure`, and `start_location()` and
+    `end_location()` on `Token`. We deleted the old functions where dart deprecates them, and left
+    out resuming a scan from an earlier location, which nothing in dart uses.
+  - [ ] `Token::map`, and debug checks in `Token::new`
 - [ ] `5c98d74`, `2f6a94c` `ShadowedChoice` and `UnmergedCharacterChoice` lints
 - [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`

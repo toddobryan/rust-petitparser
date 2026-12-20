@@ -1,5 +1,5 @@
+use crate::core::location::{TextLocation, location_at};
 use crate::core::result::{Failure, ParseResult, Success};
-use crate::core::token::position_string;
 use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
@@ -14,6 +14,11 @@ pub trait HasContext {
     fn text(&self) -> &Rc<String>;
     fn buffer(&self) -> &Rc<[char]>;
     fn position(&self) -> usize;
+
+    /// The line and column of [`position`](HasContext::position).
+    fn location(&self) -> TextLocation {
+        location_at(self.buffer(), self.position())
+    }
 
     fn success<T>(&self, value: T) -> ParseResult<T> {
         self.success_with_position(value, self.position())
@@ -59,14 +64,6 @@ pub trait HasContext {
             position: new_pos,
         }
     }
-
-    fn to_position_string(&self) -> String {
-        position_string(&Context {
-            text: self.text().clone(),
-            buffer: self.buffer().clone(),
-            position: self.position(),
-        })
-    }
 }
 
 fn check_position(buffer: &[char], position: usize) {
@@ -109,12 +106,7 @@ impl HasContext for Context {
 
 impl Display for Context {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "Context[{}={}]",
-            self.position,
-            self.to_position_string()
-        )
+        write!(f, "Context[{}={}]", self.position, self.location(),)
     }
 }
 

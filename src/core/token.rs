@@ -1,6 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::parser::ext::ParserExt;
-use crate::parser::misc::newline::newline;
+use crate::core::location::{TextLocation, location_at};
 use std::cmp::{max, min};
 use std::fmt::{Debug, Display};
 
@@ -32,12 +31,14 @@ impl<T> Token<T> {
         self.end - self.context.position()
     }
 
-    pub fn line(&self) -> usize {
-        line_and_column_of(&self.context).line
+    /// The line and column where the token starts.
+    pub fn start_location(&self) -> TextLocation {
+        self.context.location()
     }
 
-    pub fn column(&self) -> usize {
-        line_and_column_of(&self.context).column
+    /// The line and column just after the token's last char.
+    pub fn end_location(&self) -> TextLocation {
+        location_at(self.context.buffer(), self.end)
     }
 
     pub fn join(tokens: impl IntoIterator<Item = Token<T>>) -> Token<Vec<T>> {
@@ -69,45 +70,6 @@ impl<T> Token<T> {
 
 impl<T: Display> Display for Token<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(
-            f,
-            "Token[{}]: {}",
-            position_string(&self.context),
-            self.value
-        )
+        write!(f, "Token[{}]: {}", self.context.location(), self.value)
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextLocation {
-    pub line: usize,
-    pub column: usize,
-}
-
-pub fn line_and_column_of(context: &Context) -> TextLocation {
-    let mut line: usize = 1;
-    let mut offset: usize = 0;
-    let position: usize = context.position();
-    for token in newline()
-        .token()
-        .all_matches(context.with_position(0), false)
-    {
-        if position < token.end {
-            return TextLocation {
-                line,
-                column: position - offset + 1,
-            };
-        }
-        line += 1;
-        offset = token.end;
-    }
-    TextLocation {
-        line,
-        column: position - offset + 1,
-    }
-}
-
-pub fn position_string(context: &Context) -> String {
-    let loc = line_and_column_of(context);
-    format!("{}:{}", loc.line, loc.column)
 }

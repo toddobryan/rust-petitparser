@@ -70,9 +70,10 @@ src/
   prelude.rs    - public re-export surface (see Workspace Layout)
   core/
     context.rs    - Context, Success, Failure, ParseResult
+    location.rs   - TextLocation (1-based line and column), location_at
     parser.rs     - Parser<T> trait + HasChildren supertrait (see "Storage model" section)
     result.rs     - ParseResult type alias
-    token.rs      - Token<T>, line_and_column_of, position_string
+    token.rs      - Token<T>
     test_helpers.rs
   parser/
     character.rs  - CharParser, PredicateCharParser, any(), char(), letter(), digit(), one_of(), etc.
@@ -201,12 +202,8 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 - `accept(input: &str)`/`accept_at(input: &str, start)` take `&str` and build the `Rc<[char]>` buffer
   internally, matching both dart's actual signature and this crate's own `Parser::parse(&str)`
   convenience wrapper — these are one-shot leaf calls, never invoked elsewhere in the codebase with a
-  pre-existing buffer, so there's no reuse to preserve. `all_matches` deliberately stayed on
-  `Rc<[char]>` instead of getting the same treatment: `core/token.rs`'s `line_and_column_of` calls it
-  internally on a buffer it already holds (the original parse buffer, shared via `Rc`), and forcing
-  `&str` there would mean collecting that buffer into a `String` just to re-split it back into an
-  `Rc<[char]>` inside `all_matches` — a wasteful, lossy round trip purely to satisfy the signature.
-  Same combinator, two different call patterns, two different right answers.
+  pre-existing buffer, so there's no reuse to preserve. `all_matches` takes
+  a `Context` instead, so it can search a buffer the caller already holds, from any position.
 - Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: HasChildren + ?Sized> HasChildren for Rc<P>` delegates `children()`.
 - `choice_impl!` macro uses `Option<Failure>` accumulation pattern (avoids needing to separate "first" from "rest").
 - `impl_seq!` macro uses `?` operator with sequential context threading.
@@ -321,7 +318,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 833 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 830 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -400,7 +397,11 @@ hit the compiler error cold):
   `SettableParser::undefined()` / `undefined_with_message(String)` — gracefully fails
   (`"undefined parser"` by default) instead of panicking if used before `.set()` (see Key
   Design Decisions for the sentinel-parser mechanism).
-- `line_and_column_of`
+- `location()` on `Context`, `Success` and `Failure`, and `start_location()`/`end_location()` on
+  `Token`, all returning a `TextLocation` that displays as `line:column`. These replaced
+  `line_and_column_of`, `position_string`, `to_position_string`, `Token::line` and `Token::column`.
+  Dart keeps `toPositionString` and only deprecates the rest. Dart's `locationAt` can also resume from an earlier location; nothing
+  there uses it, so we left it out.
 - `ExpressionBuilder<T>` / `ExpressionGroup<T>` (`src/expression/`, exported via prelude) —
   precedence-climbing grammar builder ported from dart-petitparser's `lib/expression.dart`:
   `primitive()`, `group()`, `wrapper()`, `prefix()`, `postfix()`, `left()`, `right()`,
@@ -846,16 +847,9 @@ hit the compiler error cold):
     subsumes the old `start` field (a new `Token::start()` accessor reads it back),
     `context.buffer()`/`context.text()` ride along for free instead of `Token` needing its own
     separate `text` field. `end: usize` stays a sibling field since `Context` only models one
-    position, not a range. `line_and_column_of`/`position_string` changed from taking loose
-    `(buffer: Rc<[char]>, position: usize)` to a single `&Context`, and `line_and_column_of` now
-    returns a `TextLocation { line: usize, column: usize }` struct (exported via `prelude.rs`)
-    instead of a `(usize, usize)` tuple — `line_and_column_of`'s internal newline-scan now reuses
-    the context's existing `buffer`/`text` handles via `context.with_position(0)` (a new
-    `HasContext` helper) rather than rebuilding anything.
+    position, not a range.
   - **`all_matches` now takes a full `Context` directly** (not `buffer: Rc<[char]>, start:
-    usize`) — strengthens its pre-existing design rationale (its caller, `line_and_column_of`,
-    already holds a `Context`-shaped pair and should hand it over rather than rebuild it) rather
-    than changing it. By contrast, `accept`/`accept_at` deliberately **kept** taking `&str` (plus
+    usize`). By contrast, `accept`/`accept_at` deliberately **kept** taking `&str` (plus
     `start: usize` for `accept_at`) and build a fresh `Context` internally — they're public,
     one-shot leaf entry points (mirroring `parse(&str)` and dart's own API), so exposing the
     internal `Context` type on their public signature would have been a regression, not a

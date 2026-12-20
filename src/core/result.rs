@@ -19,7 +19,7 @@ where
             f,
             "Success[{}={}]: {:?}",
             self.position(),
-            self.to_position_string(),
+            self.location(),
             self.value
         )
     }
@@ -74,7 +74,7 @@ impl Display for Failure {
             f,
             "Failure[{}={}]: {}",
             self.position(),
-            self.to_position_string(),
+            self.location(),
             self.message
         )
     }
