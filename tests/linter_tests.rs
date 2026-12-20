@@ -640,6 +640,28 @@ fn nullable_repeater_flags_star_of_empty_string() {
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
+// Ported from upstream 114f3fb ('trimming with nullable trimmer triggers issue'). A trimmer is
+// repeated until it fails, so one that can match empty panics with "must always consume".
+#[gtest]
+fn nullable_repeater_flags_nullable_trimmer() {
+    let before: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(epsilon(), char(' ')));
+    assert_one_issue(before, &[&NullableRepeater], "Nullable repeater");
+
+    let after: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), epsilon()));
+    assert_one_issue(after, &[&NullableRepeater], "Nullable repeater");
+
+    // One issue for the parser, not one for each trimmer.
+    let both: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(epsilon(), epsilon()));
+    assert_one_issue(both, &[&NullableRepeater], "Nullable repeater");
+}
+
+#[gtest]
+fn nullable_repeater_no_issue_for_trimming_a_nullable_parser() {
+    // Only the trimmers are repeated, so the parser between them can match empty.
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim());
+    assert_no_issues(root, &[&NullableRepeater]);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Linter: LeftRecursion
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1013,6 +1035,24 @@ fn unused_result_no_issue_without_a_result_producing_child() {
     // so the flatten discards nothing meaningful.
     let root: Rc<dyn HasChildren> = Rc::new(digit().star().input());
     assert_no_issues(root, &[&UnusedResult]);
+}
+
+// Both ported from upstream 114f3fb ('recursive flatten ignores itself'). Dart ends the recursion
+// with `optional()`. Our `opt()` contains a `map`, which this rule reports, so these use a choice.
+
+#[gtest]
+fn unused_result_recursive_flatten_ignores_itself() {
+    let mut plain = SettableParser::<String>::undefined();
+    plain.set(seq2(char('a'), choice2(plain.borrow(), string("b"))).input());
+    assert_no_issues(Rc::new(plain), &[&UnusedResult]);
+}
+
+#[gtest]
+fn unused_result_recursive_flatten_still_flags_other_parsers() {
+    let number = digit().map(|c| c.to_digit(10).unwrap());
+    let mut inner = SettableParser::<String>::undefined();
+    inner.set(seq2(number, choice2(inner.borrow(), string("b"))).input());
+    assert_one_issue(Rc::new(inner), &[&UnusedResult], "Unused result");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

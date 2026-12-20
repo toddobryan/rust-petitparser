@@ -6,7 +6,19 @@ use crate::{
     parser::combinator::settable::SettableParser,
 };
 
-#[derive(Clone, Debug)]
+/// Builds a parser for expressions out of primitives and groups of operators.
+///
+/// This type deliberately isn't `Clone`. A clone would share `loopback` with the original, so
+/// building one would change the parser already built from the other. To build several similar
+/// parsers, write a function that returns a new builder and call it once for each.
+///
+/// ```compile_fail
+/// use rust_petitparser::prelude::*;
+///
+/// let builder: ExpressionBuilder<String> = ExpressionBuilder::new();
+/// let copy: ExpressionBuilder<String> = builder.clone();
+/// ```
+#[derive(Debug)]
 pub struct ExpressionBuilder<T> {
     pub primitives: Vec<Rc<dyn Parser<T>>>,
     pub groups: Vec<ExpressionGroup<T>>,

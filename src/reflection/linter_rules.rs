@@ -12,7 +12,7 @@ use crate::{
         formatting::format_iterable,
         internal::path::breadth_first_search_target,
         linter::{LinterIssue, LinterRule, LinterType},
-        utilities::is_repeating,
+        utilities::{is_repeating, trim_parts},
     },
 };
 
@@ -222,6 +222,19 @@ impl LinterRule for NullableRepeater {
                               loop when parsing."
                     .to_string(),
             });
+        } else if matches!(parser.kind(), ParserKind::Trim) {
+            let [before, _, after] = trim_parts(parser);
+            if analyzer.is_nullable(&before) || analyzer.is_nullable(&after) {
+                issues.push(LinterIssue {
+                    title: self.title().to_string(),
+                    severity: self.severity(),
+                    parser: parser.clone(),
+                    description: "A trimming parser repeats its trimmers until they fail, so a \
+                                  nullable trimmer panics with \"must always consume\" when \
+                                  parsing."
+                        .to_string(),
+                });
+            }
         }
     }
 }
@@ -499,7 +512,7 @@ impl LinterRule for UnusedResult {
             let deep_children = analyzer.all_children(parser);
             let ignored_results: HashSet<PtrKey> = deep_children
                 .iter()
-                .filter(|p| p.is_result_producing())
+                .filter(|p| ptr(p) != ptr(parser) && p.is_result_producing())
                 .map(ptr)
                 .collect();
             if !ignored_results.is_empty() {

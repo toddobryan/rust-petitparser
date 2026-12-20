@@ -101,9 +101,15 @@ several.
     overlap, and could miss a left-recursive rule that leads to one it had already finished.
   - [x] Port dart's multi-char case-mapping tests (`ß`, `İ`) for `one_of_ci`, `char_ci` and
     `none_of_ci`. They passed without changes, since we fold one char at a time.
-- [ ] `114f3fb` `only_if` equality, builder reuse and `UnusedResult`
+- [x] `114f3fb` `only_if` equality, builder reuse and `UnusedResult`
   - Reproduced: `only_if` ignores its message when compared, and building a cloned
     `ExpressionBuilder` breaks the first parser.
+  - `ExpressionBuilder` is no longer `Clone`, which makes that bug impossible. Dart copies the
+    parsers in each `build()` instead, and we can't copy parsers. To build several similar parsers,
+    write a function that returns a new builder.
+  - `NullableRepeater` also reports a `trim_with` whose trimmer can match empty, and `UnusedResult`
+    no longer reports a recursive `.input()` for discarding its own result.
+  - Not ported: the `optimize` changes, since we have no `optimize`.
 
 ### Expressions
 
@@ -131,7 +137,7 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. Both were reproduced, and both are fixed.
+These are not upstream bugs. All were reproduced, and the ticked ones are fixed.
 
 - [x] Treat `SkipParser` as a sequence in the analyzer
   - `expr.skip('(', ')')` in a recursive rule was falsely reported as `LeftRecursion`, and
@@ -144,6 +150,11 @@ These are not upstream bugs. Both were reproduced, and both are fixed.
     `pattern_ci` folds the input char with `range_contains_ci`, skipping case mappings longer than
     one char. The two rules disagree on a few chars such as final sigma; that is accepted and
     written up under "Unicode is the only mode" in CLAUDE.md.
+- [ ] Give `opt()` and `opt_with()` their own parser type, like dart's `OptionalParser`
+  - Both are built as `rep(0, Some(1)).map(..)`. `UnusedResult` reports that hidden `map` for any
+    `.opt()` inside an `.input()`, two equal `opt()`s never compare equal, and `star().opt()` panics
+    with "must always consume" when the `star()` matches empty.
+  - Do this before `dc35c4a`, which widens `UnusedResult` and adds `UnreachableOptional`.
 
 ## Decisions for Todd
 

@@ -126,7 +126,7 @@ pub(crate) fn follow_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceS
     }
 }
 
-fn trim_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 3] {
+pub(crate) fn trim_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 3] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("Trim should always have three children")
     };

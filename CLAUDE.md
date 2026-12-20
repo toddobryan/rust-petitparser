@@ -285,12 +285,9 @@ hit the compiler error cold):
   (`src/parser/action/constant.rs`); note it's the *replacement* value type `V` that needs
   `Clone`, not the delegate's `T`.
 - `.opt_with(value)` / a from-scratch `OptionalParser<T, P>` (dart's `optionalWith` /
-  `OptionalParser`) — needs `T: Clone` for the same reason as `success`. **Not yet fixed as
-  of this writing**: the current `opt_with` body (`self.rep(0, Some(1)).map(move |vec| ...
-  unwrap_or(value))`) doesn't compile for non-`Copy` `T` at all (moves `value` into a `Fn`
-  closure) — needs a per-method `where T: Clone` bound plus `.clone()` inside, or better,
-  rewriting it as a dedicated struct matching dart's actual `OptionalParser` (`delegate` +
-  `otherwise` fields, direct `parse_on`/`fast_parse_on`) instead of composing `.rep()`/`.map()`.
+  `OptionalParser`) — needs `T: Clone` for the same reason as `success`, as a bound on the method.
+  It's still composed from `.rep(0, Some(1)).map(..)`; the dedicated parser type is an open item in
+  PORTING.md, under "Our own bugs".
 - `ExpressionGroup::build_optional`/`build` and `ExpressionBuilder::build` (implemented,
   `src/expression/`) — **transitively and unconditionally** need `T: Clone`, because `build()`'s
   pipeline always calls `build_optional` as its last step
@@ -324,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 818 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 824 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -411,7 +408,9 @@ hit the compiler error cold):
   own `test/expression_test.dart`). See "What's Next" for the bugs found while porting (group()
   losing registrations, build() leaking a dangling weak ref, build_right's repetition shape,
   choice_of's failure-joiner) and "Where `T: Clone` Is Required" for the transitive `Clone`
-  bound on `build()`.
+  bound on `build()`. `ExpressionBuilder` deliberately isn't `Clone` (a `compile_fail` doctest
+  checks this): a clone would share `loopback`, so building it would change the parser already built
+  from the original. To build several similar parsers, write a function that returns a new builder.
 - JSON example grammar (full, with recursive `SettableParser`)
 - Arithmetic expression grammar (`tests/example-grammars/expr.rs`)
   - Integer arithmetic: `+`, `-`, `*`, `/` with correct precedence and left-associativity
@@ -1405,7 +1404,9 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `impl HasChildren for Rc<P>` blanket delegates `kind()` through `(**self)`, and the `#[grammar]`
     macro emits `kind()` delegating to `self.start.kind()`.
   - **`UnusedResult` (landed):** uses `Analyzer::all_children(&p)` (transitive-children DFS,
-    self-included only if cyclically reachable — matches dart's test matrix) + `is_result_producing`
+    self-included only if cyclically reachable — matches dart's test matrix; the rule leaves the
+    parser itself out, so a recursive `.input()` isn't reported for its own result) +
+    `is_result_producing`
     (`is_constant_parser`/`is_input`/`is_map_parser`/`is_elements_at_parser`/`is_pick_parser`/
     `is_token_parser`/`is_only_if`; `cast`/`castList` absent, all maps result-producing) + the full
     `ParserPath`/`find_path`/`find_all_paths`/`depth_first_search` machinery
@@ -1433,7 +1434,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `Regex { pattern: String, message }` (via `regex.as_str()` — `Regex` isn't `PartialEq`),
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
     (`Trailing` derives `PartialEq`). Reference (fn-ptr erased to `*const ()`): `OnlyIf { predicate,
-    factory }`. Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
+    factory, message }` (its message compares by text). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
     `Epsilon`, `FlatMap`, `Map`, `Success`. Unit: `And`, `Position`, `Sequence`, `Skip`,
     `Settable`, `Token`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a

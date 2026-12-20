@@ -132,6 +132,32 @@ mod tests {
         assert!(!equal(p(vec![1, 0]), p(vec![0, 1])));
     }
 
+    // Ported from upstream 114f3fb ('structural equality').
+
+    #[test]
+    fn only_if_compares_predicate_message_and_factory() {
+        fn is_even(c: &char) -> bool {
+            c.to_digit(10).unwrap().is_multiple_of(2)
+        }
+        fn is_odd(c: &char) -> bool {
+            !is_even(c)
+        }
+        fn custom(context: &Context, _: Success<char>) -> ParseResult<char> {
+            context.failure("custom".to_string())
+        }
+        let plain = || digit().only_if(is_even);
+        let with_message = |m: &str| digit().only_if_with_message(is_even, m.to_string());
+        let with_factory = || digit().only_if_with_factory(is_even, custom);
+
+        assert!(equal(plain(), plain()));
+        assert!(equal(with_message("even"), with_message("even")));
+        assert!(equal(with_factory(), with_factory()));
+        assert!(!equal(with_message("even"), with_message("other")));
+        assert!(!equal(plain(), with_message("even")));
+        assert!(!equal(with_message("even"), with_factory()));
+        assert!(!equal(plain(), digit().only_if(is_odd)));
+    }
+
     // Ported from upstream 34f2476 ('shared subparser DAG isEqualTo accuracy').
 
     #[test]

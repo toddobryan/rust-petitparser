@@ -799,6 +799,37 @@ fn builder_loopback() {
     assert_success!(parser, "aab", "aab");
 }
 
+// Ported from upstream 114f3fb ('repeated build calls remain independent'). Dart calls `build()`
+// twice on one builder; ours is used up by `build()` and can't be cloned, so a function sets up a
+// new builder for each parser.
+#[gtest]
+fn builders_from_one_function_are_independent() {
+    fn addition() -> ExpressionBuilder<String> {
+        let mut builder = ExpressionBuilder::new();
+        builder.primitive(digit().map(|c| c.to_string()));
+        builder
+            .group()
+            .wrapper(char('('), char(')'), |_, v: String, _| format!("({v})"));
+        builder
+            .group()
+            .left(char('+'), |l, _, r| format!("[{l}+{r}]"));
+        builder
+    }
+
+    let first = addition().build().end();
+    let mut builder = addition();
+    builder
+        .group()
+        .left(char('-'), |l, _, r| format!("[{l}-{r}]"));
+    let second = builder.build().end();
+
+    assert_success!(first, "1+2", "[1+2]");
+    assert_success!(first, "(1+2)", "([1+2])");
+    assert_that!(first.accept("1-2"), eq(false));
+    assert_success!(second, "(1+2)-3", "[([1+2])-3]");
+    assert_success!(second, "(1-2)+3", "[([1-2])+3]");
+}
+
 #[gtest]
 fn builder_epsilon_primitive() {
     let mut builder: ExpressionBuilder<String> = ExpressionBuilder::new();

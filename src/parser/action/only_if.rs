@@ -44,6 +44,7 @@ impl<T: Debug + 'static> HasChildren for OnlyIfParser<T> {
         ParserKind::OnlyIf {
             predicate: self.predicate as PtrKey,
             factory: self.factory.map(|f| f as PtrKey),
+            message: self.message.as_deref(),
         }
     }
 }

@@ -60,6 +60,7 @@ pub enum ParserKind<'a> {
     OnlyIf {
         predicate: PtrKey,
         factory: Option<PtrKey>,
+        message: Option<&'a str>,
     },
     Pick {
         index: i32,
