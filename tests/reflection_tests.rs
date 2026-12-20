@@ -59,7 +59,7 @@ fn all_children_repeated_distinct_instances_not_deduped() {
     // dart's 'repeated': `inner1 | inner2 | inner2` with inner2 the SAME object twice dedups to
     // {inner1, inner2} (2). Our combinators re-wrap each arg in Rc::new, so the two char('b')
     // arms are distinct nodes -> 3, not 2. Same re-wrap divergence as parsers_raw_rc_share.
-    let parser: Rc<dyn HasChildren> = Rc::new(choice3(char('a'), char('b'), char('b')));
+    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b'), char('b')));
     let a = Analyzer::new(parser.clone());
     assert_that!(a.all_children(&parser).len(), eq(3));
 }
@@ -91,7 +91,7 @@ fn all_children_recursive_terminates_over_cycle() {
     // all_children (we see the re-wrapped copy instead), but the traversal still goes all the way
     // around the cycle — reaching the char leaf beyond the constant — and terminates.
     let mut cap: SettableParser<()> = SettableParser::undefined();
-    let parser: Rc<dyn Parser<()>> = Rc::new(choice2(char('a').constant(()), cap.borrow()));
+    let parser: Rc<dyn Parser<()>> = Rc::new(choice!(char('a').constant(()), cap.borrow()));
     cap.set(parser.clone());
     let root: Rc<dyn HasChildren> = parser.clone();
     let a = Analyzer::new(root.clone());
@@ -143,7 +143,7 @@ fn find_path_choice() {
     // dart: parser = terminal | terminal (shared terminal) -> 2 paths to the one terminal. Our
     // arms are distinct, so: a path to a *specific* arm is unique ([parser, arm], index [0]); and
     // a kind()-predicate matching any char finds *both* arms -> 2 paths.
-    let parser: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(parser.clone());
     let arm0 = parser.children()[0].clone();
 
@@ -249,7 +249,7 @@ fn find_all_paths_to_finds_every_route() {
 #[gtest]
 fn find_path_to_unreachable_target_is_none() {
     // Paths only go down, from a parser to its children.
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(root.clone());
     let children = root.children();
     assert!(a.find_path_to(&children[0], &root).is_none());
@@ -273,11 +273,11 @@ fn find_path_terminates_on_a_cycle() {
 fn find_path_deep_diamond() {
     // 25 nested choices, each with the same parser as both children, so there are 2^25 paths to the
     // leaf. Collecting them all to pick the shortest hangs; a breadth-first search doesn't. Our
-    // choice2 wraps each child in its own Rc, so a level has two nodes, but both lead to the same two
+    // choice! wraps each child in its own Rc, so a level has two nodes, but both lead to the same two
     // nodes below.
     let mut node: Rc<dyn Parser<char>> = Rc::new(char('x'));
     for _ in 0..25 {
-        node = Rc::new(choice2(node.clone(), node));
+        node = Rc::new(choice!(node.clone(), node));
     }
     let root: Rc<dyn HasChildren> = node;
     let mut leaf = root.clone();
@@ -459,7 +459,7 @@ fn follow_set_optional() {
 
 #[gtest]
 fn follow_set_choice() {
-    let parser: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -469,7 +469,7 @@ fn follow_set_choice() {
 
 #[gtest]
 fn follow_set_epsilon_choice() {
-    let parser: Rc<dyn HasChildren> = Rc::new(choice2(char('a').constant(()), epsilon()));
+    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -524,8 +524,8 @@ fn follow_set_uebersetzerbau_grammar() {
     c.set(char('c').constant(()));
     d.set(char('d').constant(()));
     e.set(epsilon());
-    rule_b.set(choice2(b.borrow(), e.borrow()));
-    rule_a.set(choice2(a.borrow(), rule_b.borrow()));
+    rule_b.set(choice!(b.borrow(), e.borrow()));
+    rule_a.set(choice!(a.borrow(), rule_b.borrow()));
     s.set(seq4(rule_a.borrow(), rule_b.borrow(), c.borrow(), d.borrow()).constant(()));
     let s_body = body(&s);
     let analyzer = Analyzer::new(Rc::new(s));
@@ -559,7 +559,7 @@ fn follow_set_dragon_grammar() {
             .opt()
             .constant(()),
     );
-    f.set(choice2(
+    f.set(choice!(
         seq3(char('(').constant(()), e.borrow(), char(')').constant(())).constant(()),
         char('i').constant(()),
     ));
@@ -583,16 +583,16 @@ fn follow_set_ambiguous_grammar() {
     let mut rule_b = SettableParser::<()>::undefined();
     let mut a = SettableParser::<()>::undefined();
     let mut b = SettableParser::<()>::undefined();
-    s.set(choice2(
+    s.set(choice!(
         seq2(rule_a.borrow(), rule_b.borrow()).constant(()),
         a.borrow(),
     ));
-    rule_a.set(choice2(
+    rule_a.set(choice!(
         seq2(s.borrow(), rule_b.borrow()).constant(()),
         b.borrow(),
     ));
     a.set(char('a').constant(()));
-    rule_b.set(choice2(
+    rule_b.set(choice!(
         seq2(rule_b.borrow(), rule_a.borrow()).constant(()),
         a.borrow(),
     ));
@@ -619,7 +619,7 @@ fn follow_set_recursive_grammar() {
     let mut rule_p = SettableParser::<()>::undefined();
     let mut p = SettableParser::<()>::undefined();
     let mut plus = SettableParser::<()>::undefined();
-    s.set(choice2(rule_p.borrow(), p.borrow()));
+    s.set(choice!(rule_p.borrow(), p.borrow()));
     rule_p.set(seq3(s.borrow(), plus.borrow(), s.borrow()).constant(()));
     p.set(char('p').constant(()));
     plus.set(char('+').constant(()));

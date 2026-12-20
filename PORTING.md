@@ -5,8 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 900 tests pass, and `dc35c4a` is done. Next, one commit each: the unticked items in "Our own
-additions", in order: one `ChoiceParser`, `seq!` up to 12, and the `LongSequence` lint.
+All 896 tests pass, and one `ChoiceParser` is done. Next, one commit each: the unticked items in
+"Our own additions", in order: `seq!` up to 12, and the `LongSequence` lint.
 Then "Expressions", starting with a plan.
 
 Replace this section at the end of each session.
@@ -191,11 +191,11 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. All were reproduced, and all are fixed, except for `Choice`'s fast path.
+These are not upstream bugs. All were reproduced, and all are fixed.
 
 - [x] Give `Seq`, `And` and `Not` their own `fast_parse_on`, as dart does
   - They used the default, which calls `parse_on`, so everything below them built its value, even under
-    `.input_with_message(..)`. `Choice` still does, until the `ChoiceParser` rewrite below.
+    `.input_with_message(..)`. `Choice` got one with the `ChoiceParser` rewrite below.
   - `cargo bench` showed no clear change: the Dart and Smalltalk grammars stayed within 2%, and
     Smalltalk varied that much between runs.
 
@@ -224,22 +224,26 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 - [x] `UnitConstant`, a lint that says to replace `.constant(())` with `.unit()`
   - `ParserKind::Constant` has an `is_unit` flag for it. `.map(|_| ())` isn't reported, since the
     kind doesn't say what a closure returns.
-- [x] `choice_unit!(a, b, c)`, which expands to `choice3(a.unit(), b.unit(), c.unit())`
+- [x] `choice_unit!(a, b, c)`, which means `choice!(a.unit(), b.unit(), c.unit())`
   - The alternatives of a choice must share one type, so 143 of the grammars' 336 `.unit()`s are on
     alternatives. `seq!(..).unit()` is short enough, so `seq!` gets nothing new.
   - Not `choice!(.. => _)`: in `seq!`, `=>` maps the whole result, and this would apply to each
     alternative.
   - Use it in the example grammars, and remove the `.unit()` calls inside sequences whose result is
     discarded anyway, such as `.unit().opt().unit()`.
-  - Both choice macros take up to 11 parsers, since `choice10` and `choice11` exist.
 - [x] Let greedy repeaters take a limit of any type, as lazy ones do. It had to be `Parser<()>`.
-- [ ] One `ChoiceParser<T>` that holds a `Vec`, in place of `Choice2` to `Choice11`
-  - `choice!` and `choice_unit!` then take any number of parsers. Dart's `assignment_operator()` has 13
-    alternatives, split into nested choices that our own `NestedChoice` lint reports.
-  - Give it a `fast_parse_on`, which the numbered ones don't have.
-  - The expressions code can build one from a `Vec`, in place of `choice_of`'s nested `choice2`s.
-  - Replace the numbered functions with `choice!` everywhere and delete them.
-  - Run `cargo bench` before and after, since choices are on the hot path.
+- [x] One `ChoiceParser<T>` that holds a `Vec`, in place of `Choice2` to `Choice11`
+  - `choice!` and `choice_unit!` then take any number of parsers. Dart's `assignment_operator()` and
+    `non_labelled_statement()` no longer need nested choices, which our own `NestedChoice` lint reports.
+  - `choice!(..).with_joiner(..)` sets the failure joiner. `ChoiceParser::new` uses `SELECT_FARTHEST`.
+    `SELECT_SECOND` is now `SELECT_LAST`, dart's name, since with more than two choices it keeps the
+    last failure.
+  - A type error in one alternative points at that alternative, not at the whole macro.
+  - It has a `fast_parse_on`, which the numbered ones didn't.
+  - `choice_of` in the expressions code builds one with `SELECT_LAST` from a `Vec`, not nested pairs,
+    and returns a single parser as it is.
+  - Benchmarks, before the Dart grammar was flattened: parsing Dart took 27% less time, and Smalltalk 8%
+    less. Building the grammars took 2-3% more, which is at most 2 µs.
 - [ ] Raise `seq!`, `seqN` and `mapN` to 12, the most that the standard library's `Debug` for tuples
   allows
 - [ ] `LongSequence`, a lint for a `map` over a sequence of more than 7 parsers, which suggests

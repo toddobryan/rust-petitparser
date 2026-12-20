@@ -58,8 +58,8 @@ fn parsers_nested() {
 
 #[gtest]
 fn parsers_branched() {
-    // choice2(char('a'), char('b')) → 3 nodes
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    // choice!(char('a'), char('b')) → 3 nodes
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p);
     assert_that!(a.parsers.len(), eq(3));
 }
@@ -70,7 +70,7 @@ fn parsers_raw_rc_share_does_not_dedupe() {
     // so even though both args come from the same Rc clone, they end up as two distinct
     // outer allocations (each Rc<Rc<dyn Parser<char>>> is a fresh pointer). DFS sees 3
     // distinct nodes: seq2 + the two distinct outer Rcs. True structural sharing only
-    // happens with SettableParser/.borrow() weak-ref cycles, not seq2/choice2 arguments.
+    // happens with SettableParser/.borrow() weak-ref cycles, not seq2/choice! arguments.
     //
     // This is a real divergence from dart's `allParser` 'duplicated' test
     // (`parser2.seq(parser2)` -> {parser1, parser2}, 2 nodes, not 3) -- dart's Parser
@@ -181,14 +181,14 @@ fn is_nullable_opt_is_true() {
 
 #[gtest]
 fn is_nullable_choice_of_non_nullables_is_false() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
 
 #[gtest]
 fn is_nullable_choice_with_epsilon_is_true() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a').constant(()), epsilon()));
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 }
@@ -266,16 +266,16 @@ fn is_nullable_limited_repeater_ignores_its_limit() {
 fn is_nullable_transitive_through_choice() {
     // B = b | epsilon → nullable; A = a | B → nullable transitively via B.
     //
-    // NOTE: seq2/choice2 wrap every argument in Rc::new(), so passing a
+    // NOTE: seq2/choice! wrap every argument in Rc::new(), so passing a
     // Rc<dyn Parser<()>> creates a new wrapper allocation. The node for B
     // that the Analyzer actually stores is that wrapper, NOT cap_b's own
     // allocation — so we find parsers by traversing analyzer.parsers rather
     // than by looking up the original Rc handles.
     let b_char = char('b').constant(());
     let e = epsilon();
-    let cap_b = choice2(b_char, e); // Choice2<()>: nullable via epsilon branch
+    let cap_b = choice!(b_char, e); // nullable via epsilon branch
     let a_char = char('a').constant(());
-    let cap_a = choice2(a_char, cap_b); // Choice2<()>: nullable via cap_b branch
+    let cap_a = choice!(a_char, cap_b); // nullable via cap_b branch
 
     let root: Rc<dyn HasChildren> = Rc::new(cap_a);
     let analyzer = Analyzer::new(root.clone());
@@ -303,8 +303,8 @@ fn is_nullable_sequence_stops_propagating_at_nonnullable_child() {
     let d_char: Rc<dyn Parser<()>> = Rc::new(char('d').constant(()));
     let a_char: Rc<dyn Parser<()>> = Rc::new(char('a').constant(()));
     let e: Rc<dyn Parser<()>> = Rc::new(epsilon());
-    let cap_b: Rc<dyn Parser<()>> = Rc::new(choice2(b_char, e));
-    let cap_a: Rc<dyn Parser<()>> = Rc::new(choice2(a_char, cap_b.clone()));
+    let cap_b: Rc<dyn Parser<()>> = Rc::new(choice!(b_char, e));
+    let cap_a: Rc<dyn Parser<()>> = Rc::new(choice!(a_char, cap_b.clone()));
     let s: Rc<dyn Parser<()>> =
         Rc::new(seq4(cap_a.clone(), cap_b.clone(), c_char, d_char).map(|_| ()));
 
@@ -391,11 +391,11 @@ fn always_succeeds_is_false_for_nullable_parsers_that_can_fail() {
 
 #[gtest]
 fn always_succeeds_for_choices_and_sequences() {
-    expect_always_succeeds(choice2(char('a').constant(()), epsilon()));
+    expect_always_succeeds(choice!(char('a').constant(()), epsilon()));
     expect_always_succeeds(seq2(char('a').opt(), digit().star()));
     expect_always_succeeds(digit().star().skip(char('a').opt(), char(',').opt()));
 
-    expect_can_fail(choice2(char('a'), digit()), "b");
+    expect_can_fail(choice!(char('a'), digit()), "b");
     expect_can_fail(seq2(char('a').opt(), digit()), "a");
     expect_can_fail(digit().star().skip_left(char('(')), "1");
     expect_can_fail(digit().star().skip_right(char(')')), "1");
@@ -423,7 +423,7 @@ fn always_succeeds_follows_the_delegate() {
 fn always_succeeds_in_recursive_rules() {
     let mut nested = SettableParser::<()>::undefined();
     let parens = nested.borrow().skip(char('('), char(')'));
-    nested.set(choice2(parens, epsilon()));
+    nested.set(choice!(parens, epsilon()));
     expect_always_succeeds(nested);
 
     let mut list = SettableParser::<String>::undefined();
@@ -459,7 +459,7 @@ fn first_set_star_has_one_terminal_and_is_nullable() {
 
 #[gtest]
 fn first_set_choice_accumulates_both_branches() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(2));
     assert_that!(a.is_nullable(&p), is_false());
@@ -467,12 +467,12 @@ fn first_set_choice_accumulates_both_branches() {
 
 #[gtest]
 fn first_set_choice_with_epsilon_is_nullable_one_terminal() {
-    // choice2(char('a').constant(()), epsilon()): epsilon is a leaf, so it gets added
+    // choice!(char('a').constant(()), epsilon()): epsilon is a leaf, so it gets added
     // to its own first_set as a "start parser" (just like char), AND contributes the
     // nullable sentinel. When propagated into the choice, both char('a').constant(())
     // and epsilon() appear as non-sentinel terminals → 2 entries. The choice is also
     // nullable because of the epsilon branch.
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a').constant(()), epsilon()));
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(2));
     assert_that!(a.is_nullable(&p), is_true());
@@ -517,7 +517,7 @@ fn cycle_set_acyclic_grammar_all_empty() {
 
 #[gtest]
 fn cycle_set_no_false_positive_for_acyclic_choice() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p);
     for parser in &a.parsers {
         assert_that!(a.cycle_set(parser).is_empty(), is_true());
@@ -545,7 +545,7 @@ fn cycle_set_starts_at_the_parser_it_was_computed_from() {
     // the root.
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
-    s.set(choice2(s_ref, char('x')));
+    s.set(choice!(s_ref, char('x')));
     let body = HasChildren::children(&s)[0].clone();
     let a = Analyzer::new(body.clone());
     let cycle = a.cycle_set(&body);
@@ -566,7 +566,7 @@ fn cycle_set_mutual_recursion_detected() {
     let s_for_p2 = s_par.borrow();
     let p_for_s = p_par.borrow();
     p_par.set(seq3(s_for_p1, char('+').constant(()), s_for_p2).map(|_| ()));
-    s_par.set(choice2(p_for_s, char('p').constant(())));
+    s_par.set(choice!(p_for_s, char('p').constant(())));
     let root: Rc<dyn HasChildren> = Rc::new(s_par);
     // Keep p_par alive: its inner RefCell is referenced by the weak borrows above
     let _p_alive: Rc<dyn HasChildren> = Rc::new(p_par);
@@ -583,9 +583,9 @@ fn cycle_set_overlapping_cycles() {
     let mut a: SettableParser<char> = SettableParser::undefined();
     let mut b: SettableParser<char> = SettableParser::undefined();
     let mut c: SettableParser<char> = SettableParser::undefined();
-    c.set(choice2(b.borrow(), char('c')));
-    b.set(choice2(c.borrow(), a.borrow()));
-    a.set(choice2(b.borrow(), char('a')));
+    c.set(choice!(b.borrow(), char('c')));
+    b.set(choice!(c.borrow(), a.borrow()));
+    a.set(choice!(b.borrow(), char('a')));
     let bodies = [&a, &b, &c].map(|rule| HasChildren::children(rule)[0].clone());
     let analyzer = Analyzer::new(bodies[2].clone());
     for parser in &bodies {
@@ -604,10 +604,10 @@ fn cycle_set_keeps_separate_cycles_apart() {
     // a parser that has already been visited.
     let mut inner: SettableParser<char> = SettableParser::undefined();
     let inner_ref = inner.borrow();
-    inner.set(choice2(inner_ref, char('i')));
+    inner.set(choice!(inner_ref, char('i')));
     let mut outer: SettableParser<char> = SettableParser::undefined();
     let outer_ref = outer.borrow();
-    outer.set(choice3(inner.borrow(), inner.borrow(), outer_ref));
+    outer.set(choice!(inner.borrow(), inner.borrow(), outer_ref));
 
     let inner_body = HasChildren::children(&inner)[0].clone();
     let outer_body = HasChildren::children(&outer)[0].clone();
@@ -682,7 +682,7 @@ fn unresolved_settable_no_issue_for_non_settable_parser() {
 
 #[gtest]
 fn unresolved_settable_no_issue_for_choice() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
     assert_no_issues(root, &[&UnresolvedSettable]);
 }
 
@@ -917,9 +917,9 @@ fn left_recursion_flags_every_rule_on_overlapping_cycles() {
     let mut r: SettableParser<char> = SettableParser::undefined();
     let mut u: SettableParser<char> = SettableParser::undefined();
     let mut v: SettableParser<char> = SettableParser::undefined();
-    r.set(choice2(u.borrow(), v.borrow()));
-    u.set(choice2(r.borrow(), char('u')));
-    v.set(choice2(u.borrow(), char('v')));
+    r.set(choice!(u.borrow(), v.borrow()));
+    u.set(choice!(r.borrow(), char('u')));
+    v.set(choice!(u.borrow(), char('v')));
     let [r, u, v] = [&r, &u, &v].map(|rule| HasChildren::children(rule)[0].clone());
     let issues = linter(r.clone(), &[&LeftRecursion]);
     for (name, body) in [("r", r), ("u", u), ("v", v)] {
@@ -942,7 +942,7 @@ fn left_recursion_no_issue_for_recursion_inside_skip() {
     // recursion: the analyzer must stop at the skip's first non-nullable part.
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
-    s.set(choice2(s_ref.skip(char('('), char(')')), char('x')));
+    s.set(choice!(s_ref.skip(char('('), char(')')), char('x')));
     let root: Rc<dyn HasChildren> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }
@@ -954,7 +954,7 @@ fn left_recursion_flags_recursion_inside_skip_with_nullable_before() {
     // rather than exactly one.
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
-    s.set(choice2(s_ref.skip(epsilon(), epsilon()), char('x')));
+    s.set(choice!(s_ref.skip(epsilon(), epsilon()), char('x')));
     let root: Rc<dyn HasChildren> = Rc::new(s);
     let issues = linter(root, &[&LeftRecursion]);
     let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
@@ -1019,14 +1019,14 @@ fn left_recursion_flags_recursion_in_separator_after_nullable_element() {
 fn nested_choice_flags_choice_nested_directly_inside_another() {
     // [char('1'), [char('2'), char('3')].toChoiceParser(), char('4')].toChoiceParser()
     let root: Rc<dyn HasChildren> =
-        Rc::new(choice3(char('1'), choice2(char('2'), char('3')), char('4')));
+        Rc::new(choice!(char('1'), choice!(char('2'), char('3')), char('4')));
     assert_one_issue(root, &[&NestedChoice], "Nested choice");
 }
 
 #[gtest]
 fn nested_choice_flags_nested_choice_in_last_position() {
     // dart's 'with issue at end': [char('1'), [char('2'), char('3')].toChoiceParser()].toChoiceParser()
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('1'), choice2(char('2'), char('3'))));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), choice!(char('2'), char('3'))));
     assert_one_issue(root, &[&NestedChoice], "Nested choice");
 }
 
@@ -1036,9 +1036,9 @@ fn nested_choice_no_issue_when_nested_choice_is_flattened() {
     // it's no longer directly is_choice() from its parent's perspective. .constant(()) unifies
     // the three choice arms to one type -- dart's dynamically-typed toChoiceParser() doesn't
     // need this, since it freely mixes char and String results.
-    let root: Rc<dyn HasChildren> = Rc::new(choice3(
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(
         char('1').constant(()),
-        choice2(char('2'), char('3')).input().constant(()),
+        choice!(char('2'), char('3')).input().constant(()),
         char('4').constant(()),
     ));
     assert_no_issues(root, &[&NestedChoice]);
@@ -1052,7 +1052,7 @@ fn nested_choice_no_issue_when_nested_choice_is_flattened() {
 fn unreachable_choice_flags_alternative_after_nullable() {
     // [char('1'), char('2'), epsilon(), char('3')].toChoiceParser() -- epsilon() at index 2
     // means char('3') can never be reached. .constant(()) unifies char/epsilon's value types.
-    let root: Rc<dyn HasChildren> = Rc::new(choice4(
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(
         char('1').constant(()),
         char('2').constant(()),
         epsilon(),
@@ -1063,14 +1063,14 @@ fn unreachable_choice_flags_alternative_after_nullable() {
 
 #[gtest]
 fn unreachable_choice_no_issue_without_nullable_alternative() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice3(char('1'), char('2'), char('3')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3')));
     assert_no_issues(root, &[&UnreachableChoice]);
 }
 
 #[gtest]
 fn unreachable_choice_flags_alternative_after_empty_string() {
     let root: Rc<dyn HasChildren> =
-        Rc::new(choice2(string("").constant(()), char('a').constant(())));
+        Rc::new(choice!(string("").constant(()), char('a').constant(())));
     assert_one_issue(root, &[&UnreachableChoice], "Unreachable choice");
 }
 
@@ -1078,7 +1078,7 @@ fn unreachable_choice_flags_alternative_after_empty_string() {
 fn unreachable_choice_no_issue_after_nullable_alternative_that_can_fail() {
     // star_lazy can match empty, but fails without a ';'. Dart reports this one.
     let statement = any().star_lazy(char(';')).input();
-    let root = choice2(statement, any().star().input());
+    let root = choice!(statement, any().star().input());
     assert_that!(root.parse("abc").unwrap().value, eq("abc"));
     assert_no_issues(Rc::new(root), &[&UnreachableChoice]);
 }
@@ -1237,7 +1237,7 @@ fn duplicate_parser_no_issue_when_children_differ() {
 fn repeated_choice_flags_identical_alternatives() {
     // [1, 2, 3, 2, 4]: children[1] and children[3] are both char('2') → structurally equal,
     // so the second is unreachable. One issue on the choice.
-    let root: Rc<dyn HasChildren> = Rc::new(choice5(
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(
         char('1'),
         char('2'),
         char('3'),
@@ -1249,7 +1249,7 @@ fn repeated_choice_flags_identical_alternatives() {
 
 #[gtest]
 fn repeated_choice_no_issue_when_all_alternatives_distinct() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice4(char('1'), char('2'), char('3'), char('4')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3'), char('4')));
     assert_no_issues(root, &[&RepeatedChoice]);
 }
 
@@ -1264,7 +1264,7 @@ fn shadowed_choices<T: std::fmt::Debug + 'static>(
     first: impl Parser<T>,
     second: impl Parser<T>,
 ) -> usize {
-    let issues = linter(Rc::new(choice2(first, second)), &[&ShadowedChoice]);
+    let issues = linter(Rc::new(choice!(first, second)), &[&ShadowedChoice]);
     for issue in &issues {
         assert_eq!(issue.title, "Shadowed choice");
         assert_eq!(issue.severity, LinterType::Warning);
@@ -1335,7 +1335,7 @@ fn shadowed_choice_no_issue_when_character_classes_only_overlap() {
 #[gtest]
 fn shadowed_choice_reports_each_shadowed_alternative() {
     // any() shadows both of the others; letter() and digit() don't overlap.
-    let root: Rc<dyn HasChildren> = Rc::new(choice3(any(), letter(), digit()));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(any(), letter(), digit()));
     assert_that!(linter(root, &[&ShadowedChoice]).len(), eq(2));
 }
 
@@ -1497,7 +1497,7 @@ fn unit_constant_no_issue_for_unit_or_other_constants() {
 
 #[gtest]
 fn unmerged_character_choice_flags_neighboring_characters() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(letter(), char('_')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(letter(), char('_')));
     let issues = linter(root, &[&UnmergedCharacterChoice]);
     assert_that!(issues.len(), eq(1));
     assert_that!(issues[0].title, eq("Unmerged character choice"));
@@ -1506,7 +1506,7 @@ fn unmerged_character_choice_flags_neighboring_characters() {
 
 #[gtest]
 fn unmerged_character_choice_reports_each_run() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice6(
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(
         char('a'),
         char('b'),
         char('x').trim(),
@@ -1528,17 +1528,17 @@ fn unmerged_character_choice_reports_each_run() {
 
 #[gtest]
 fn unmerged_character_choice_no_issue_without_neighbors() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice3(letter(), char('_').trim(), digit()));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(letter(), char('_').trim(), digit()));
     assert_no_issues(root, &[&UnmergedCharacterChoice]);
 }
 
 #[gtest]
 fn unmerged_character_choice_no_issue_for_custom_predicate_or_map() {
     let custom: Rc<dyn HasChildren> =
-        Rc::new(choice2(letter(), char_if(|c| c == '_', "underscore")));
+        Rc::new(choice!(letter(), char_if(|c| c == '_', "underscore")));
     assert_no_issues(custom, &[&UnmergedCharacterChoice]);
     // Merging these would lose which one matched.
-    let mapped: Rc<dyn HasChildren> = Rc::new(choice2(letter().map(|_| 1), digit().map(|_| 2)));
+    let mapped: Rc<dyn HasChildren> = Rc::new(choice!(letter().map(|_| 1), digit().map(|_| 2)));
     assert_no_issues(mapped, &[&UnmergedCharacterChoice]);
 }
 
@@ -1556,7 +1556,7 @@ fn overlapping_choice_flags_alternatives_with_equal_first_sets() {
     // .constant(()) unifies the mixed value types (char vs (char, char)) into one Parser<()>;
     // it's transparent to first-sets (first_set(x.constant(())) == first_set(x)), so the
     // overlap is detected exactly as in dart.
-    let root: Rc<dyn HasChildren> = Rc::new(choice4(
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(
         char('1').constant(()),
         seq2(char('2'), char('a')).constant(()),
         seq2(char('2'), char('b')).constant(()),
@@ -1568,7 +1568,7 @@ fn overlapping_choice_flags_alternatives_with_equal_first_sets() {
 #[gtest]
 fn overlapping_choice_no_issue_when_first_sets_disjoint() {
     // [char('1'), char('2'), char('3')] -- first-sets {1}, {2}, {3} are pairwise disjoint.
-    let root: Rc<dyn HasChildren> = Rc::new(choice3(char('1'), char('2'), char('3')));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3')));
     assert_no_issues(root, &[&OverlappingChoice]);
 }
 
@@ -1604,7 +1604,7 @@ fn unused_result_no_issue_for_opt() {
 
 #[gtest]
 fn unused_result_no_issue_for_unit() {
-    let p = choice2(char('a').unit(), string("bc").unit()).input();
+    let p = choice!(char('a').unit(), string("bc").unit()).input();
     assert_no_issues(Rc::new(p), &[&UnusedResult]);
     // A result underneath still counts.
     let p = digit().map(|c| c.to_digit(10).unwrap()).unit().input();
@@ -1709,7 +1709,7 @@ fn strong_settable_cycle_no_issue_for_grammar_generated_recursion() {
 
 #[gtest]
 fn strong_settable_cycle_no_issue_for_acyclic_grammar() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')).star());
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')).star());
     assert_no_issues(root, &[&StrongSettableCycle]);
 }
 
@@ -1720,14 +1720,14 @@ fn strong_settable_cycle_no_issue_for_acyclic_grammar() {
 #[gtest]
 fn all_rules_clean_grammar_produces_no_issues() {
     // A well-formed grammar: no undefined settables, no nullable repeaters.
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(string("a"), string("b")).star());
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(string("a"), string("b")).star());
     let issues = linter(root, ALL_LINTER_RULES);
     assert_that!(issues.len(), eq(0));
 }
 
 #[gtest]
 fn all_rules_include_the_choice_rules() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(any(), digit()));
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(any(), digit()));
     let issues = linter(root, ALL_LINTER_RULES);
     for title in ["Shadowed choice", "Unmerged character choice"] {
         expect_true!(issues.iter().any(|issue| issue.title == title));

@@ -62,19 +62,16 @@ fn seq9_test() {
 }
 
 #[gtest]
-fn choice2_test() {
-    let p = choice2(char('a'), char('b'));
+fn choice_test() {
+    let p = choice!(char('a'), char('b'));
     assert_success!(p, "ac", 'a', 1);
     assert_success!(p, "bc", 'b', 1);
     assert_failure!(p, "cc", "expected 'b', but found 'c'", 0);
 }
 
 #[gtest]
-fn choice2_with_joiner_test() {
-    let p = Choice2 {
-        joiner: SELECT_FARTHEST_JOINED,
-        ..choice2(char('a'), char('b'))
-    };
+fn choice_with_joiner_test() {
+    let p = choice!(char('a'), char('b')).with_joiner(SELECT_FARTHEST_JOINED);
     assert_success!(p, "ac", 'a', 1);
     assert_success!(p, "bc", 'b', 1);
     assert_failure!(
@@ -86,14 +83,14 @@ fn choice2_with_joiner_test() {
 }
 
 #[gtest]
-fn choice2_failure_test() {
-    let p = choice2(seq2(char('a'), char('b')), seq2(char('c'), char('x')));
+fn choice_failure_test() {
+    let p = choice!(seq2(char('a'), char('b')), seq2(char('c'), char('x')));
     assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
 }
 
 #[gtest]
-fn choice3_test() {
-    let p = choice3(char('a'), char('b'), char('c'));
+fn choice_of_three_test() {
+    let p = choice!(char('a'), char('b'), char('c'));
     assert_success!(p, "ax", 'a', 1);
     assert_success!(p, "bx", 'b', 1);
     assert_success!(p, "cx", 'c', 1);
@@ -105,7 +102,7 @@ fn nested_parens_settable_test() {
     let mut expr = SettableParser::<i32>::undefined();
     let inner = seq!(char('('), expr.clone(), char(')') => |_, n, _| n + 1);
     let leaf = char('x').map(|_| 0);
-    expr.set(choice2(inner, leaf));
+    expr.set(choice!(inner, leaf));
 
     assert_eq!(expr.parse("x").unwrap().value, 0);
     assert_eq!(expr.parse("(((x)))").unwrap().value, 3);
@@ -310,10 +307,7 @@ fn ad14() -> impl Parser<String> {
 
 #[gtest]
 fn choice_failure_joining_select_first() {
-    let p = Choice3 {
-        joiner: SELECT_FIRST,
-        ..choice3(ab12(), ac13(), ad14())
-    };
+    let p = choice!(ab12(), ac13(), ad14()).with_joiner(SELECT_FIRST);
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
@@ -341,10 +335,7 @@ fn choice_failure_joining_select_first() {
 
 #[gtest]
 fn choice_failure_joining_select_last() {
-    let p = Choice3 {
-        joiner: SELECT_SECOND,
-        ..choice3(ab12(), ac13(), ad14())
-    };
+    let p = choice!(ab12(), ac13(), ad14()).with_joiner(SELECT_LAST);
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
@@ -372,8 +363,8 @@ fn choice_failure_joining_select_last() {
 
 #[gtest]
 fn choice_failure_joining_farthest_failure() {
-    // SELECT_FARTHEST is choiceN's default joiner; this just makes that explicit.
-    let p = choice3(ab12(), ac13(), ad14());
+    // SELECT_FARTHEST is the joiner that choice! uses.
+    let p = choice!(ab12(), ac13(), ad14());
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
@@ -411,10 +402,7 @@ fn choice_failure_joining_farthest_failure() {
 
 #[gtest]
 fn choice_failure_joining_farthest_failure_and_joined() {
-    let p = Choice3 {
-        joiner: SELECT_FARTHEST_JOINED,
-        ..choice3(ab12(), ac13(), ad14())
-    };
+    let p = choice!(ab12(), ac13(), ad14()).with_joiner(SELECT_FARTHEST_JOINED);
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
@@ -454,8 +442,46 @@ fn choice_failure_joining_farthest_failure_and_joined() {
     );
 }
 
+#[gtest]
+fn choice_parser_from_a_vec_built_at_runtime() {
+    let keywords = ["if", "else", "while"];
+    let choices = keywords
+        .iter()
+        .map(|keyword| Rc::new(string(keyword)) as Rc<dyn Parser<String>>)
+        .collect();
+    let p = ChoiceParser::new(choices);
+    expect_that!(p.children().len(), eq(3));
+    for keyword in keywords {
+        assert_success!(p, keyword, &keyword.to_string());
+    }
+    expect_true!(p.parse("for").is_err());
+}
+
+#[gtest]
+#[should_panic(expected = "at least two choices")]
+fn choice_parser_rejects_an_empty_vec() {
+    ChoiceParser::<char>::new(vec![]);
+}
+
+#[gtest]
+#[should_panic(expected = "at least two choices")]
+fn choice_parser_rejects_a_single_choice() {
+    ChoiceParser::new(vec![Rc::new(char('a'))]);
+}
+
+#[gtest]
+fn choice_parser_can_be_cloned_when_its_values_cannot() {
+    #[derive(Debug, PartialEq)]
+    struct NotClone(char);
+    let p = choice!(char('a').map(NotClone), char('b').map(NotClone)).with_joiner(SELECT_FIRST);
+    let copy = p.clone();
+    assert_success!(copy, "b", &NotClone('b'), 1);
+    // The joiner is kept: choice! would report 'b'.
+    assert_failure!(copy, "x", "expected 'a', but found 'x'", 0);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// fast_parse_on for sequences and lookaheads
+// fast_parse_on for sequences, lookaheads and choices
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Checks that `fast_parse_on` ends at `expected` (`None` if it fails), and that `parse_on` agrees.
@@ -542,4 +568,51 @@ fn seq_and_lookaheads_still_run_only_if_on_the_fast_path() {
     check_fast(&even().and(), "1", 0, None);
     check_fast(&even().not(), "2", 0, None);
     check_fast(&even().not(), "1", 0, Some(0));
+}
+
+#[gtest]
+fn choice_fast_parse_on_agrees_with_parse_on() {
+    let p = choice!(
+        string("ab"),
+        string("a"),
+        string("abc"),
+        digit().plus_string()
+    );
+    check_fast(&p, "abc", 0, Some(2)); // the first match wins, not the longest
+    check_fast(&p, "ac", 0, Some(1));
+    check_fast(&p, "xx123", 2, Some(5));
+    check_fast(&p, "x", 0, None);
+    check_fast(&p, "", 0, None);
+    // Every alternative starts where the choice does, even after one fails partway.
+    let partway = choice!(
+        seq2(char('a'), char('b')).input(),
+        seq2(char('a'), char('c')).input()
+    );
+    check_fast(&partway, "xac", 1, Some(3));
+}
+
+#[gtest]
+fn choice_skips_inner_side_effects_on_the_fast_path() {
+    let calls = Rc::new(Cell::new(0));
+    let counter = calls.clone();
+    let counted = digit().map(move |c| {
+        counter.set(counter.get() + 1);
+        c
+    });
+    let p = choice!(char('a'), counted);
+    let context = Context::new("1", 0);
+
+    expect_that!(p.fast_parse_on(&context), eq(Some(1)));
+    expect_that!(calls.get(), eq(0));
+    assert!(p.parse_on(&context).is_ok());
+    expect_that!(calls.get(), eq(1));
+}
+
+#[gtest]
+fn choice_still_runs_only_if_on_the_fast_path() {
+    let even = digit().only_if(|c| c.to_digit(10).unwrap().is_multiple_of(2));
+    let p = choice!(even.input(), string("12"));
+    check_fast(&p, "2", 0, Some(1));
+    check_fast(&p, "12", 0, Some(2));
+    check_fast(&p, "1", 0, None);
 }

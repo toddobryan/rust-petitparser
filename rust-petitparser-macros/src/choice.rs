@@ -1,40 +1,46 @@
 use proc_macro2::TokenStream as TokenStream2;
 
-use quote::{format_ident, quote};
+use quote::{quote, quote_spanned};
 use syn::parse::Parser;
+use syn::spanned::Spanned;
 use syn::{Error, Expr, Token, punctuated::Punctuated};
-
-type Parsers = Punctuated<Expr, Token![,]>;
 
 pub fn choice_impl(input: TokenStream2) -> TokenStream2 {
     match parse_parsers(input, "choice!") {
-        Ok(parsers) => {
-            let function_name = format_ident!("choice{}", parsers.len());
-            quote! { #function_name(#parsers) }
-        }
+        Ok(parsers) => build_choice(&parsers, |parser| quote! { #parser }),
         Err(err) => err.to_compile_error(),
     }
 }
 
 pub fn choice_unit_impl(input: TokenStream2) -> TokenStream2 {
     match parse_parsers(input, "choice_unit!") {
-        Ok(parsers) => {
-            let function_name = format_ident!("choice{}", parsers.len());
-            let parsers = parsers.iter();
+        Ok(parsers) => build_choice(&parsers, |parser| {
+            let unit = quote_spanned! { parser.span() => unit };
             // The parentheses keep `.unit()` on the whole expression, whatever it is.
-            quote! { #function_name(#((#parsers).unit()),*) }
-        }
+            quote! { (#parser).#unit() }
+        }),
         Err(err) => err.to_compile_error(),
     }
 }
 
-/// Parses the arguments of the macro called `name`, and checks that there are 2 to 11.
-fn parse_parsers(input: TokenStream2, name: &str) -> Result<Parsers, Error> {
-    let parsers = Parsers::parse_terminated.parse2(input)?;
-    if (2..=11).contains(&parsers.len()) {
-        Ok(parsers)
+/// Each parser gets its own `Rc`, because they usually have different types. The `Rc` has its parser's
+/// span, so if that parser produces the wrong type of value, the error points at it and not at the
+/// whole macro.
+fn build_choice(parsers: &[Expr], convert: impl Fn(&Expr) -> TokenStream2) -> TokenStream2 {
+    let choices = parsers.iter().map(|parser| {
+        let choice = convert(parser);
+        quote_spanned! { parser.span() => ::std::rc::Rc::new(#choice) }
+    });
+    quote! { ChoiceParser::new(::std::vec![#(#choices),*]) }
+}
+
+/// Parses the arguments of the macro called `name`, and checks that there are at least 2.
+fn parse_parsers(input: TokenStream2, name: &str) -> Result<Vec<Expr>, Error> {
+    let parsers = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(input)?;
+    if parsers.len() >= 2 {
+        Ok(parsers.into_iter().collect())
     } else {
-        let message = format!("{name} macro only supports 2-11 parsers");
+        let message = format!("{name} macro needs at least 2 parsers");
         Err(Error::new_spanned(parsers, message))
     }
 }
@@ -45,50 +51,30 @@ mod tests {
 
     #[test]
     fn rejects_too_few_parsers() {
-        let input: TokenStream2 = quote! { a };
-        let output = choice_impl(input).to_string();
-        assert!(output.contains("choice! macro only supports 2-11 parsers"));
-    }
-
-    #[test]
-    fn rejects_too_many_parsers() {
-        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j, k, l };
-        let output = choice_impl(input).to_string();
-        assert!(output.contains("choice! macro only supports 2-11 parsers"));
-    }
-
-    #[test]
-    fn accepts_two_parsers() {
-        let input: TokenStream2 = quote! { a, b };
-        let output = choice_impl(input).to_string();
-        assert_eq!(output, quote! { choice2(a, b) }.to_string());
-    }
-
-    #[test]
-    fn accepts_eleven_parsers() {
-        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j, k };
-        let output = choice_impl(input).to_string();
-        assert_eq!(
-            output,
-            quote! { choice11(a, b, c, d, e, f, g, h, i, j, k) }.to_string()
-        );
-    }
-
-    #[test]
-    fn choice_unit_rejects_wrong_number_of_parsers() {
-        for input in [quote! { a }, quote! { a, b, c, d, e, f, g, h, i, j, k, l }] {
+        for input in [quote! {}, quote! { a }] {
+            let output = choice_impl(input.clone()).to_string();
+            assert!(output.contains("choice! macro needs at least 2 parsers"));
             let output = choice_unit_impl(input).to_string();
-            assert!(output.contains("choice_unit! macro only supports 2-11 parsers"));
+            assert!(output.contains("choice_unit! macro needs at least 2 parsers"));
         }
+    }
+
+    #[test]
+    fn choice_wraps_each_parser() {
+        let output = choice_impl(quote! { a, b, c }).to_string();
+        let expected = quote! {
+            ChoiceParser::new(
+                ::std::vec![::std::rc::Rc::new(a), ::std::rc::Rc::new(b), ::std::rc::Rc::new(c)]
+            )
+        };
+        assert_eq!(output, expected.to_string());
     }
 
     #[test]
     fn choice_unit_adds_unit_to_each_parser() {
         // The trailing comma is allowed, and `.unit()` applies to all of `b + c`.
         let output = choice_unit_impl(quote! { a, b + c, }).to_string();
-        assert_eq!(
-            output,
-            quote! { choice2((a).unit(), (b + c).unit()) }.to_string()
-        );
+        let expected = choice_impl(quote! { (a).unit(), (b + c).unit() });
+        assert_eq!(output, expected.to_string());
     }
 }

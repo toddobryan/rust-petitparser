@@ -6,155 +6,94 @@ use crate::core::result::ParseResult;
 use std::fmt::Debug;
 use std::rc::Rc;
 
-macro_rules! choice_impl {
-    ($name:ident, $func:ident, $(($parser:ident , $value:ident)),+) => {
-        // Every alternative shares the same value type `T`, so the struct is generic over `T`
-        // alone and each delegate is stored as `Rc<dyn Parser<T>>`.
-        #[derive(Debug)]
-        pub struct $name<T> {
-            $(pub $value: Rc<dyn Parser<T>>,)+
-            pub joiner: FailureJoiner,
-        }
-
-        // Manual `Clone` so the bound is just the cheap `Rc::clone` — `#[derive(Clone)]` would
-        // spuriously require `T: Clone`.
-        impl<T> Clone for $name<T> {
-            fn clone(&self) -> Self {
-                $name { $($value: self.$value.clone(),)+ joiner: self.joiner }
-            }
-        }
-
-        impl<T: Debug + 'static> HasChildren for $name<T> {
-            fn children(&self) -> Vec<Rc<dyn HasChildren>> {
-                vec![$(self.$value.clone()),+]
-            }
-
-            fn kind(&self) -> ParserKind<'_> {
-                ParserKind::Choice { joiner: self.joiner as PtrKey }
-            }
-        }
-
-        impl <T: Debug + 'static> Parser<T> for $name<T> {
-            fn parse_on(&self, context: &Context) -> ParseResult<T> {
-                let mut failure: Option<Failure> = None;
-                $(
-                    match self.$value.parse_on(context) {
-                    Ok(s) => return Ok(s),
-                        Err(f) => {
-                            failure = Some(match failure {
-                                None => f,
-                                Some(prev) => (self.joiner)(prev, f),
-                            });
-                        }
-                    }
-                )+
-                Err(failure.unwrap())
-            }
-        }
-
-        #[allow(clippy::too_many_arguments)]
-        pub fn $func<T, $($parser),+>($($value: $parser,)+) -> $name<T>
-        where
-            T: 'static,
-            $($parser: Parser<T> + 'static,)+
-        {
-            $name { $($value: Rc::new($value),)+ joiner: SELECT_FARTHEST }
-        }
-    };
+/// Tries each choice in order, and returns the first success. `choice!` builds one from parsers of
+/// different types, and wraps each in its own `Rc`.
+#[derive(Debug)]
+pub struct ChoiceParser<T> {
+    choices: Vec<Rc<dyn Parser<T>>>,
+    joiner: FailureJoiner,
 }
 
-choice_impl!(Choice2, choice2, (P1, p1), (P2, p2));
-choice_impl!(Choice3, choice3, (P1, p1), (P2, p2), (P3, p3));
-choice_impl!(Choice4, choice4, (P1, p1), (P2, p2), (P3, p3), (P4, p4));
-choice_impl!(
-    Choice5,
-    choice5,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5)
-);
-choice_impl!(
-    Choice6,
-    choice6,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6)
-);
-choice_impl!(
-    Choice7,
-    choice7,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6),
-    (P7, p7)
-);
-choice_impl!(
-    Choice8,
-    choice8,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6),
-    (P7, p7),
-    (P8, p8)
-);
-choice_impl!(
-    Choice9,
-    choice9,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6),
-    (P7, p7),
-    (P8, p8),
-    (P9, p9)
-);
-choice_impl!(
-    Choice10,
-    choice10,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6),
-    (P7, p7),
-    (P8, p8),
-    (P9, p9),
-    (P10, p10)
-);
-choice_impl!(
-    Choice11,
-    choice11,
-    (P1, p1),
-    (P2, p2),
-    (P3, p3),
-    (P4, p4),
-    (P5, p5),
-    (P6, p6),
-    (P7, p7),
-    (P8, p8),
-    (P9, p9),
-    (P10, p10),
-    (P11, p11)
-);
+impl<T> ChoiceParser<T> {
+    /// Builds a choice from a `Vec`, such as one made at runtime. Panics if it has fewer than two
+    /// choices.
+    pub fn new(choices: Vec<Rc<dyn Parser<T>>>) -> Self {
+        assert!(
+            choices.len() >= 2,
+            "A ChoiceParser requires at least two choices"
+        );
+        Self {
+            choices,
+            joiner: SELECT_FARTHEST,
+        }
+    }
+
+    /// Sets how to combine the failures when every choice fails. The default, `SELECT_FARTHEST`,
+    /// reports the one that got farthest into the input, or the last of those that got equally far.
+    pub fn with_joiner(self, joiner: FailureJoiner) -> Self {
+        Self { joiner, ..self }
+    }
+}
+
+impl<T> Clone for ChoiceParser<T> {
+    fn clone(&self) -> Self {
+        Self {
+            choices: self.choices.clone(),
+            joiner: self.joiner,
+        }
+    }
+}
+
+impl<T: Debug + 'static> HasChildren for ChoiceParser<T> {
+    fn kind(&self) -> ParserKind<'_> {
+        ParserKind::Choice {
+            joiner: self.joiner as PtrKey,
+        }
+    }
+
+    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+        self.choices
+            .iter()
+            .map(|choice| choice.clone() as Rc<dyn HasChildren>)
+            .collect()
+    }
+}
+
+impl<T: Debug + 'static> Parser<T> for ChoiceParser<T> {
+    fn parse_on(&self, context: &Context) -> ParseResult<T> {
+        let mut failure: Option<Failure> = None;
+
+        for p in &self.choices {
+            match p.parse_on(context) {
+                Ok(s) => {
+                    return Ok(s);
+                }
+                Err(f) => {
+                    failure = Some(match failure {
+                        None => f,
+                        Some(prev) => (self.joiner)(prev, f),
+                    });
+                }
+            }
+        }
+
+        Err(failure.expect("can't have gotten here without at least one failure"))
+    }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        for p in &self.choices {
+            if let Some(pos) = p.fast_parse_on(context) {
+                return Some(pos);
+            }
+        }
+        None
+    }
+}
 
 pub type FailureJoiner = fn(Failure, Failure) -> Failure;
 
 pub static SELECT_FIRST: FailureJoiner = |failure1, _| failure1;
-pub static SELECT_SECOND: FailureJoiner = |_, failure2| failure2;
+pub static SELECT_LAST: FailureJoiner = |_, failure2| failure2;
 pub static SELECT_FARTHEST: FailureJoiner = |failure1, failure2| {
     if failure1.context.position() <= failure2.context.position() {
         failure2

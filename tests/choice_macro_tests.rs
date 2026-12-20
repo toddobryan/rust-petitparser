@@ -3,107 +3,17 @@ use rust_petitparser::prelude::*;
 use rust_petitparser::{assert_failure, assert_success};
 
 #[gtest]
-fn choice_macro_dispatches_to_choice2() {
-    let p = choice!(char('a'), char('b'));
-    assert_success!(p, "a", 'a', 1);
-    assert_success!(p, "b", 'b', 1);
+fn choice_macro_tries_each_parser_in_order() {
+    let p = choice!(string("a"), string("bc"), string("b"), string("bcd"));
+    assert_success!(p, "ab", &"a".to_string(), 1);
+    // "bcd" matches too, but an earlier alternative wins.
+    assert_success!(p, "bcd", &"bc".to_string(), 2);
+    assert_success!(p, "bd", &"b".to_string(), 1);
 }
 
 #[gtest]
-fn choice_macro_dispatches_to_choice3() {
-    let p = choice!(char('a'), char('b'), char('c'));
-    assert_success!(p, "c", 'c', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice4() {
-    let p = choice!(char('a'), char('b'), char('c'), char('d'));
-    assert_success!(p, "d", 'd', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice5() {
-    let p = choice!(char('a'), char('b'), char('c'), char('d'), char('e'));
-    assert_success!(p, "e", 'e', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice6() {
-    let p = choice!(
-        char('a'),
-        char('b'),
-        char('c'),
-        char('d'),
-        char('e'),
-        char('f')
-    );
-    assert_success!(p, "f", 'f', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice7() {
-    let p = choice!(
-        char('a'),
-        char('b'),
-        char('c'),
-        char('d'),
-        char('e'),
-        char('f'),
-        char('g')
-    );
-    assert_success!(p, "g", 'g', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice8() {
-    let p = choice!(
-        char('a'),
-        char('b'),
-        char('c'),
-        char('d'),
-        char('e'),
-        char('f'),
-        char('g'),
-        char('h')
-    );
-    assert_success!(p, "h", 'h', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice9() {
-    let p = choice!(
-        char('a'),
-        char('b'),
-        char('c'),
-        char('d'),
-        char('e'),
-        char('f'),
-        char('g'),
-        char('h'),
-        char('i')
-    );
-    assert_success!(p, "i", 'i', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice10() {
-    let p = choice!(
-        char('a'),
-        char('b'),
-        char('c'),
-        char('d'),
-        char('e'),
-        char('f'),
-        char('g'),
-        char('h'),
-        char('i'),
-        char('j')
-    );
-    assert_success!(p, "j", 'j', 1);
-}
-
-#[gtest]
-fn choice_macro_dispatches_to_choice11() {
+fn choice_macro_takes_many_parsers() {
+    // There used to be a limit of 11.
     let p = choice!(
         char('a'),
         char('b'),
@@ -115,9 +25,14 @@ fn choice_macro_dispatches_to_choice11() {
         char('h'),
         char('i'),
         char('j'),
-        char('k')
+        char('k'),
+        char('l'),
+        char('m'), // the trailing comma is allowed
     );
-    assert_success!(p, "k", 'k', 1);
+    for c in 'a'..='m' {
+        assert_success!(p, &c.to_string(), c, 1);
+    }
+    assert_failure!(p, "n", "expected 'm', but found 'n'", 0);
 }
 
 #[gtest]
@@ -143,7 +58,7 @@ fn choice_unit_accepts_alternatives_of_different_types() {
 #[gtest]
 fn choice_unit_fails_when_no_alternative_matches() {
     let p = choice_unit!(char('a'), string("bc"));
-    let expected = choice2(char('a').unit(), string("bc").unit());
+    let expected = choice!(char('a').unit(), string("bc").unit());
     let message = expected.parse("x").unwrap_err().message;
     assert_failure!(p, "x", message.as_str(), 0);
 }

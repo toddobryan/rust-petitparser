@@ -585,23 +585,19 @@ pub mod dart_grammar {
 
     pub fn assignment_operator() -> impl Parser<()> {
         choice!(
-            choice!(
-                token_str("=", hidden_stuff_whitespace()),
-                token_str("*=", hidden_stuff_whitespace()),
-                token_str("/=", hidden_stuff_whitespace()),
-                token_str("~/=", hidden_stuff_whitespace()),
-                token_str("%=", hidden_stuff_whitespace()),
-                token_str("+=", hidden_stuff_whitespace()),
-                token_str("-=", hidden_stuff_whitespace()),
-            ),
-            choice!(
-                token_str("<<=", hidden_stuff_whitespace()),
-                token_str(">>>=", hidden_stuff_whitespace()),
-                token_str(">>=", hidden_stuff_whitespace()),
-                token_str("&=", hidden_stuff_whitespace()),
-                token_str("^=", hidden_stuff_whitespace()),
-                token_str("|=", hidden_stuff_whitespace()),
-            ),
+            token_str("=", hidden_stuff_whitespace()),
+            token_str("*=", hidden_stuff_whitespace()),
+            token_str("/=", hidden_stuff_whitespace()),
+            token_str("~/=", hidden_stuff_whitespace()),
+            token_str("%=", hidden_stuff_whitespace()),
+            token_str("+=", hidden_stuff_whitespace()),
+            token_str("-=", hidden_stuff_whitespace()),
+            token_str("<<=", hidden_stuff_whitespace()),
+            token_str(">>>=", hidden_stuff_whitespace()),
+            token_str(">>=", hidden_stuff_whitespace()),
+            token_str("&=", hidden_stuff_whitespace()),
+            token_str("^=", hidden_stuff_whitespace()),
+            token_str("|=", hidden_stuff_whitespace()),
         )
     }
 
@@ -833,51 +829,47 @@ pub mod dart_grammar {
     }
 
     pub fn non_labelled_statement() -> impl Parser<()> {
-        choice!(
-            choice_unit!(
-                block(),
-                seq!(
-                    initialized_variable_declaration(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                iteration_statement(),
-                selection_statement(),
-                try_statement(),
-                seq!(
-                    break_token(),
-                    identifier().opt(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
+        choice_unit!(
+            block(),
+            seq!(
+                initialized_variable_declaration(),
+                token_str(";", hidden_stuff_whitespace()),
             ),
-            choice_unit!(
-                seq!(
-                    continue_token(),
-                    identifier().opt(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                seq!(
-                    return_token(),
-                    expression().opt(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                seq!(
-                    throw_token(),
-                    expression().opt(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                seq!(
-                    expression().opt(),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                seq!(
-                    assert_token(),
-                    token_str("(", hidden_stuff_whitespace()),
-                    conditional_expression(),
-                    token_str(")", hidden_stuff_whitespace()),
-                    token_str(";", hidden_stuff_whitespace()),
-                ),
-                seq!(function_declaration(), function_body()),
+            iteration_statement(),
+            selection_statement(),
+            try_statement(),
+            seq!(
+                break_token(),
+                identifier().opt(),
+                token_str(";", hidden_stuff_whitespace()),
             ),
+            seq!(
+                continue_token(),
+                identifier().opt(),
+                token_str(";", hidden_stuff_whitespace()),
+            ),
+            seq!(
+                return_token(),
+                expression().opt(),
+                token_str(";", hidden_stuff_whitespace()),
+            ),
+            seq!(
+                throw_token(),
+                expression().opt(),
+                token_str(";", hidden_stuff_whitespace()),
+            ),
+            seq!(
+                expression().opt(),
+                token_str(";", hidden_stuff_whitespace()),
+            ),
+            seq!(
+                assert_token(),
+                token_str("(", hidden_stuff_whitespace()),
+                conditional_expression(),
+                token_str(")", hidden_stuff_whitespace()),
+                token_str(";", hidden_stuff_whitespace()),
+            ),
+            seq!(function_declaration(), function_body()),
         )
     }
 

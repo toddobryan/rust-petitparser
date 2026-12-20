@@ -27,7 +27,7 @@ impl TestVals {
             seq3(
                 string("return"),
                 whitespace().plus().input(),
-                choice3(identifier.clone(), number.clone(), quoted.clone()),
+                choice!(identifier.clone(), number.clone(), quoted.clone()),
             )
             .map3(|_, _, val| val),
         );
@@ -35,7 +35,7 @@ impl TestVals {
         let multiline = Rc::new(
             seq3(
                 string("\"\"\""),
-                choice2(string("\\\"\"\""), any().input())
+                choice!(string("\\\"\"\""), any().input())
                     .star_lazy(string("\"\"\""))
                     .input(),
                 string("\"\"\""),

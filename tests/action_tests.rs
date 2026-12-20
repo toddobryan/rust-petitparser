@@ -121,7 +121,7 @@ fn unit_fails_as_its_delegate_does() {
 
 #[gtest]
 fn unit_gives_alternatives_one_type() {
-    let p = choice2(char('a').unit(), digit().plus().unit());
+    let p = choice!(char('a').unit(), digit().plus().unit());
     assert_success!(p, "a", ());
     assert_success!(p, "12", ());
 }

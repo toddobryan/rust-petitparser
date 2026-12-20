@@ -247,7 +247,7 @@ fn success_works_on_empty_input() {
 #[gtest]
 fn success_as_choice_fallback() {
     // success(-1) acts as a default when char('a') fails
-    let p = choice2(char('a').map(|_| 1i32), success(-1i32));
+    let p = choice!(char('a').map(|_| 1i32), success(-1i32));
     assert_success!(p, "abc", 1, 1);
     assert_success!(p, "xyz", -1, 0);
 }

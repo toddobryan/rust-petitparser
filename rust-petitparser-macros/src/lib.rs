@@ -19,13 +19,18 @@ pub fn seq(input: TokenStream) -> TokenStream {
     seq_impl(input.into()).into()
 }
 
+/// Tries each parser in order and returns the first success. They must all produce the same type;
+/// see `choice_unit!` if they don't and the value doesn't matter. Takes 2 or more parsers.
+///
+/// If they all fail, it returns the failure that got farthest into the input. To choose a failure in
+/// another way, call `with_joiner` on the result, as in `choice!(a, b).with_joiner(SELECT_FIRST)`.
 #[proc_macro]
 pub fn choice(input: TokenStream) -> TokenStream {
     choice_impl(input.into()).into()
 }
 
 /// A choice that discards the value of whichever alternative matches, so that the alternatives can
-/// have different types. `choice_unit!(a, b)` expands to `choice2(a.unit(), b.unit())`.
+/// have different types. `choice_unit!(a, b)` is the same as `choice!(a.unit(), b.unit())`.
 #[proc_macro]
 pub fn choice_unit(input: TokenStream) -> TokenStream {
     choice_unit_impl(input.into()).into()

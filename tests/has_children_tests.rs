@@ -36,7 +36,7 @@ fn seq_and_choice_report_every_branch() {
         seq3(char('a'), char('b'), char('c')).children().len(),
         eq(3)
     );
-    assert_that!(choice2(char('a'), char('b')).children().len(), eq(2));
+    assert_that!(choice!(char('a'), char('b')).children().len(), eq(2));
 }
 
 #[gtest]

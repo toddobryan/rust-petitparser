@@ -232,8 +232,9 @@ impl<T: 'static> Parser<T> for SettableParserRef<T> {
 mod debug_tests {
     use super::*;
     use crate::parser::character::char;
-    use crate::parser::combinator::choice::choice2;
+    use crate::parser::combinator::choice::ChoiceParser;
     use crate::parser::ext::ParserExt;
+    use rust_petitparser_macros::choice_unit;
 
     // Regression guard: before the cycle-safe Debug, this recursed forever / stack-overflowed.
     #[test]
@@ -261,10 +262,10 @@ mod debug_tests {
         // s = '(' s | 'x' : a real recursive grammar. Debug should expand the structure once and
         // close the recursive branch with a back-reference.
         let mut s: SettableParser<()> = SettableParser::undefined();
-        s.set(choice2(char('(').constant(()), char('x').constant(())));
+        s.set(choice_unit!(char('('), char('x')));
         // (kept simple/acyclic here so the assertion is about structure being expanded, not cycles)
         let printed = format!("{s:?}");
         assert!(printed.starts_with("SettableParser #0("), "got: {printed}");
-        assert!(printed.contains("Choice2"), "got: {printed}");
+        assert!(printed.contains("ChoiceParser"), "got: {printed}");
     }
 }

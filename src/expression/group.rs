@@ -2,7 +2,7 @@ use std::fmt::{Debug, Result};
 use std::rc::Rc;
 
 use crate::core::parser::Parser;
-use crate::parser::combinator::choice::{Choice2, SELECT_SECOND, choice2};
+use crate::parser::combinator::choice::{ChoiceParser, SELECT_LAST};
 use crate::parser::combinator::sequence::{seq2, seq3};
 use crate::parser::ext::{MapTuple2, MapTuple3, ParserExt};
 use rust_petitparser_macros::seq;
@@ -131,46 +131,20 @@ impl<T> BinaryOp<T> {
     }
 }
 
-/// Builds a choice with the same failure-reporting semantics as dart's `buildChoice`: dart's
-/// `ChoiceParser` defaults to `selectLast` (always the failure of whichever alternative was
-/// tried last, regardless of how far any other alternative got), whereas our own `choice2`
-/// defaults to `SELECT_FARTHEST`. `ExpressionBuilder`/`ExpressionGroup` need to match dart's
-/// behavior specifically (e.g. a failed `wrapper()` that recurses deep before failing must
-/// NOT shadow the immediate, shallower failure of the plain primitive listed after it) — so
-/// every pairwise fold here overrides the joiner to `SELECT_SECOND`, which is exactly
-/// `selectLast` one step at a time.
-fn select_last<T: Debug + 'static>(
-    a: Rc<dyn Parser<T>>,
-    b: Rc<dyn Parser<T>>,
+/// Builds dart's `buildChoice`: one parser stays as it is, and several become a choice. If they
+/// all fail, it reports the failure of the last one, as dart's `ChoiceParser` does by default
+/// (`selectLast`), and not the one that got farthest, as our `choice!` does. That matters for a
+/// `wrapper()` like `(`..`)`: it can recurse deep into the input before failing, and that failure
+/// must not hide the shallower failure of the primitive tried after it.
+pub(crate) fn choice_of<T: Debug + 'static>(
+    mut parsers: Vec<Rc<dyn Parser<T>>>,
 ) -> Rc<dyn Parser<T>> {
-    Rc::new(Choice2 {
-        joiner: SELECT_SECOND,
-        ..choice2(a, b)
-    })
-}
-
-pub(crate) fn choice_of<T: Debug + 'static>(parsers: Vec<Rc<dyn Parser<T>>>) -> Rc<dyn Parser<T>> {
-    fn helper<U: Debug + 'static>(
-        acc: Rc<dyn Parser<U>>,
-        rest: &mut impl Iterator<Item = Rc<dyn Parser<U>>>,
-    ) -> Rc<dyn Parser<U>> {
-        match rest.next() {
-            None => acc,
-            Some(p) => helper(select_last(acc, p), rest),
-        }
-    }
-
-    assert!(
-        !parsers.is_empty(),
-        "We should have at least one parser here"
-    );
-    let mut ps = parsers.into_iter();
-    let first = ps.next();
-    let second = ps.next();
-    match (first, second) {
-        (Some(p1), Some(p2)) => helper(select_last(p1, p2), &mut ps),
-        (Some(p1), None) => p1,
-        (None, _) => panic!("This should be impossible because of the assert! above"),
+    if parsers.len() == 1 {
+        parsers
+            .pop()
+            .expect("pop is guaranteed to work due to len() == 1 check")
+    } else {
+        Rc::new(ChoiceParser::new(parsers).with_joiner(SELECT_LAST))
     }
 }
 

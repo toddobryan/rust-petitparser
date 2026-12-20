@@ -80,7 +80,7 @@ src/
   parser/
     character.rs  - CharParser, PredicateCharParser, any(), char(), letter(), digit(), one_of(), etc.
     combinator/
-      choice.rs     - Choice2-11 via choice_impl! macro (generic over value type T only)
+      choice.rs     - ChoiceParser<T> { choices: Vec<Rc<dyn Parser<T>>>, joiner } (built by choice!)
       sequence.rs   - Seq2-9 via impl_seq! macro (generic over value types T1..Tn only)
       settable.rs   - SettableParser<T> / SettableParserRef<T> for recursive grammars
       lookahead.rs  - AndParser<T>, NotParser<T>
@@ -141,8 +141,8 @@ generic `P: Parser<T>` (static dispatch). Consequences:
 - Combinator structs dropped their parser-type generic: `MapParser<T, P, F>` → `MapParser<T, F>`,
   `ConstantParser<T, P, V>` → `ConstantParser<T, V>`, `LabeledParser<P, T>` → `LabeledParser<T>`,
   `SkipParser<A, Aft, B, Bef, P, T>` → `SkipParser<Aft, Bef, T>`, `PossessiveRepeatingParser<P>` →
-  `<T>`, etc. The `Seq2-9` macro is generic over the value types (`Seq3<T1, T2, T3>`) and `Choice2-11`
-  over the single shared `T` (`Choice3<T>`); both got manual `Clone` impls (cheap `Rc::clone`,
+  `<T>`, etc. The `Seq2-9` macro is generic over the value types (`Seq3<T1, T2, T3>`) and
+  `ChoiceParser` over the single shared `T`; both got manual `Clone` impls (cheap `Rc::clone`,
   bound-free) instead of `#[derive(Clone)]` (which would spuriously require `T: Clone`). `FlatMapParser`
   keeps its `P2` generic — that parser is produced on the fly by the closure, not stored.
   `ContinuationParser`/`SettableParser`/`expression/*` already stored `Rc<dyn Parser>` and were
@@ -209,7 +209,7 @@ landed on `main` — this paragraph is the only remaining record of the alternat
   pre-existing buffer, so there's no reuse to preserve. `all_matches` takes
   a `Context` instead, so it can search a buffer the caller already holds, from any position.
 - Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: HasChildren + ?Sized> HasChildren for Rc<P>` delegates `children()`.
-- `choice_impl!` macro uses `Option<Failure>` accumulation pattern (avoids needing to separate "first" from "rest").
+- `ChoiceParser::parse_on` keeps the failures so far in an `Option<Failure>` (avoids needing to separate "first" from "rest").
 - `impl_seq!` macro uses `?` operator with sequential context threading.
 - `MatchesIterable` implements `IntoIterator` → `MatchesIterator`; supports `overlapping` flag.
 - Repeaters guard against infinite loops by **panicking**, not breaking, when the delegate succeeds
@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 900 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 896 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -346,9 +346,15 @@ hit the compiler error cold):
   around UTF-16 surrogate pairs; Rust's `char` is already a full Unicode scalar value). Default
   description is derived from the stored ranges (`ranges_to_string`), not the original pattern text —
   reuses `char`'s built-in `Debug` escaping instead of porting dart's `toReadableString`.
-- `Seq2`–`Seq9`, `Choice2`–`Choice11` (with configurable failure joiner: `SELECT_FARTHEST_JOINED`).
-  `Choice10`/`Choice11` exist solely because Pascal's `statement` rule has 11 alternatives — no
-  `Seq10`+ needed yet (max real usage so far is `seq8`).
+- `Seq2`–`Seq9`. The numbers are needed, since each part has its own type and the result is a tuple.
+- `ChoiceParser<T>`, normally built with `choice!(a, b, c)`, for 2 or more alternatives. If they all
+  fail, the default joiner, `SELECT_FARTHEST`, picks the failure that got farthest;
+  `choice!(..).with_joiner(SELECT_FIRST)` picks another way (also `SELECT_LAST`, dart's
+  `selectLast` and its default, and `SELECT_FARTHEST_JOINED`). `ChoiceParser::new` takes a `Vec` of
+  `Rc<dyn Parser<T>>`, for alternatives collected at runtime. It can't take the bare parsers, because
+  they have different types. It replaced `Choice2` to `Choice11` (2026-12-20), which dated from when
+  parsers were stored by concrete type and had no `fast_parse_on`. The change made the Dart grammar
+  27% faster and Smalltalk 8% faster, and took about 2 µs more to build Dart.
 - `map`, `flat_map`, `rep`, `times`, `star`, `plus`, `opt`, `token`, `trim`, `trim_with(before, after)`,
   `input`, `all_matches`. `trim_with` is `trim()`'s generalization to caller-supplied delimiter
   parsers (dart's `.trim(left, right)`), built as its own `TrimmingParser<T, Bef, Aft>`
@@ -684,8 +690,8 @@ hit the compiler error cold):
   `seqN(...)` calls with no `.mapN(...)` attached — `seq!` only pays for itself when it's
   collapsing two calls into one; converting a standalone `seq3(a, b, c)` to `seq!(a, b, c)` with
   nothing to fuse is a pure stylistic wash (same length, loses the "this is obviously a plain
-  function call" property) with no offsetting benefit. Also deliberately left `choiceN(...)`
-  call sites alone everywhere — `choice!` has no fusion counterpart (see "What's Next"), so there
+  function call" property) with no offsetting benefit. Also deliberately left the numbered choice
+  functions' call sites alone everywhere — `choice!` has no fusion counterpart (see "What's Next"), so there
   was no genuine candidate to convert, anywhere in the codebase. **Excluded at the time from the
   sweep: all four `#[grammar]`-based example grammars** (`pascal.rs`/`bibtex.rs`/`json.rs`/
   `math.rs`) — `seq!`/`choice!` didn't work inside a `#[grammar]` module at all yet (see the
@@ -695,26 +701,13 @@ hit the compiler error cold):
   the `=>` migration entry above).
 - **`choice!` variadic macro** (`rust-petitparser-macros/src/choice.rs`, function-like
   `#[proc_macro]`, re-exported via `prelude.rs` alongside `seq`/`grammar`) — same shape as `seq!`
-  above: `choice!(a, b, c)` expands to `choice3(a, b, c)`, via the identical
-  parse-as-`Punctuated<Expr, Token![,]>` → count → `format_ident!("choice{}", n)` → `quote!`
-  pipeline, the same kind of arity check (`2..=11`, where `seq!` stops at 9) with `syn::Error::to_compile_error()`, and the same
-  `proc_macro2`-testable-inner-function split for testing that error path without `trybuild`.
-  Two real bugs found in the first draft, both caught by `cargo build -p rust-petitparser-macros`
-  before any test was even written: (1) `return Error::new_spanned(...).to_compile_error(),` —
-  trailing comma instead of semicolon, a plain syntax error (`return EXPR,` isn't valid Rust;
-  `return` statements end in `;`), confirmed directly from the rustc diagnostic
-  (`` expected one of `.`, `;`, `?`, `}`, or an operator, found `,` ``). (2) the call-building
-  `quote!` block was written as `#function_name(input)` — missing the `#` sigil in front of
-  `input` entirely (not the repetition-syntax confusion that hit `seq!`'s first draft, just a
-  plain dropped sigil). Without `#`, `quote!` doesn't interpolate the variable at all; it emits
-  the literal identifier `input` into the generated code, so `choice!(a, b, c)` would have
-  expanded to `choice3(input)` — referencing a variable named `input` that doesn't exist at the
-  call site, not the three parser expressions the caller actually wrote. Fixed to `#input`,
-  mirroring `seq!`'s identical fix. Tested in `rust-petitparser-macros/src/choice.rs`'s
-  `#[cfg(test)] mod tests` (same four cases as `seq!`) and `tests/choice_macro_tests.rs`
-  (arities 2 through 11 plus failure-propagation, using real `choice!(...)` invocations).
+  above, except that it takes any number of parsers from 2 up: `choice!(a, b)` expands to
+  `ChoiceParser::new(vec![Rc::new(a), Rc::new(b)])`, with full paths for `vec!` and `Rc`.
+  `ChoiceParser` itself must be in scope, as the prelude makes it. Wrapping each parser in the macro is
+  what lets them have different types. Tested in `rust-petitparser-macros/src/choice.rs`'s
+  `#[cfg(test)] mod tests` and `tests/choice_macro_tests.rs`.
   Type-unification gotcha worth flagging to users: Rust requires every alternative passed to
-  `choice!`/`choiceN` to produce the same `T`, unlike dart's dynamically-typed `toChoiceParser()`.
+  `choice!` to produce the same `T`, unlike dart's dynamically-typed `toChoiceParser()`.
   We hit this twice during the example-grammar ports, pre-dating `choice!` itself —
   `bibtex.rs`'s `field_string_within_braces` (three alternatives erased to `Parser<()>` via
   `.unit()` since only the consumed span mattered, recovered later via
@@ -722,9 +715,9 @@ hit the compiler error cold):
   the start, since it's a pure recognizer with no AST, so the 11-way `statement()` choice never
   even hit a type mismatch). Neither case needed actual heterogeneous *values* preserved; if a
   future caller does, the fix is a small sum-type enum with each arm `.map()`-ed into the
-  matching variant, not anything `choice!`/`choiceN` themselves need to solve.
-- **`choice_unit!`** (next to `choice!`, not in dart) — `choice_unit!(a, b)` expands to
-  `choice2((a).unit(), (b).unit())`, for 2 to 11 alternatives of any types. `seq!` needs no such form,
+  matching variant, not anything `choice!` itself needs to solve.
+- **`choice_unit!`** (next to `choice!`, not in dart) — `choice_unit!(a, b)` is
+  `choice!((a).unit(), (b).unit())`, for alternatives of any types. `seq!` needs no such form,
   since `seq!(..).unit()` discards the tuple once, at the end. We rejected `choice!(.. => _)`: in
   `seq!`, `=>` maps the whole result, and this would apply to each alternative.
 - **Fixed: `seq!`/`choice!` now work inside `#[grammar]` modules.** Root cause (see prior "What's
@@ -1127,13 +1120,12 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
        alternative was tried *last*, regardless of how far any other alternative actually got) —
        confirmed by tracing why dart reports `'('` as failing with `'number expected'` at position
        0 (not the seemingly-more-obvious position 1, where the paren-wrapper's own recursive
-       attempt actually bottoms out) and verifying against the real dart SDK. Our `choice2`/`choiceN`
-       default to `SELECT_FARTHEST` instead — a deliberate, pre-existing, unrelated choice for the
+       attempt actually bottoms out) and verifying against the real dart SDK. Our `choice!`
+       defaults to `SELECT_FARTHEST` instead — a deliberate, pre-existing, unrelated choice for the
        rest of the library, not something to change globally. Fixed narrowly: `group.rs`'s internal
-       `choice_of`/`select_last` helper (used only by `ExpressionBuilder`/`ExpressionGroup` to build
-       dart's `buildChoice`-equivalent) now explicitly overrides each pairwise `choice2` with
-       `joiner: SELECT_SECOND`, which — applied pairwise through the fold — reproduces `selectLast`'s
-       N-ary behavior exactly.
+       `choice_of` (used only by `ExpressionBuilder`/`ExpressionGroup` to build dart's
+       `buildChoice`-equivalent) sets the joiner to `SELECT_LAST`, which always keeps the later
+       failure and so matches `selectLast`.
     4. **`build_right`'s repetition shape didn't match `build_left`'s (or dart's).** `build_left`
        correctly parses "term, then zero-or-more `(op, term)` pairs" (`seq2(inner, seq2(op,
        inner).star())`), mirroring dart's `inner.plusSeparated(sep)`. `build_right` instead parsed
@@ -1175,11 +1167,8 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       by side before deciding, rather than assuming one dart grammar's conventions apply to
       another). Faithfully ported as the simpler one-path version; not an improvement over
       upstream, a fidelity check.
-    - Combinator-arity ceiling hit in three places (manually split, found by counting before
-      writing rather than via compiler errors): `class_definition()`'s native-class alternative
-      (10 seq parts → nested `choice2` of two `seq5`-pairs joined by an outer structure),
-      `non_labelled_statement()` (12 choice alternatives → outer `choice2` of two `choice6`s),
-      `assignment_operator()` (13 choice alternatives → outer `choice2` of `choice7` + `choice6`).
+    - `class_definition()`'s native-class alternative has 10 parts, more than `seq!` takes, so it's split
+      into nested sequences by hand.
     - Two transcription bugs self-caught while writing (not found via tests, since this grammar
       has no recursive-value assertions to catch them — caught by re-reading the freshly-written
       code against dart's source): `import_directive()`'s show/hide clause
@@ -1256,7 +1245,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       (`dart run bin/_scratch_check.dart`, using `resolve(production()).end()` — raw `ref0(...)`
       output has no `.end()` until resolved) to confirm `". 1"`/`".1"`/`"1 . . 2"`/`"1 . 2 . 3 ."`
       all actually succeed before committing to a design, rather than guessing from the source
-      alone. Ported as `choice2(expression_return(), expression()).star_sep(period_token().plus(),
+      alone. Ported as `choice!(expression_return(), expression()).star_sep(period_token().plus(),
       Trailing::Allowed)` for `statements()` — our existing `Trailing::Allowed` (a deliberate
       extension beyond dart, see `SeparatedList` above) turns out to exactly reproduce dart's
       "trailing `periodToken.star()`" behavior for free, since allowing *one* occurrence of a
@@ -1366,14 +1355,14 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       `Rc<dyn Parser<T>>` now correctly delegates through to the underlying type).
     - `cycle_set()` public method was missing. Added.
   - **Structural deduplication gotcha (documented in tests):** `seq2(a.clone(), a.clone())` where
-    `a: Rc<dyn Parser<T>>` does NOT deduplicate. `seq2`/`choice2` wrap each argument in
+    `a: Rc<dyn Parser<T>>` does NOT deduplicate. `seq2`/`choice!` wrap each argument in
     `Rc::new(arg)`, creating a new outer allocation for each. Two clones of `a` → two distinct
     outer Rcs with different ptrs → DFS sees 3 nodes (seq2 + 2 wrappers), not 2. True structural
     sharing only works with `SettableParser`/`.borrow()` weak refs (no wrapping in `Rc::new`).
   - **First-set semantics:** a leaf parser (including `EpsilonParser`) IS inserted into its own
     first_set as a "start parser" (just like a char parser). When epsilon is a child of a
     choice, its own ptr propagates as a non-sentinel entry in the parent's first_set. The
-    nullable sentinel is separate. So `choice2(char('a'), epsilon())` has a first_set with 2
+    nullable sentinel is separate. So `choice!(char('a'), epsilon())` has a first_set with 2
     non-sentinel entries (not 1 as might be expected). A sequence leaves such entries out, so
     `seq2(epsilon(), char('a'))` has only the `'a'`.
 
@@ -1430,7 +1419,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     parser" inefficiency when we chose the all-`Settable` design, so this lint doesn't apply to us.
     Not implemented; no test.
   - **Complete variant list for `ParserKind` (38 variants):** every concrete `HasChildren` impl
-    needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceN`→one `Choice { joiner }`; the three repeaters
+    needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceParser`→`Choice { joiner }`; the three repeaters
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
     is its own `Undefined { message }`. Data variants: `Char { kind: CharKind, message }`,
@@ -1712,7 +1701,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   cast, and the idiomatic equivalent is for callers to `impl From<T>` and use `.map(Into::into)`
   / `.into()`. Don't add these even for test parity.
 - **Trailing-closure fusion for `choice!`** — `seq!` got this (see "What's Implemented"); `choice!`
-  deliberately didn't, and still hasn't. `choiceN` already produces a single `T` (not a tuple), so
+  deliberately didn't, and still hasn't. A choice already produces a single `T` (not a tuple), so
   there's no destructuring-tuple-in-a-closure problem for it to solve the way `seq!` had — if
   `choice!` ever gets a fused form, the motivating case would have to be something else entirely,
   not a port of `seq!`'s reasoning.
