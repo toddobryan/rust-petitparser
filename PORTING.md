@@ -182,6 +182,48 @@ several.
   - Moved after the lints, out of upstream order (2026-12-19). Nothing in between depends on it.
   - The largest item, likely several commits. Reproduced: `2^-2` stops after the `2` when minus is in a
     lower-precedence group. Also moves `wrapper` to `ExpressionBuilder`.
+  - Work on branch `wip/expressions`. Upstream's code is in `lib/src/expression/internal/build.dart`,
+    and its tests in `test/expression/builder_test.dart`, at `v7.3.0`.
+
+  Plan (2026-12-20), three commits:
+
+  1. **Move `wrapper` to `ExpressionBuilder`.** `ExpressionBuilder::wrapper(left, right, callback)`
+     adds `seq!(left, loopback.borrow(), right => ..)` to a new `wrappers` list. `build` starts from
+     `choice_of([wrappers.., primitives..])`, so wrappers come first, as upstream. Every group's
+     `build_wrapper` step goes away, and so does `ExpressionGroup`'s `loopback`, which only wrappers
+     used. Delete `ExpressionGroup::wrapper` (decided 2026-12-20), where upstream deprecates it: a
+     group can't reach the builder to forward to it, and only `math.rs` and `expression_tests.rs`
+     call it. Moving the per-group wrappers into one base choice changes their order, but none of our
+     tests depends on it.
+  2. **Lower-precedence prefixes after infix operators** (the rest of `0bad1ef`, plus `e7c4113`).
+     Groups are added from tightest to loosest, so a "lower" prefix group is a later one.
+     - Pass 1, last group to first: every infix group (with `right` or `left` operators) that has a
+       prefix group after it gets a placeholder `SettableParser<T>`. Neighbouring infix groups with
+       no prefix group between them share one.
+     - Pass 2, first group to last: build each group as now, with two additions. An infix group with
+       a placeholder gets an optional tail, `seq2(operator, placeholder.borrow()).opt()`, after its
+       `op`-separated terms. A prefix group after any group with a placeholder also builds a strict
+       prefix parser, `seq2(prefix.plus(), inner) => fold_prefix`.
+     - Pass 3, last group to first: set each placeholder to `choice_of` the strict prefixes of the
+       groups after it, loosest first.
+     - The placeholders are in a cycle: a tail reaches a strict prefix, whose `inner` reaches the
+       tail again. So the tail embeds `.borrow()`, and something outside the cycle must own the
+       placeholders, or they are dropped when `build` returns, as `loopback` once was. Decided
+       (2026-12-20): `build` returns an `ExpressionParser<T>` that holds `loopback` and the placeholders and delegates
+       `Parser` and `HasChildren` to `loopback`. Callers still see `impl Parser<T>`.
+     - Build the operator choice once and share it between the terms and the tail. Write the folds
+       once each as named functions, with the tail as an `Option`, which is `e7c4113`.
+  3. **Move the build code into `src/expression/build.rs`**, a private module like upstream's
+     `internal/build.dart` (`3f1f8ab`), so `group.rs` only registers operators.
+
+  Not ported: upstream's `_rewire`. It copies the graph so that no `SettableParser` is left and
+  repeated `build()` calls don't share anything. We have no `copy()`, our `build` consumes the
+  builder, and our settables are how recursion works, as with `UnnecessaryResolvable`. So the
+  `builder` tests about repeated builds and about having no `SettableParser` don't apply.
+
+  Tests: start commit 2 with the reproduced bug (`2^-2`, `-2^2` and `2^-2^3`, with negation after
+  `^`), then port `builder_test.dart`'s "priority", "stratification with intermediate tiers",
+  "backward compatibility" and "optional" cases, and the "builder" cases that apply.
 
 ### Finish
 
