@@ -37,6 +37,12 @@ where
             Err(failure) => Err(failure),
         }
     }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        self.delegate
+            .fast_parse_on(context)
+            .map(|_| context.position())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -67,6 +73,13 @@ where
         match result {
             Ok(_) => context.failure(self.message.clone()),
             Err(failure) => context.success(failure),
+        }
+    }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        match self.delegate.fast_parse_on(context) {
+            Some(_) => None,
+            None => Some(context.position()),
         }
     }
 }

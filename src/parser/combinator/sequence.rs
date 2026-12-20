@@ -1,4 +1,4 @@
-use crate::core::context::Context;
+use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
@@ -46,6 +46,14 @@ macro_rules! impl_seq {
                 ctx = success.context;)+
 
                 Ok(Success { context: ctx, value: ($($field,)+) })
+            }
+
+            fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+                let mut position = context.position();
+
+                $(position = self.$field.fast_parse_on(&context.with_position(position))?;)+
+
+                Some(position)
             }
         }
 

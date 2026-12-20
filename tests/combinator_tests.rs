@@ -1,6 +1,9 @@
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
 use rust_petitparser::{assert_failure, assert_success};
+use std::cell::Cell;
+use std::fmt::Debug;
+use std::rc::Rc;
 
 #[gtest]
 fn seq2_test() {
@@ -449,4 +452,94 @@ fn choice_failure_joining_farthest_failure_and_joined() {
         "expected any of ['1', '4'], but reached end of input",
         2
     );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// fast_parse_on for sequences and lookaheads
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Checks that `fast_parse_on` ends at `expected` (`None` if it fails), and that `parse_on` agrees.
+fn check_fast<T: Debug + 'static>(
+    p: &impl Parser<T>,
+    input: &str,
+    start: usize,
+    expected: Option<usize>,
+) {
+    let context = Context::new(input, start);
+    let slow = p.parse_on(&context).ok().map(|s| s.position());
+    expect_that!(slow, eq(expected), "parse_on {input:?} at {start}");
+    let fast = p.fast_parse_on(&context);
+    expect_that!(fast, eq(expected), "fast_parse_on {input:?} at {start}");
+}
+
+#[gtest]
+fn seq_fast_parse_on_agrees_with_parse_on() {
+    let p = seq3(char('a'), digit().plus(), char('b'));
+    check_fast(&p, "a12b", 0, Some(4));
+    check_fast(&p, "xxa1b", 2, Some(5));
+    check_fast(&p, "x12b", 0, None);
+    check_fast(&p, "axb", 0, None);
+    check_fast(&p, "a12x", 0, None);
+    check_fast(&p, "a12", 0, None);
+}
+
+#[gtest]
+fn and_fast_parse_on_stays_at_the_start() {
+    let p = string("ab").and();
+    check_fast(&p, "ab", 0, Some(0));
+    check_fast(&p, "xab", 1, Some(1));
+    check_fast(&p, "xab", 0, None);
+    // The next parser starts where the lookahead did.
+    check_fast(&seq2(string("ab").and(), any()), "xab", 1, Some(2));
+}
+
+#[gtest]
+fn not_fast_parse_on_stays_at_the_start() {
+    let p = string("ab").not();
+    check_fast(&p, "ab", 0, None);
+    check_fast(&p, "xab", 0, Some(0));
+    check_fast(&p, "xxab", 1, Some(1));
+    // The delegate fails after matching part of the input, but nothing is consumed.
+    check_fast(&seq2(char('a'), char('b')).not(), "xax", 1, Some(1));
+    check_fast(&p, "", 0, Some(0));
+}
+
+#[gtest]
+fn seq_and_lookaheads_skip_inner_side_effects_on_the_fast_path() {
+    let calls = Rc::new(Cell::new(0));
+    let counted = || {
+        let calls = calls.clone();
+        digit().map(move |c| {
+            calls.set(calls.get() + 1);
+            c
+        })
+    };
+    let context = Context::new("12", 0);
+
+    expect_that!(
+        seq2(counted(), counted()).fast_parse_on(&context),
+        eq(Some(2))
+    );
+    expect_that!(counted().and().fast_parse_on(&context), eq(Some(0)));
+    expect_that!(counted().not().fast_parse_on(&context), eq(None));
+    // A message lets `input` use the fast path, so it reaches the sequence that way.
+    let input = seq2(counted(), counted()).input_with_message("expected digits".to_string());
+    expect_that!(input.parse_on(&context).unwrap().value, eq("12"));
+    expect_that!(calls.get(), eq(0));
+
+    // parse_on still calls them.
+    assert!(seq2(counted(), counted()).parse_on(&context).is_ok());
+    expect_that!(calls.get(), eq(2));
+}
+
+#[gtest]
+fn seq_and_lookaheads_still_run_only_if_on_the_fast_path() {
+    // The predicate decides whether these match, so it can't be skipped.
+    let even = || digit().only_if(|c| c.to_digit(10).unwrap().is_multiple_of(2));
+    check_fast(&seq2(char('a'), even()), "a2", 0, Some(2));
+    check_fast(&seq2(char('a'), even()), "a1", 0, None);
+    check_fast(&even().and(), "2", 0, Some(0));
+    check_fast(&even().and(), "1", 0, None);
+    check_fast(&even().not(), "2", 0, None);
+    check_fast(&even().not(), "1", 0, Some(0));
 }

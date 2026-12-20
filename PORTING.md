@@ -5,8 +5,9 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 894 tests pass, and `dc35c4a` is done. Next: greedy limits of any type, the last of "Our own
-additions", then "Expressions".
+All 899 tests pass, and `dc35c4a` is done. Next, one commit each: the unticked items in "Our own
+additions", in order: greedy limits, one `ChoiceParser`, `seq!` up to 12, and the `LongSequence` lint.
+Then "Expressions", starting with a plan.
 
 Replace this section at the end of each session.
 
@@ -190,7 +191,13 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. All were reproduced, and all are fixed.
+These are not upstream bugs. All were reproduced, and all are fixed, except for `Choice`'s fast path.
+
+- [x] Give `Seq`, `And` and `Not` their own `fast_parse_on`, as dart does
+  - They used the default, which calls `parse_on`, so everything below them built its value, even under
+    `.input_with_message(..)`. `Choice` still does, until the `ChoiceParser` rewrite below.
+  - `cargo bench` showed no clear change: the Dart and Smalltalk grammars stayed within 2%, and
+    Smalltalk varied that much between runs.
 
 - [x] Treat `SkipParser` as a sequence in the analyzer
   - `expr.skip('(', ')')` in a recursive rule was falsely reported as `LeftRecursion`, and
@@ -226,6 +233,21 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
     discarded anyway, such as `.unit().opt().unit()`.
   - Both choice macros take up to 11 parsers, since `choice10` and `choice11` exist.
 - [ ] Let greedy repeaters take a limit of any type, as lazy ones do. Today it must be `Parser<()>`.
+- [ ] One `ChoiceParser<T>` that holds a `Vec`, in place of `Choice2` to `Choice11`
+  - `choice!` and `choice_unit!` then take any number of parsers. Dart's `assignment_operator()` has 13
+    alternatives, split into nested choices that our own `NestedChoice` lint reports.
+  - Give it a `fast_parse_on`, which the numbered ones don't have.
+  - The expressions code can build one from a `Vec`, in place of `choice_of`'s nested `choice2`s.
+  - Replace the numbered functions with `choice!` everywhere and delete them.
+  - Run `cargo bench` before and after, since choices are on the hot path.
+- [ ] Raise `seq!`, `seqN` and `mapN` to 12, the most that the standard library's `Debug` for tuples
+  allows
+- [ ] `LongSequence`, a lint for a `map` over a sequence of more than 7 parsers, which suggests
+  combining some of them into a rule of their own
+  - 7 is Clippy's default for `too_many_arguments`, which checks functions but not closures.
+  - Only mapped ones, where somebody has to name each value. Of the five sequences of 8 or 9 parsers in
+    the example grammars, four have no closure, such as Pascal's `for` statement, and splitting those
+    gains nothing.
 
 ## Decisions for Todd
 
