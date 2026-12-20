@@ -34,9 +34,6 @@ fn build_parser() -> impl Parser<Node> {
     builder.wrapper(string("sqrt(").trim(), char(')').trim(), |l, v, r| {
         list(vec![leaf(l), v, leaf(r)])
     });
-    builder
-        .group()
-        .prefix(char('-').trim(), |op, a| list(vec![leaf(*op), a.clone()]));
     {
         let group = builder.group();
         group.postfix(string("++").trim(), |a, op| list(vec![a.clone(), leaf(op)]));
@@ -45,6 +42,9 @@ fn build_parser() -> impl Parser<Node> {
     builder.group().right(char('^').trim(), |a, op, b| {
         list(vec![a.clone(), leaf(*op), b.clone()])
     });
+    builder
+        .group()
+        .prefix(char('-').trim(), |op, a| list(vec![leaf(*op), a.clone()]));
     {
         let group = builder.group();
         group.left(char('*').trim(), |a, op, b| {
@@ -76,7 +76,6 @@ fn build_evaluator() -> impl Parser<f64> {
     );
     builder.wrapper(char('(').trim(), char(')').trim(), |_, v, _| v);
     builder.wrapper(string("sqrt(").trim(), char(')').trim(), |_, v, _| v.sqrt());
-    builder.group().prefix(char('-').trim(), |_, a| -*a);
     {
         let group = builder.group();
         group.postfix(string("++").trim(), |a, _| *a + 1.0);
@@ -85,6 +84,7 @@ fn build_evaluator() -> impl Parser<f64> {
     builder
         .group()
         .right(char('^').trim(), |a, _, b| a.powf(*b));
+    builder.group().prefix(char('-').trim(), |_, a| -*a);
     {
         let group = builder.group();
         group.left(char('*').trim(), |a, _, b| *a * *b);
@@ -321,14 +321,50 @@ fn pow_parser() {
             list(vec![leaf("2"), leaf("^"), leaf("3")]),
         ])
     );
+    assert_success!(
+        parser,
+        "-1 ^ 2",
+        &list(vec![leaf("-"), list(vec![leaf("1"), leaf("^"), leaf("2")])])
+    );
+    assert_success!(
+        parser,
+        "(-1) ^ 2",
+        &list(vec![
+            list(vec![leaf("("), list(vec![leaf("-"), leaf("1")]), leaf(")")]),
+            leaf("^"),
+            leaf("2"),
+        ])
+    );
+    assert_success!(
+        parser,
+        "2 ^ -3",
+        &list(vec![leaf("2"), leaf("^"), list(vec![leaf("-"), leaf("3")])])
+    );
+    assert_success!(
+        parser,
+        "2 ^ -3 ^ 2",
+        &list(vec![
+            leaf("2"),
+            leaf("^"),
+            list(vec![leaf("-"), list(vec![leaf("3"), leaf("^"), leaf("2")])]),
+        ])
+    );
 }
 
 #[gtest]
 fn pow_evaluator() {
     let evaluator = build_evaluator();
     assert_evaluates_to!(evaluator, "2 ^ 3", 8.0);
+    assert_evaluates_to!(evaluator, "-2 ^ 2", -4.0);
+    assert_evaluates_to!(evaluator, "(-2) ^ 2", 4.0);
     assert_evaluates_to!(evaluator, "-2 ^ 3", -8.0);
+    assert_evaluates_to!(evaluator, "(-2) ^ 3", -8.0);
+    assert_evaluates_to!(evaluator, "-2 ^ (-3)", -0.125);
+    assert_evaluates_to!(evaluator, "(-2) ^ (-3)", -0.125);
+    assert_evaluates_to!(evaluator, "2 ^ -3", 0.125);
     assert_evaluates_to!(evaluator, "-2 ^ -3", -0.125);
+    assert_evaluates_to!(evaluator, "2 ^ --3", 8.0);
+    assert_evaluates_to!(evaluator, "2 ^ -2 ^ 3", 2f64.powi(-8));
 }
 
 #[gtest]
@@ -345,6 +381,7 @@ fn pow_error() {
     let evaluator = build_evaluator();
     assert_failure!(evaluator, "1 ^", "Expected end of input", 2);
     assert_failure!(evaluator, "1 ^ 2 ^", "Expected end of input", 6);
+    assert_failure!(evaluator, "2 ^ -", "Expected end of input", 2);
 }
 
 // --- parens ---
@@ -752,6 +789,58 @@ fn priority_parser() {
             list(vec![leaf("3"), leaf("*"), leaf("4")]),
         ])
     );
+    assert_success!(
+        parser,
+        "-2 ^ 2",
+        &list(vec![leaf("-"), list(vec![leaf("2"), leaf("^"), leaf("2")])])
+    );
+    assert_success!(
+        parser,
+        "(-2) ^ 2",
+        &list(vec![
+            list(vec![leaf("("), list(vec![leaf("-"), leaf("2")]), leaf(")")]),
+            leaf("^"),
+            leaf("2"),
+        ])
+    );
+    assert_success!(
+        parser,
+        "2 ^ -3 * 4",
+        &list(vec![
+            list(vec![leaf("2"), leaf("^"), list(vec![leaf("-"), leaf("3")])]),
+            leaf("*"),
+            leaf("4"),
+        ])
+    );
+    assert_success!(
+        parser,
+        "2 ^ -3++",
+        &list(vec![
+            leaf("2"),
+            leaf("^"),
+            list(vec![leaf("-"), list(vec![leaf("3"), leaf("++")])]),
+        ])
+    );
+    assert_success!(
+        parser,
+        "2 ^ 3 ^ -4 ^ 5 ^ -6",
+        &list(vec![
+            leaf("2"),
+            leaf("^"),
+            list(vec![
+                leaf("3"),
+                leaf("^"),
+                list(vec![
+                    leaf("-"),
+                    list(vec![
+                        leaf("4"),
+                        leaf("^"),
+                        list(vec![leaf("5"), leaf("^"), list(vec![leaf("-"), leaf("6")])]),
+                    ]),
+                ]),
+            ]),
+        ])
+    );
 }
 
 #[gtest]
@@ -761,6 +850,12 @@ fn priority_evaluator() {
     assert_evaluates_to!(evaluator, "2 + 3 * 4", 14.0);
     assert_evaluates_to!(evaluator, "6 / 3 + 4", 6.0);
     assert_evaluates_to!(evaluator, "2 + 6 / 2", 5.0);
+    assert_evaluates_to!(evaluator, "-2 ^ 2", -4.0);
+    assert_evaluates_to!(evaluator, "(-2) ^ 2", 4.0);
+    assert_evaluates_to!(evaluator, "2 ^ -3 * 4", 0.5);
+    assert_evaluates_to!(evaluator, "2 ^ -3++", 0.0625);
+    assert_evaluates_to!(evaluator, "-2++", -3.0);
+    assert_evaluates_to!(evaluator, "(-2)++", -1.0);
 }
 
 // --- builder ---
