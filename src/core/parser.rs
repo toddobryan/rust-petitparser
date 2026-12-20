@@ -36,7 +36,7 @@ pub trait HasChildren: Debug {
     fn is_result_producing(&self) -> bool {
         matches!(
             self.kind(),
-            ParserKind::Constant(_)
+            ParserKind::Constant { .. }
                 | ParserKind::Input { .. }
                 | ParserKind::Map(_)
                 | ParserKind::ElementsAt { .. }

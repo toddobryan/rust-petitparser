@@ -321,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 880 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 883 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1159,6 +1159,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `.unit()` of its own, since a choice's alternatives must share one type. Use `.unit()` in place of
     `.map(|_| ())` or `.constant(())` everywhere in this codebase, not just here: only `.unit()`
     compares equal to another one over an equal delegate, and only it isn't a result to `UnusedResult`.
+    The `UnitConstant` lint (not in dart) reports `.constant(())`.
     - Rust-keyword collision: dart's rule named `type` → `dart_type` (mirrors pascal's `type` →
       `pascal_type`).
     - `token_str`/`token_parser` (the free helper functions outside the `#[grammar]` module) have

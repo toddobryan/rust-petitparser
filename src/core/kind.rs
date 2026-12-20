@@ -23,7 +23,13 @@ pub enum ParserKind<'a> {
     Choice {
         joiner: PtrKey,
     },
-    Constant(NeverEq),
+    /// `is_unit` says whether the value is `()`, so that [`UnitConstant`] can suggest `unit()`.
+    ///
+    /// [`UnitConstant`]: crate::reflection::linter_rules::UnitConstant
+    Constant {
+        value: NeverEq,
+        is_unit: bool,
+    },
     Continuation(NeverEq),
     ElementsAt {
         indexes: &'a [i32],

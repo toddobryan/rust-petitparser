@@ -1473,6 +1473,31 @@ fn shadowed_choice_leaves_nullable_and_equal_alternatives_to_other_rules() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Linter: UnitConstant (Rust-specific: `.constant(())` vs `.unit()`)
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[gtest]
+fn unit_constant_flags_constant_unit() {
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').constant(()));
+    let issues = linter(root.clone(), &[&UnitConstant]);
+    assert_that!(issues.len(), eq(1));
+    expect_that!(issues[0].title, eq("Unit constant"));
+    expect_that!(issues[0].severity, eq(&LinterType::Info));
+    expect_true!(Rc::ptr_eq(&issues[0].parser, &root));
+    expect_that!(issues[0].description, contains_substring(".unit()"));
+}
+
+#[gtest]
+fn unit_constant_no_issue_for_unit_or_other_constants() {
+    assert_no_issues(Rc::new(char('a').unit()), &[&UnitConstant]);
+    assert_no_issues(Rc::new(char('a').constant(1)), &[&UnitConstant]);
+    assert_no_issues(Rc::new(char('a').constant(Some(()))), &[&UnitConstant]);
+    // Other parsers of `()` have nothing to replace.
+    assert_no_issues(Rc::new(epsilon()), &[&UnitConstant]);
+    assert_no_issues(Rc::new(char('a').opt_with('!').unit()), &[&UnitConstant]);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Linter: UnmergedCharacterChoice
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1682,6 +1707,13 @@ fn all_rules_include_the_always_succeeds_rules() {
     ] {
         expect_true!(issues.iter().any(|issue| issue.title == title), "{title}");
     }
+}
+
+#[gtest]
+fn all_rules_include_unit_constant() {
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').constant(()));
+    let issues = linter(root, ALL_LINTER_RULES);
+    expect_true!(issues.iter().any(|issue| issue.title == "Unit constant"));
 }
 
 #[gtest]

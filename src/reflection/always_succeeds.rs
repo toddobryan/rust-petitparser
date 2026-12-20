@@ -70,7 +70,7 @@ fn succeeds_always(parser: &Rc<dyn HasChildren>, set_so_far: &HashSet<PtrKey>) -
         | ParserKind::Settable
         | ParserKind::SettableRef
         | ParserKind::Map(_)
-        | ParserKind::Constant(_)
+        | ParserKind::Constant { .. }
         | ParserKind::Input { .. }
         | ParserKind::Token
         | ParserKind::Labeled { .. }

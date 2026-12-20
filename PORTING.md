@@ -5,11 +5,10 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 880 tests pass. Next, in this order:
+All 883 tests pass. Next, in this order:
 
-1. The lint for `.constant(())`, in "Our own additions".
-2. The last `dc35c4a` commit, the wider `UnusedResult`.
-3. `choice_unit!` and the rest of "Our own additions".
+1. The last `dc35c4a` commit, the wider `UnusedResult`.
+2. `choice_unit!` and the rest of "Our own additions".
 
 Todd agreed to both plans, which are in the sub-items.
 
@@ -218,7 +217,9 @@ These are not upstream bugs. All were reproduced, and all are fixed.
 
 Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a`).
 
-- [ ] A lint that says to replace `.constant(())` with `.unit()`
+- [x] `UnitConstant`, a lint that says to replace `.constant(())` with `.unit()`
+  - `ParserKind::Constant` has an `is_unit` flag for it. `.map(|_| ())` isn't reported, since the
+    kind doesn't say what a closure returns.
 - [ ] `choice_unit!(a, b, c)`, which expands to `choice3(a.unit(), b.unit(), c.unit())`
   - The alternatives of a choice must share one type, so 143 of the grammars' 336 `.unit()`s are on
     alternatives. `seq!(..).unit()` is short enough, so `seq!` gets nothing new.

@@ -29,6 +29,7 @@ pub const ALL_LINTER_RULES: &[&dyn LinterRule] = &[
     &RepeatedChoice,
     &ShadowedChoice,
     &StrongSettableCycle,
+    &UnitConstant,
     &UnmergedCharacterChoice,
     &UnnecessaryInput,
     &UnoptimizedInput,
@@ -541,7 +542,7 @@ fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
     while matches!(
         parser.kind(),
         ParserKind::Map(_)
-            | ParserKind::Constant(_)
+            | ParserKind::Constant { .. }
             | ParserKind::Input { .. }
             | ParserKind::Token
             | ParserKind::Labeled { .. }
@@ -551,6 +552,41 @@ fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
         parser = delegate;
     }
     parser
+}
+
+/// **Not a dart rule.** Flags `.constant(())`, which should be `.unit()`. Two `.unit()`s over equal
+/// parsers compare equal, so the rules that look for duplicates can see them, and [`UnusedResult`]
+/// doesn't count one as a result.
+///
+/// This can't see `.map(|_| ())`, since a [`ParserKind`] doesn't say what a closure returns.
+pub struct UnitConstant;
+
+impl LinterRule for UnitConstant {
+    fn severity(&self) -> LinterType {
+        LinterType::Info
+    }
+
+    fn title(&self) -> &str {
+        "Unit constant"
+    }
+
+    fn run(
+        &self,
+        _analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        if matches!(parser.kind(), ParserKind::Constant { is_unit: true, .. }) {
+            issues.push(LinterIssue {
+                title: self.title().to_string(),
+                severity: self.severity(),
+                description: "`.constant(())` only discards the value, so it can be replaced by \
+                              `.unit()`."
+                    .to_string(),
+                parser: parser.clone(),
+            });
+        }
+    }
 }
 
 /// Flags character parsers next to each other in a choice, such as `letter()` and `char('_')`, which

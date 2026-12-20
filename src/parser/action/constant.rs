@@ -2,6 +2,7 @@ use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
+use std::any::TypeId;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -11,13 +12,16 @@ pub struct ConstantParser<T, V> {
     pub value: V,
 }
 
-impl<T: Debug + 'static, V: Debug> HasChildren for ConstantParser<T, V> {
+impl<T: Debug + 'static, V: Debug + 'static> HasChildren for ConstantParser<T, V> {
     fn children(&self) -> Vec<Rc<dyn HasChildren>> {
         vec![self.delegate.clone()]
     }
 
     fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Constant(NeverEq)
+        ParserKind::Constant {
+            value: NeverEq,
+            is_unit: TypeId::of::<V>() == TypeId::of::<()>(),
+        }
     }
 }
 
