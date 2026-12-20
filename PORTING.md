@@ -97,8 +97,8 @@ several.
     chars, and `parse` and `accept_at` go through it. `accept_at` used to return `false` there.
   - [x] Lazy and greedy repeaters in `sequence_steps`: the delegate is optional when `min == 0`, and
     the limit is always optional.
-  - [ ] Cycle sets with Tarjan's algorithm. The current search keeps only the first cycle it finds
-    for a parser.
+  - [x] Cycle sets with Tarjan's algorithm. The old search gave incomplete sets when cycles
+    overlap, and could miss a left-recursive rule that leads to one it had already finished.
   - [ ] Port dart's multi-char case-mapping tests (`ß`, `İ`) for `one_of_ci`, `char_ci` and
     `none_of_ci`. We fold one char at a time, so they should pass already.
 - [ ] `114f3fb` `only_if` equality, builder reuse and `UnusedResult`

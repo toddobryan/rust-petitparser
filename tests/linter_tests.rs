@@ -453,6 +453,53 @@ fn cycle_set_mutual_recursion_detected() {
 }
 
 #[gtest]
+fn cycle_set_overlapping_cycles() {
+    // dart's 'overlapping strongly connected components': c = b | 'c', b = c | a, a = b | 'a'. Both
+    // c <-> b and b <-> a are cycles, so all three can reach each other. Each rule's shared node is
+    // its body, and every reference between them is a node of its own.
+    let mut a: SettableParser<char> = SettableParser::undefined();
+    let mut b: SettableParser<char> = SettableParser::undefined();
+    let mut c: SettableParser<char> = SettableParser::undefined();
+    c.set(choice2(b.borrow(), char('c')));
+    b.set(choice2(c.borrow(), a.borrow()));
+    a.set(choice2(b.borrow(), char('a')));
+    let bodies = [&a, &b, &c].map(|rule| HasChildren::children(rule)[0].clone());
+    let analyzer = Analyzer::new(bodies[2].clone());
+    for parser in &bodies {
+        let cycle = analyzer.cycle_set(parser);
+        assert_that!(cycle.len(), eq(7)); // three bodies and four references
+        for member in &bodies {
+            assert!(cycle.iter().any(|p| Rc::ptr_eq(p, member)));
+        }
+    }
+}
+
+#[gtest]
+fn cycle_set_keeps_separate_cycles_apart() {
+    // outer = inner | inner | outer, inner = inner | 'i'. outer reaches inner but not the other way
+    // round, so they are two cycles. The second reference to inner is on neither, though it leads to
+    // a parser that has already been visited.
+    let mut inner: SettableParser<char> = SettableParser::undefined();
+    let inner_ref = inner.borrow();
+    inner.set(choice2(inner_ref, char('i')));
+    let mut outer: SettableParser<char> = SettableParser::undefined();
+    let outer_ref = outer.borrow();
+    outer.set(choice3(inner.borrow(), inner.borrow(), outer_ref));
+
+    let inner_body = HasChildren::children(&inner)[0].clone();
+    let outer_body = HasChildren::children(&outer)[0].clone();
+    let analyzer = Analyzer::new(outer_body.clone());
+    for body in [&inner_body, &outer_body] {
+        let cycle = analyzer.cycle_set(body);
+        assert_that!(cycle.len(), eq(2)); // the body and its reference to itself
+        assert!(cycle.iter().any(|p| Rc::ptr_eq(p, body)));
+    }
+    let references = outer_body.children();
+    assert!(analyzer.cycle_set(&references[0]).is_empty());
+    assert!(analyzer.cycle_set(&references[1]).is_empty());
+}
+
+#[gtest]
 fn cycle_set_limited_repeater() {
     // dart's 'limited repeating left recursion': with plus, the 'a' consumes input before the limit
     // recurses; with star, the limit can come first.
@@ -611,6 +658,26 @@ fn left_recursion_flags_self_reference() {
     s.set(s_ref);
     let root: Rc<dyn HasChildren> = Rc::new(s);
     assert_one_issue(root, &[&LeftRecursion], "Left recursion");
+}
+
+#[gtest]
+fn left_recursion_flags_every_rule_on_overlapping_cycles() {
+    // r = u | v, u = r | 'u', v = u | 'v'. v is left recursive through u and r, but by the time a
+    // search from r gets to v, it has already been through u.
+    let mut r: SettableParser<char> = SettableParser::undefined();
+    let mut u: SettableParser<char> = SettableParser::undefined();
+    let mut v: SettableParser<char> = SettableParser::undefined();
+    r.set(choice2(u.borrow(), v.borrow()));
+    u.set(choice2(r.borrow(), char('u')));
+    v.set(choice2(u.borrow(), char('v')));
+    let [r, u, v] = [&r, &u, &v].map(|rule| HasChildren::children(rule)[0].clone());
+    let issues = linter(r.clone(), &[&LeftRecursion]);
+    for (name, body) in [("r", r), ("u", u), ("v", v)] {
+        assert!(
+            issues.iter().any(|i| Rc::ptr_eq(&i.parser, &body)),
+            "no issue for {name}"
+        );
+    }
 }
 
 #[gtest]
