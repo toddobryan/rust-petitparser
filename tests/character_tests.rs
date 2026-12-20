@@ -832,6 +832,37 @@ fn pattern_ci_skips_multi_char_case_mappings() {
     );
 }
 
+// dart's 'ignore-case multi-char case mapping' tests. Matching one of these letters must not also
+// match the pieces of its upper- or lowercase form.
+#[gtest]
+fn char_ci_skips_multi_char_case_mappings() {
+    let p = char_ci('ß');
+    assert_that!(p.accept("ß"), is_true());
+    for rejected in ["S", "s"] {
+        assert_that!(p.accept(rejected), is_false(), "{rejected:?}");
+    }
+}
+
+#[gtest]
+fn one_of_ci_skips_multi_char_case_mappings() {
+    let p = one_of_ci("ßİ");
+    for accepted in ["ß", "İ"] {
+        assert_that!(p.accept(accepted), is_true(), "{accepted:?}");
+    }
+    for rejected in ["S", "s", "\u{307}"] {
+        assert_that!(p.accept(rejected), is_false(), "{rejected:?}");
+    }
+}
+
+#[gtest]
+fn none_of_ci_skips_multi_char_case_mappings() {
+    let p = none_of_ci("ß");
+    for accepted in ["S", "s", "a"] {
+        assert_that!(p.accept(accepted), is_true(), "{accepted:?}");
+    }
+    assert_that!(p.accept("ß"), is_false());
+}
+
 // An accepted inconsistency (see "Unicode is the only mode" in CLAUDE.md). `char_ci` lowercases
 // both chars, and 'Σ' lowercases to 'σ', not final sigma 'ς'. `pattern_ci` folds only the input
 // char, and 'ς' uppercases to 'Σ', which is in the range. Change this test only on purpose.

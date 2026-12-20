@@ -90,8 +90,8 @@ several.
     isn't followed by itself but is still followed by the limit.
   - [x] Breadth-first `find_path`, plus `find_path_to`, `find_all_paths_to` and the deep-diamond test
   - [x] Linter: `NestedChoice`'s last alternative, and `UnusedResult` on the breadth-first search
-- [ ] `59edf43` Start-position checks and cycle sets
-  - Reproduced: `.input()` panics when the start is past the end.
+- [x] `59edf43` Start-position checks and cycle sets
+  - Reproduced: `.input()` panics when the start is past the end (fixed).
   - Several commits. The last one ticks this item.
   - [x] Start-position checks: `Context::new` panics if the position is past the end, counted in
     chars, and `parse` and `accept_at` go through it. `accept_at` used to return `false` there.
@@ -99,8 +99,8 @@ several.
     the limit is always optional.
   - [x] Cycle sets with Tarjan's algorithm. The old search gave incomplete sets when cycles
     overlap, and could miss a left-recursive rule that leads to one it had already finished.
-  - [ ] Port dart's multi-char case-mapping tests (`ß`, `İ`) for `one_of_ci`, `char_ci` and
-    `none_of_ci`. We fold one char at a time, so they should pass already.
+  - [x] Port dart's multi-char case-mapping tests (`ß`, `İ`) for `one_of_ci`, `char_ci` and
+    `none_of_ci`. They passed without changes, since we fold one char at a time.
 - [ ] `114f3fb` `only_if` equality, builder reuse and `UnusedResult`
   - Reproduced: `only_if` ignores its message when compared, and building a cloned
     `ExpressionBuilder` breaks the first parser.
