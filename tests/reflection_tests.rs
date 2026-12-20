@@ -375,14 +375,14 @@ fn first_set_limited_repeater() {
     // dart's 'limited repeating', plus the greedy repeaters. The delegate has to run at least once
     // in a plus, so its limit can't come first.
     let plus_lazy: Rc<dyn HasChildren> = Rc::new(char('a').plus_lazy(char('b')));
-    let plus_greedy: Rc<dyn HasChildren> = Rc::new(char('a').plus_greedy(char('b').constant(())));
+    let plus_greedy: Rc<dyn HasChildren> = Rc::new(char('a').plus_greedy(char('b')));
     for parser in [plus_lazy, plus_greedy] {
         let analyzer = Analyzer::new(parser.clone());
         assert_that!(first(&analyzer, &parser), eq(&labels(&["a"])));
     }
 
     let star_lazy: Rc<dyn HasChildren> = Rc::new(char('a').star_lazy(char('b')));
-    let star_greedy: Rc<dyn HasChildren> = Rc::new(char('a').star_greedy(char('b').constant(())));
+    let star_greedy: Rc<dyn HasChildren> = Rc::new(char('a').star_greedy(char('b')));
     for parser in [star_lazy, star_greedy] {
         let analyzer = Analyzer::new(parser.clone());
         assert_that!(first(&analyzer, &parser), eq(&labels(&["a", "b", ""])));
@@ -728,8 +728,7 @@ fn follow_set_repeater_running_at_most_once() {
 fn follow_set_limited_repeater_running_at_most_once() {
     // Not in dart: with max 1 the delegate isn't followed by itself, but still by the limit.
     let lazy: Rc<dyn HasChildren> = Rc::new(char('a').rep_lazy(char('b'), 0, Some(1)));
-    let greedy: Rc<dyn HasChildren> =
-        Rc::new(char('a').rep_greedy(char('b').constant(()), 0, Some(1)));
+    let greedy: Rc<dyn HasChildren> = Rc::new(char('a').rep_greedy(char('b'), 0, Some(1)));
     for parser in [lazy, greedy] {
         let analyzer = Analyzer::new(parser.clone());
         let children = parser.children(); // [delegate, limit]

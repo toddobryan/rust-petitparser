@@ -5,8 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 899 tests pass, and `dc35c4a` is done. Next, one commit each: the unticked items in "Our own
-additions", in order: greedy limits, one `ChoiceParser`, `seq!` up to 12, and the `LongSequence` lint.
+All 900 tests pass, and `dc35c4a` is done. Next, one commit each: the unticked items in "Our own
+additions", in order: one `ChoiceParser`, `seq!` up to 12, and the `LongSequence` lint.
 Then "Expressions", starting with a plan.
 
 Replace this section at the end of each session.
@@ -232,7 +232,7 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
   - Use it in the example grammars, and remove the `.unit()` calls inside sequences whose result is
     discarded anyway, such as `.unit().opt().unit()`.
   - Both choice macros take up to 11 parsers, since `choice10` and `choice11` exist.
-- [ ] Let greedy repeaters take a limit of any type, as lazy ones do. Today it must be `Parser<()>`.
+- [x] Let greedy repeaters take a limit of any type, as lazy ones do. It had to be `Parser<()>`.
 - [ ] One `ChoiceParser<T>` that holds a `Vec`, in place of `Choice2` to `Choice11`
   - `choice!` and `choice_unit!` then take any number of parsers. Dart's `assignment_operator()` has 13
     alternatives, split into nested choices that our own `NestedChoice` lint reports.

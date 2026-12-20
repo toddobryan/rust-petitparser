@@ -253,11 +253,8 @@ fn is_nullable_limited_repeater_ignores_its_limit() {
         (Rc::new(char('a').opt().plus_lazy(char('b'))), true),
         (Rc::new(char('a').star_lazy(char('b'))), true),
         (Rc::new(char('a').plus_greedy(epsilon())), false),
-        (
-            Rc::new(char('a').opt().plus_greedy(char('b').constant(()))),
-            true,
-        ),
-        (Rc::new(char('a').star_greedy(char('b').constant(()))), true),
+        (Rc::new(char('a').opt().plus_greedy(char('b'))), true),
+        (Rc::new(char('a').star_greedy(char('b'))), true),
     ];
     for (p, nullable) in cases {
         let a = Analyzer::new(p.clone());
@@ -386,7 +383,7 @@ fn always_succeeds_is_false_for_nullable_parsers_that_can_fail() {
         expect_can_fail(p, input);
     }
     expect_nullable_but_can_fail(any().star_lazy(char(';')), "abc");
-    expect_nullable_but_can_fail(any().star_greedy(char(';').constant(())), "abc");
+    expect_nullable_but_can_fail(any().star_greedy(char(';')), "abc");
     expect_nullable_but_can_fail(digit().star().only_if(|v| v.len() < 2), "123");
     expect_nullable_but_can_fail(digit().star_sep(char(','), Trailing::Required), "1");
     expect_nullable_but_can_fail(epsilon().not(), "");
@@ -741,10 +738,7 @@ fn nullable_limit_flags_greedy_repeater() {
 #[gtest]
 fn nullable_limit_no_issue_when_the_limit_can_fail() {
     assert_no_issues(Rc::new(any().star_lazy(char('a'))), &[&NullableLimit]);
-    assert_no_issues(
-        Rc::new(any().star_greedy(char('a').constant(()))),
-        &[&NullableLimit],
-    );
+    assert_no_issues(Rc::new(any().star_greedy(char('a'))), &[&NullableLimit]);
     // The limit is nullable but can fail. Dart reports this one.
     let limit = any().star_lazy(char(';'));
     assert_no_issues(Rc::new(digit().star_lazy(limit)), &[&NullableLimit]);

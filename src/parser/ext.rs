@@ -94,14 +94,12 @@ where
             limit: Rc::new(limit),
             min,
             max,
-            delegate_type: PhantomData,
-            limit_type: PhantomData,
         }
     }
 
-    fn rep_greedy(
+    fn rep_greedy<L: Debug + 'static>(
         self,
-        limit: impl Parser<()>,
+        limit: impl Parser<L>,
         min: usize,
         max: Option<usize>,
     ) -> impl Parser<Vec<T>> {
@@ -110,7 +108,6 @@ where
             limit: Rc::new(limit),
             min,
             max,
-            delegate_type: PhantomData,
         }
     }
 
@@ -192,18 +189,15 @@ where
             limit: Rc::new(limit),
             min: 0,
             max: None,
-            delegate_type: PhantomData,
-            limit_type: PhantomData,
         }
     }
 
-    fn star_greedy(self, limit: impl Parser<()>) -> impl Parser<Vec<T>> {
+    fn star_greedy<L: Debug + 'static>(self, limit: impl Parser<L>) -> impl Parser<Vec<T>> {
         GreedyRepeatingParser {
             delegate: Rc::new(self),
             limit: Rc::new(limit),
             min: 0,
             max: None,
-            delegate_type: PhantomData,
         }
     }
 
@@ -233,18 +227,15 @@ where
             limit: Rc::new(limit),
             min: 1,
             max: None,
-            delegate_type: PhantomData,
-            limit_type: PhantomData,
         }
     }
 
-    fn plus_greedy(self, limit: impl Parser<()>) -> impl Parser<Vec<T>> {
+    fn plus_greedy<L: Debug + 'static>(self, limit: impl Parser<L>) -> impl Parser<Vec<T>> {
         GreedyRepeatingParser {
             delegate: Rc::new(self),
             limit: Rc::new(limit),
             min: 1,
             max: None,
-            delegate_type: PhantomData,
         }
     }
 

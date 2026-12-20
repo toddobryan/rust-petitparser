@@ -1,5 +1,4 @@
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 use crate::core::{
@@ -10,15 +9,14 @@ use crate::core::{
 };
 
 #[derive(Clone, Debug)]
-pub struct GreedyRepeatingParser<T> {
+pub struct GreedyRepeatingParser<T, L> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub limit: Rc<dyn Parser<()>>,
+    pub limit: Rc<dyn Parser<L>>,
     pub min: usize,
     pub max: Option<usize>,
-    pub delegate_type: PhantomData<T>,
 }
 
-impl<T: Debug + 'static> HasChildren for GreedyRepeatingParser<T> {
+impl<T: Debug + 'static, L: Debug + 'static> HasChildren for GreedyRepeatingParser<T, L> {
     fn children(&self) -> Vec<Rc<dyn HasChildren>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }
@@ -31,9 +29,10 @@ impl<T: Debug + 'static> HasChildren for GreedyRepeatingParser<T> {
     }
 }
 
-impl<T> Parser<Vec<T>> for GreedyRepeatingParser<T>
+impl<T, L> Parser<Vec<T>> for GreedyRepeatingParser<T, L>
 where
     T: Debug + 'static,
+    L: Debug + 'static,
 {
     fn parse_on(&self, context: &Context) -> ParseResult<Vec<T>> {
         let mut elements: Vec<T> = Vec::new();

@@ -3,20 +3,17 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
-pub struct LazyRepeatingParser<T, TC> {
+pub struct LazyRepeatingParser<T, L> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub limit: Rc<dyn Parser<TC>>,
+    pub limit: Rc<dyn Parser<L>>,
     pub min: usize,
     pub max: Option<usize>,
-    pub delegate_type: PhantomData<T>,
-    pub limit_type: PhantomData<TC>,
 }
 
-impl<T: Debug + 'static, TC: Debug + 'static> HasChildren for LazyRepeatingParser<T, TC> {
+impl<T: Debug + 'static, L: Debug + 'static> HasChildren for LazyRepeatingParser<T, L> {
     fn children(&self) -> Vec<Rc<dyn HasChildren>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }
@@ -29,10 +26,10 @@ impl<T: Debug + 'static, TC: Debug + 'static> HasChildren for LazyRepeatingParse
     }
 }
 
-impl<T, TC> Parser<Vec<T>> for LazyRepeatingParser<T, TC>
+impl<T, L> Parser<Vec<T>> for LazyRepeatingParser<T, L>
 where
     T: Debug + 'static,
-    TC: Debug + 'static,
+    L: Debug + 'static,
 {
     fn parse_on(&self, context: &Context) -> ParseResult<Vec<T>> {
         let mut elements: Vec<T> = Vec::new();

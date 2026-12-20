@@ -98,7 +98,8 @@ src/
     repeater/
       possessive.rs  - PossessiveRepeatingParser<T> { min, max }
       separated.rs   - SeparatedRepeatingParser (rep_sep/star_sep/plus_sep)
-      lazy.rs        - LazyRepeatingParser<T, TC> { delegate, limit, min, max }
+      lazy.rs        - LazyRepeatingParser<T, L> { delegate, limit, min, max }
+      greedy.rs      - GreedyRepeatingParser<T, L> { delegate, limit, min, max }
     predicate.rs  - PredicateParser (fixed-length predicate over the input)
     string.rs     - StringParser, string(&str), string_ignore_case(&str)
     regex.rs      - RegexParser, RegexMatch, regex(&str)
@@ -321,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 899 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 900 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -366,9 +367,8 @@ hit the compiler error cold):
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
 - `rep_lazy`, `star_lazy`, `plus_lazy` (lazy repeaters with limit parser)
 - `rep_greedy`, `star_greedy`, `plus_greedy` (greedy repeaters: consume as much as possible, then
-  backtrack one element at a time until `limit: impl Parser<()>` succeeds — limit's value type is
-  fixed to `()`, unlike the lazy variants' `impl Parser<L>`, so non-`()` limiters like `digit()`
-  need `.unit()` first). `GreedyRepeatingParser` (`src/parser/repeater/greedy.rs`). Ported from
+  backtrack one element at a time until `limit` succeeds; as with the lazy ones, its value can have any
+  type). `GreedyRepeatingParser` (`src/parser/repeater/greedy.rs`). Ported from
   dart's `GreedyRepeatingParser`, which `LimitedRepeatingParser`s into a min-loop (hard-fails via `?`
   if it can't even reach `min` — correct, since there's no valid backtrack point below `min`) then a
   max-loop that grows `elements`/`contexts` (or `count`/`positions` in `fast_parse_on`) in lockstep,

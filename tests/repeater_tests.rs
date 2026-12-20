@@ -3,12 +3,6 @@ use rust_petitparser::prelude::*;
 use rust_petitparser::{assert_failure, assert_success};
 use std::panic;
 
-// star_greedy/plus_greedy/rep_greedy require `limit: impl Parser<()>`; digit() is
-// `Parser<char>`, so it needs its value erased to be usable as a limiter here.
-fn digit_limit() -> impl Parser<()> {
-    digit().map(|_| ())
-}
-
 #[gtest]
 fn opt_test() {
     let p = char('a').opt();
@@ -730,7 +724,7 @@ fn possessive_repeat_unbounded() {
 
 #[gtest]
 fn star_greedy() {
-    let p = word().star_greedy(digit_limit());
+    let p = word().star_greedy(digit());
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
     assert_failure!(p, "a", "expected digit, but found 'a'", 0);
     assert_failure!(p, "ab", "expected digit, but found 'a'", 0);
@@ -750,7 +744,7 @@ fn star_greedy() {
 
 #[gtest]
 fn plus_greedy() {
-    let p = word().plus_greedy(digit_limit());
+    let p = word().plus_greedy(digit());
     assert_failure!(
         p,
         "",
@@ -775,7 +769,7 @@ fn plus_greedy() {
 
 #[gtest]
 fn repeat_greedy() {
-    let p = word().rep_greedy(digit_limit(), 2, Some(4));
+    let p = word().rep_greedy(digit(), 2, Some(4));
     assert_failure!(
         p,
         "",
@@ -819,13 +813,33 @@ fn repeat_greedy() {
 
 #[gtest]
 fn repeat_greedy_unbounded() {
-    let p = word().rep_greedy(digit_limit(), 2, None);
+    let p = word().rep_greedy(digit(), 2, None);
 
     let letters = format!("{}1", "a".repeat(100_000));
     assert_success!(p, &letters, &vec!['a'; 100_000], 100_000);
 
     let digits = format!("{}1", "1".repeat(100_000));
     assert_success!(p, &digits, &vec!['1'; 100_000], 100_000);
+}
+
+#[gtest]
+fn greedy_limit_can_have_any_value_type() {
+    #[derive(Debug)]
+    struct NotClone;
+
+    // The limit's value is discarded, and its input isn't consumed.
+    let pair = any().star_greedy(seq2(char('-'), digit()));
+    assert_success!(pair, "a-1-2b", &vec!['a', '-', '1'], 3);
+    assert_failure!(pair, "a-b", "expected '-', but found 'a'", 0);
+
+    let not_clone = any().plus_greedy(char(';').map(|_| NotClone));
+    assert_success!(not_clone, "a;b;c", &vec!['a', ';', 'b'], 3);
+    assert_failure!(not_clone, "a", "expected ';', but reached end of input", 1);
+
+    // Another greedy repeater, so the limit has the same type as the parser it limits.
+    let nested = digit().rep_greedy(any().star_greedy(char('!')), 1, Some(2));
+    assert_success!(nested, "123!", &vec!['1', '2'], 2);
+    assert_failure!(nested, "123", "expected '!', but found '2'", 1);
 }
 
 #[gtest]
@@ -1269,6 +1283,6 @@ fn repeaters_with_min_fail_at_zero_and_one_matches() {
     assert_failure!(a().plus_lazy(digit()), "", no_a, 0);
     assert_failure!(a().rep_lazy(digit(), 2, Some(3)), "a1", found_1, 1);
 
-    assert_failure!(a().plus_greedy(digit_limit()), "", no_a, 0);
-    assert_failure!(a().rep_greedy(digit_limit(), 2, Some(3)), "a1", found_1, 1);
+    assert_failure!(a().plus_greedy(digit()), "", no_a, 0);
+    assert_failure!(a().rep_greedy(digit(), 2, Some(3)), "a1", found_1, 1);
 }
