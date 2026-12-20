@@ -2,10 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::{
-    core::{
-        kind::{ParserKind, PtrKey},
-        parser::HasChildren,
-    },
+    core::{kind::ParserKind, parser::HasChildren},
     parser::character::{CharKind, chars_eq_ignore_case},
     reflection::{
         analyzer::{Analyzer, ptr},
@@ -834,6 +831,10 @@ impl LinterRule for UnresolvedSettable {
     }
 }
 
+/// Flags a parser that discards what some of its children produce, when one of them, or a parser
+/// further down, goes to the trouble of producing a result: `digit().map(f).star().input()`.
+///
+/// `unit()` discards its delegate's result too, but says so, and is not reported.
 pub struct UnusedResult;
 
 impl LinterRule for UnusedResult {
@@ -847,38 +848,43 @@ impl LinterRule for UnusedResult {
 
     fn run(
         &self,
-        analyzer: &Analyzer,
+        _analyzer: &Analyzer,
         parser: &Rc<dyn HasChildren>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Input { .. }) {
-            let deep_children = analyzer.all_children(parser);
-            let ignored_results: HashSet<PtrKey> = deep_children
-                .iter()
-                .filter(|p| ptr(p) != ptr(parser) && p.is_result_producing())
-                .map(ptr)
-                .collect();
-            if !ignored_results.is_empty() {
-                let path =
-                    breadth_first_search_target(parser, |p| ignored_results.contains(&ptr(p)))
-                        .expect("ignored_results must be reachable from parser");
-                issues.push(LinterIssue {
-                    title: self.title().to_string(),
-                    severity: self.severity(),
-                    description: format!(
-                        "The flatten parser discards the result of its children and \
-                            instead returns the consumed input. Yet this flatten parser \
-                            (indirectly) refers to one or more other parsers that explicitly \
-                            produce a result which is then ignored when called from this \
-                            context:\n\
-                            {}\n\
-                            This might point to an inefficient grammar or a possible bug.",
-                        format_iterable(&path.parsers, Some(1))
-                    ),
-                    parser: parser.clone(),
-                });
-            }
+        // A recursive parser can reach itself, but its own result isn't the one being discarded.
+        let path = discarded_children(parser).iter().find_map(|child| {
+            breadth_first_search_target(child, |p| ptr(p) != ptr(parser) && p.is_result_producing())
+        });
+        if let Some(path) = path {
+            let mut parsers = vec![parser.clone()];
+            parsers.extend(path.parsers);
+            issues.push(LinterIssue {
+                title: self.title().to_string(),
+                severity: self.severity(),
+                description: format!(
+                    "The first parser below discards the result of the second, yet the last one \
+                     explicitly produces a result, which is then ignored:\n\
+                     {}\n\
+                     This might point to an inefficient grammar or a possible bug.",
+                    format_iterable(&parsers, Some(1))
+                ),
+                parser: parser.clone(),
+            });
         }
+    }
+}
+
+/// The children whose results `parser` never uses, except for `unit()`, which discards on purpose.
+fn discarded_children(parser: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
+    let mut children = parser.children();
+    match parser.kind() {
+        ParserKind::Input { .. } | ParserKind::Not { .. } | ParserKind::Constant { .. } => children,
+        ParserKind::Trim | ParserKind::Skip => {
+            children.remove(1); // [before, delegate, after]
+            children
+        }
+        _ => Vec::new(),
     }
 }
 

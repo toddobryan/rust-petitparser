@@ -52,8 +52,8 @@ mod json_grammar {
         seq!(
             char('-').opt(),
             choice!(
-                char('0').map(|c| c.to_string()),
-                seq!(char('0').not(), digit().plus()).input(),
+                char('0').unit(),
+                seq!(char('0').not(), digit().plus()).unit(),
             )
             .opt(),
             fraction().opt(),

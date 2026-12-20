@@ -1617,6 +1617,51 @@ fn unused_result_no_issue_for_unit() {
     assert_one_issue(Rc::new(p), &[&UnusedResult], "Unused result");
 }
 
+// The next two are ported from upstream dc35c4a ('trim, skip, not, and constant discarded subtrees').
+
+#[gtest]
+fn unused_result_flags_other_parsers_that_discard() {
+    let one_issue = |p| assert_one_issue(p, &[&UnusedResult], "Unused result");
+    let number = || digit().map(|c| c.to_digit(10).unwrap());
+    let space = || char(' ').map(|_| 1);
+    one_issue(Rc::new(char('a').trim_with(space(), char(' '))));
+    one_issue(Rc::new(char('a').trim_with(char(' '), space())));
+    one_issue(Rc::new(char('a').skip_left(char('[').token())));
+    one_issue(Rc::new(char('a').skip_right(char(']').token())));
+    one_issue(Rc::new(number().not()));
+    one_issue(Rc::new(number().constant(42)));
+}
+
+#[gtest]
+fn unused_result_no_issue_for_the_child_that_is_kept() {
+    let number = || digit().map(|c| c.to_digit(10).unwrap());
+    assert_no_issues(Rc::new(number().trim()), &[&UnusedResult]);
+    assert_no_issues(
+        Rc::new(number().skip(char('['), char(']'))),
+        &[&UnusedResult],
+    );
+    assert_no_issues(Rc::new(number().and()), &[&UnusedResult]);
+}
+
+#[gtest]
+fn unused_result_no_issue_for_discarding_on_purpose() {
+    // Ours: dart has no unit().
+    let number = digit().map(|c| c.to_digit(10).unwrap());
+    assert_no_issues(Rc::new(number.unit()), &[&UnusedResult]);
+}
+
+#[gtest]
+fn unused_result_shows_the_path_to_the_result() {
+    let p = char('a').skip_right(char('b').token().opt());
+    let root: Rc<dyn HasChildren> = Rc::new(p);
+    let opt = root.children()[2].clone();
+    let token = opt.children()[0].clone();
+    let path = format!(" 1: {root:?}\n 2: {opt:?}\n 3: {token:?}\n");
+    let issues = linter(root, &[&UnusedResult]);
+    assert_that!(issues.len(), eq(1));
+    expect_that!(issues[0].description, contains_substring(path));
+}
+
 // Both ported from upstream 114f3fb ('recursive flatten ignores itself').
 
 #[gtest]

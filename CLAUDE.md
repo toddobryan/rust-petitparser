@@ -321,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 883 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 887 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1407,17 +1407,15 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     mod`; `TabularDefinition` uses a real `TabularKind` (type check) as the in-repo example. The
     `impl HasChildren for Rc<P>` blanket delegates `kind()` through `(**self)`, and the `#[grammar]`
     macro emits `kind()` delegating to `self.start.kind()`.
-  - **`UnusedResult` (landed):** uses `Analyzer::all_children(&p)` (transitive-children DFS,
-    self-included only if cyclically reachable — matches dart's test matrix; the rule leaves the
-    parser itself out, so a recursive `.input()` isn't reported for its own result) +
-    `is_result_producing`
-    (`is_constant_parser`/`is_input`/`is_map_parser`/`is_elements_at_parser`/`is_pick_parser`/
-    `is_token_parser`/`is_only_if`; `cast`/`castList` absent, all maps result-producing) + the full
-    `ParserPath`/`find_path`/`find_all_paths`/`depth_first_search` machinery
-    (`src/reflection/path.rs`, `internal/path.rs` + `analyzer.rs`) — the `sync*` generator ported as recursion returning
-    a `Vec<ParserPath>` with `push`/`pop` backtracking and per-path (not global) `ptr` cycle
-    avoidance. (The findPath machinery was built in full rather than the originally-planned
-    simplified message.)
+  - **`UnusedResult` (landed):** finds the children a parser discards (`discarded_children`: the only
+    child of `Input`, `Not` and `Constant`, the parts before and after in `Trim` and `Skip`), then uses
+    `breadth_first_search_target` to look for a parser below them that `is_result_producing` (`kind()`
+    is `Constant`, `Input`, `Map`, `ElementsAt`, `Pick`, `Token` or `OnlyIf`; `cast`/`castList` are
+    absent, and all maps count). It leaves out the parser itself, so a recursive `.input()` isn't
+    reported for its own result, and `.unit()`, which discards on purpose: grammars share rules such
+    as Pascal's `identifier()`, so any rule that uses one and ends in `.unit()` would be reported.
+    `Analyzer::all_children` and the `ParserPath`/`find_path` machinery (`src/reflection/path.rs`,
+    `internal/path.rs`) are public API; the path searches avoid cycles by `ptr` identity.
   - **`UnnecessaryResolvable`: DELIBERATELY SKIPPED** (like `cast`/`castList`). It's just
     `is_settable()` (no equality needed), but it flags every `ResolvableParser` because dart expects
     you to strip them via `resolve(parser)` before parsing. **Our architecture makes every

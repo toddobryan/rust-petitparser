@@ -5,12 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 883 tests pass. Next, in this order:
-
-1. The last `dc35c4a` commit, the wider `UnusedResult`.
-2. `choice_unit!` and the rest of "Our own additions".
-
-Todd agreed to both plans, which are in the sub-items.
+All 887 tests pass, and `dc35c4a` is done. Next: `choice_unit!` and the rest of "Our own additions",
+then "Expressions". Todd agreed to the plan for the additions, which is in their sub-items.
 
 Replace this section at the end of each session.
 
@@ -151,7 +147,7 @@ several.
     second's, such as trimmed `<` before trimmed `<=` in `expression()` in `pascal.rs`. Dart doesn't
     have this. It can't report a false one: both delegates start at the same place, and `after`
     trimmers never fail.
-- [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
+- [x] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
   - Four commits, in the order below. The last one ticks this item.
@@ -176,8 +172,9 @@ several.
     - Replace `.constant(())` in the example grammars in the same commit. Leave it in tests that are
       about `constant`.
     - Like Pascal's `constant`, a public grammar rule named `unit` would collide with this method.
-  - [ ] `UnusedResult` for `Trim` and `Skip` (the parts before and after), `Not`, `Constant` and
-    `Unit`
+  - [x] `UnusedResult` for `Trim` and `Skip` (the parts before and after), `Not` and `Constant`
+    - Not for `Unit`, which discards on purpose. Grammars share rules, so every Pascal rule that uses
+      `identifier()` and ends in `.unit()` would be reported.
 
 ### Expressions
 
