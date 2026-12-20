@@ -13,7 +13,7 @@ use crate::core::{
 pub struct ElementsAtParser<I, T> {
     pub delegate: Rc<dyn Parser<I>>,
     pub indexes: Vec<i32>,
-    pub delegate_type: PhantomData<T>,
+    pub item_type: PhantomData<T>,
 }
 
 impl<I: Debug + 'static, T: Debug> HasChildren for ElementsAtParser<I, T> {

@@ -432,7 +432,7 @@ where
         PickParser {
             delegate: Rc::new(self),
             index,
-            delegate_type: PhantomData,
+            item_type: PhantomData,
         }
     }
 
@@ -444,7 +444,7 @@ where
         ElementsAtParser {
             delegate: Rc::new(self),
             indexes,
-            delegate_type: PhantomData,
+            item_type: PhantomData,
         }
     }
 
