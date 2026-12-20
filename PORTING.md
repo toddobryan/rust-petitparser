@@ -1,7 +1,7 @@
 # Porting plan: Prolog and dart-petitparser 7.3.0
 
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
-upstream fixes and features go in, in upstream order.
+upstream fixes and features go in, in upstream order unless an item says otherwise.
 
 ## How we work
 
@@ -111,24 +111,27 @@ several.
     no longer reports a recursive `.input()` for discarding its own result.
   - Not ported: the `optimize` changes, since we have no `optimize`.
 
-### Expressions
-
-- [ ] `0bad1ef`, `3f1f8ab`, `e7c4113` Prefix operators after infix ones
-  - The largest item, likely several commits. Reproduced: `2^-2` stops after the `2` when minus is in a
-    lower-precedence group. Also moves `wrapper` to `ExpressionBuilder`.
-
 ### Performance
 
-- [ ] `0e2638e`, `95bdf84` Fewer allocations in repeaters, faster line and column lookup
-  - Run the benchmarks first, and skip these if they show no gain.
+- [ ] `0e2638e` Fewer allocations in repeaters
+  - Run the benchmarks first, and skip the code change if they show no gain.
 
 ### Locations and lints
 
-- [ ] `0c8dfc5`, `200747c` Locations on `Context` and `Token`, plus `Token::map`
+- [ ] `95bdf84`, `0c8dfc5`, `200747c` Locations on `Context` and `Token`, plus `Token::map`
+  - `95bdf84` makes line and column lookup faster, and `0c8dfc5` moves the same loop into
+    `locationAt`, so write it once.
 - [ ] `5c98d74`, `2f6a94c` `ShadowedChoice` and `UnmergedCharacterChoice` lints
 - [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
+
+### Expressions
+
+- [ ] `0bad1ef`, `3f1f8ab`, `e7c4113` Prefix operators after infix ones
+  - Moved after the lints, out of upstream order (2026-12-19). Nothing in between depends on it.
+  - The largest item, likely several commits. Reproduced: `2^-2` stops after the `2` when minus is in a
+    lower-precedence group. Also moves `wrapper` to `ExpressionBuilder`.
 
 ### Finish
 

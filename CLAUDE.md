@@ -36,7 +36,7 @@ queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progr
 ## Porting 7.0.2 → 7.3.0 (started 2026-12-16)
 The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
 at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
-the upstream commits in upstream order, one Rust commit per item.
+the upstream commits in the order PORTING.md lists them, one Rust commit per item.
 
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
