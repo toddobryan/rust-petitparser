@@ -424,6 +424,13 @@ fn is_shadowed(first: &Rc<dyn HasChildren>, second: &Rc<dyn HasChildren>) -> boo
         (ParserKind::Char { kind: first, .. }, ParserKind::Char { kind: second, .. }) => {
             first.subsumes(second)
         }
+        (ParserKind::Trim, ParserKind::Trim) => {
+            let [bef1, del1, _] = trim_parts(first);
+            let [bef2, del2, _] = trim_parts(second);
+            parsers_equal(&bef1, &bef2)
+                && (parsers_equal(&del1, &del2)
+                    || is_shadowed(&skip_value_wrappers(&del1), &skip_value_wrappers(&del2)))
+        }
         // Dart includes `Trim` here, but `char('a').trim()` matches " a" where `char('a')` fails.
         _ if is_sequence(second) => second
             .children()

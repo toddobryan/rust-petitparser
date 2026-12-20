@@ -3,15 +3,10 @@
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
 upstream fixes and features go in, in upstream order unless an item says otherwise.
 
-## Where we left off (2026-12-19)
+## Where we left off (2026-12-20)
 
-Everything is committed and pushed, and all 852 tests pass. Next, in this order:
-
-1. Decide on one extra case for `ShadowedChoice`. Claude proposed it and Todd hasn't answered: two
-   `Trim`s with equal `before` trimmers, where the first one's delegate shadows the second's. It is
-   one more arm in `is_shadowed` and a test. It should catch trimmed `<` before trimmed `<=`, as in
-   `expression()` in `pascal.rs`. Dart doesn't have it.
-2. `dc35c4a`. Claude writes up a plan first; nobody has read that commit closely yet.
+All 856 tests pass. Next: the three `dc35c4a` commits, starting with `always_succeeds`. Todd agreed
+to the plan, which is in the sub-items under "Locations and lints".
 
 Replace this section at the end of each session.
 
@@ -148,9 +143,32 @@ several.
     alternatives must share one type, so most of them end in one of these.
   - It leaves out `Trim`, which dart includes: `char('a').trim()` matches `" a"` where `char('a')`
     fails, so the second alternative can still match.
+  - [x] Report two `Trim`s with equal `before` trimmers when the first one's delegate shadows the
+    second's, such as trimmed `<` before trimmed `<=` in `expression()` in `pascal.rs`. Dart doesn't
+    have this. It can't report a false one: both delegates start at the same place, and `after`
+    trimmers never fail.
 - [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
+  - Three commits, in the order below. The last one ticks this item.
+  - [ ] `Analyzer::always_succeeds`, and use it in `UnreachableChoice`
+    - Dart's lints say "never fails" but check `isNullable`, which only means "can match empty".
+      Reproduced: `any().star_lazy(char(';'))`, the same with `star_greedy`, `star().only_if(..)` and
+      `star_sep(.., Trailing::Required)` are all nullable, and all can fail. `UnreachableChoice`
+      falsely reports the choice after one.
+    - Compute it in `Analyzer::new` by looping until nothing changes, like the first sets. `Not`,
+      `OnlyIf`, `FlatMap`, `Continuation`, `Other` and any kind without a rule count as able to fail.
+    - `NullableRepeater` keeps `is_nullable`, since matching empty is what makes a repeater panic.
+  - [ ] `NullableLimit`, `NullableLookahead` and `UnreachableOptional`, using `always_succeeds`
+    - `NullableLimit` needs its own message for each repeater. A lazy one stops after exactly `min`
+      elements; a greedy one never backtracks, so it acts like `rep`. Dart's message only fits lazy
+      with `min` 0.
+    - Besides dart's tests, check that `any().star_lazy(char(';'))` isn't reported by any of them.
+  - [ ] `UnusedResult` for `Trim` and `Skip` (the parts before and after), `Not` and `Constant`
+    - `.constant(())` stops counting as a result, since we use it everywhere to make types match.
+      Otherwise every token trimmed with Pascal's `spacer()` would be reported. The kind becomes
+      `Constant(Option<NeverEq>)`, with `None` for `()`, as `Optional` does.
+    - Two `.constant(())` over equal parsers then compare equal, so `DuplicateParser` may report more.
 
 ### Expressions
 

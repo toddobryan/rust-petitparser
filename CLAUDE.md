@@ -320,7 +320,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 852 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 856 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1378,9 +1378,10 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `OverlappingChoice` ✓, `UnusedResult` ✓. All in `src/reflection/linter_rules.rs`, each with a
     with-issue + without-issue test in `tests/linter_tests.rs`.
   - **From v7.3.0:** `ShadowedChoice` ✓ and `UnmergedCharacterChoice` ✓. `ShadowedChoice` compares
-    character classes with `CharKind::subsumes` instead of dart's range tables, looks through parsers
-    that only change the value (`skip_value_wrappers`), and leaves out `Trim`, where dart reports
-    choices that can still match.
+    character classes with `CharKind::subsumes` instead of dart's range tables, and looks through parsers
+    that only change the value (`skip_value_wrappers`). It compares a `Trim` only with another `Trim`
+    that has an equal `before` trimmer; dart treats one as a sequence, so it reports choices that can
+    still match.
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
     (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants

@@ -1097,6 +1097,40 @@ fn shadowed_choice_no_issue_for_trimmed_parser() {
     expect_that!(shadowed_choices(char('a'), char('a').trim()), eq(0));
 }
 
+// Dart doesn't look inside two trimmed parsers, so these are ours.
+
+#[gtest]
+fn shadowed_choice_flags_trimmed_parsers_with_equal_before_trimmers() {
+    let lt = || string("<").trim();
+    let le = || string("<=").trim();
+    expect_that!(shadowed_choices(lt(), le()), eq(1));
+    expect_that!(shadowed_choices(le(), lt()), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_flags_trimmed_parsers_sharing_a_spacer_rule() {
+    // The trimmers are separate references to one rule, as in a `#[grammar]`. They compare equal
+    // even though the rule contains a map, because both lead to the same parser.
+    let mut spacer = SettableParser::<()>::undefined();
+    spacer.set(whitespace().map(|_| ()));
+    let token = |literal: &str| string(literal).trim_with(spacer.borrow(), spacer.borrow());
+    expect_that!(shadowed_choices(token("<"), token("<=")), eq(1));
+}
+
+#[gtest]
+fn shadowed_choice_no_issue_for_different_before_trimmers() {
+    // Only the second matches "_<=".
+    let first = string("<").trim();
+    let second = string("<=").trim_with(char('_'), whitespace());
+    expect_that!(shadowed_choices(first, second), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_flags_equal_parsers_with_different_after_trimmers() {
+    let ab = |after: char| seq2(char('a'), char('b')).trim_with(whitespace(), char(after));
+    expect_that!(shadowed_choices(ab(';'), ab(',')), eq(1));
+}
+
 #[gtest]
 fn shadowed_choice_looks_through_parsers_that_only_change_the_value() {
     let lt = || string("<");
