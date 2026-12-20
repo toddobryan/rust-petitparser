@@ -113,8 +113,9 @@ several.
 
 ### Performance
 
-- [ ] `0e2638e` Fewer allocations in repeaters
-  - Run the benchmarks first, and skip the code change if they show no gain.
+- [x] `0e2638e` Fewer allocations in repeaters
+  - Test only. Dart now waits for the first match before creating its lists. Our repeaters start with
+    an empty `Vec`, which allocates nothing until the first `push`, so there was nothing to gain.
 
 ### Locations and lints
 

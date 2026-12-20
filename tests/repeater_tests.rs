@@ -1245,3 +1245,30 @@ fn separated_list_display() {
     };
     assert_that!(mixed.to_string(), eq("SeparatedList(1, +, 2, -, 3)"));
 }
+
+// Ported from upstream 0e2638e ('repeaters with min > 0 fail cleanly at 0 and 1 matches'). Its other
+// test checks that empty results don't share a list, which can't happen here: `parse` returns an
+// owned `Vec`.
+#[gtest]
+fn repeaters_with_min_fail_at_zero_and_one_matches() {
+    let no_a = "expected 'a', but reached end of input";
+    let no_comma = "expected ',', but reached end of input";
+    let found_1 = "expected 'a', but found '1'";
+    let a = || char('a');
+
+    assert_failure!(a().plus(), "", no_a, 0);
+    assert_failure!(a().times(2), "", no_a, 0);
+    assert_failure!(a().times(2), "a", no_a, 1);
+
+    let sep = Trailing::Disallowed;
+    assert_failure!(a().plus_with_sep(char(','), sep), "", no_a, 0);
+    assert_failure!(a().times_with_sep(2, char(','), sep), "", no_a, 0);
+    assert_failure!(a().times_with_sep(2, char(','), sep), "a", no_comma, 1);
+    assert_failure!(a().times_with_sep(2, char(','), sep), "a,", no_a, 2);
+
+    assert_failure!(a().plus_lazy(digit()), "", no_a, 0);
+    assert_failure!(a().rep_lazy(digit(), 2, Some(3)), "a1", found_1, 1);
+
+    assert_failure!(a().plus_greedy(digit_limit()), "", no_a, 0);
+    assert_failure!(a().rep_greedy(digit_limit(), 2, Some(3)), "a1", found_1, 1);
+}
