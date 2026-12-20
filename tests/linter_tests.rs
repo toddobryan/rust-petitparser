@@ -689,6 +689,107 @@ fn unresolved_settable_no_issue_for_choice() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Linter: NullableLimit
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Checks that `rule` reports `p`, and nothing else, as a warning called `title`. Returns the
+/// description.
+fn warning_for<T: 'static>(p: impl Parser<T>, rule: &dyn LinterRule, title: &str) -> String {
+    let root: Rc<dyn HasChildren> = Rc::new(p);
+    let mut issues = linter(root.clone(), &[rule]);
+    assert_eq!(issues.len(), 1, "{root:?}");
+    let issue = issues.remove(0);
+    assert_eq!(issue.title, title);
+    assert_eq!(issue.severity, LinterType::Warning);
+    assert!(Rc::ptr_eq(&issue.parser, &root));
+    issue.description
+}
+
+#[gtest]
+fn nullable_limit_flags_lazy_repeater() {
+    let warning = |p| warning_for(p, &NullableLimit, "Nullable limit");
+    let limit = || char('a').opt();
+    expect_that!(
+        warning(any().rep_lazy(limit(), 0, None)),
+        contains_substring("always stops after 0 element(s)")
+    );
+    expect_that!(
+        warning(any().rep_lazy(limit(), 2, Some(5))),
+        contains_substring("always stops after 2 element(s)")
+    );
+    // What the messages say is what happens.
+    assert_success!(any().rep_lazy(limit(), 0, None), "bcde", &vec![], 0);
+    assert_success!(
+        any().rep_lazy(limit(), 2, Some(5)),
+        "bcde",
+        &vec!['b', 'c'],
+        2
+    );
+}
+
+#[gtest]
+fn nullable_limit_flags_greedy_repeater() {
+    let parser = || any().star_greedy(epsilon());
+    expect_that!(
+        warning_for(parser(), &NullableLimit, "Nullable limit"),
+        contains_substring("never backtracks")
+    );
+    assert_success!(parser(), "bcd", &vec!['b', 'c', 'd'], 3);
+}
+
+#[gtest]
+fn nullable_limit_no_issue_when_the_limit_can_fail() {
+    assert_no_issues(Rc::new(any().star_lazy(char('a'))), &[&NullableLimit]);
+    assert_no_issues(
+        Rc::new(any().star_greedy(char('a').constant(()))),
+        &[&NullableLimit],
+    );
+    // The limit is nullable but can fail. Dart reports this one.
+    let limit = any().star_lazy(char(';'));
+    assert_no_issues(Rc::new(digit().star_lazy(limit)), &[&NullableLimit]);
+    // Other repeaters have no limit, and a separator isn't one.
+    assert_no_issues(Rc::new(digit().star()), &[&NullableLimit]);
+    assert_no_issues(
+        Rc::new(digit().star_sep(char(',').opt(), Trailing::Disallowed)),
+        &[&NullableLimit],
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Linter: NullableLookahead
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[gtest]
+fn nullable_lookahead_flags_and() {
+    expect_that!(
+        warning_for(
+            char('a').opt().and(),
+            &NullableLookahead,
+            "Nullable lookahead"
+        ),
+        contains_substring("always succeeds too")
+    );
+}
+
+#[gtest]
+fn nullable_lookahead_flags_not() {
+    expect_that!(
+        warning_for(epsilon().not(), &NullableLookahead, "Nullable lookahead"),
+        contains_substring("always fails")
+    );
+}
+
+#[gtest]
+fn nullable_lookahead_no_issue_when_the_delegate_can_fail() {
+    assert_no_issues(Rc::new(char('a').and()), &[&NullableLookahead]);
+    assert_no_issues(Rc::new(char('a').not()), &[&NullableLookahead]);
+    // These ask whether there is a ';' ahead. Dart reports both.
+    let to_semicolon = || any().star_lazy(char(';'));
+    assert_no_issues(Rc::new(to_semicolon().and()), &[&NullableLookahead]);
+    assert_no_issues(Rc::new(to_semicolon().not()), &[&NullableLookahead]);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Linter: NullableRepeater
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -985,6 +1086,37 @@ fn unreachable_choice_no_issue_after_nullable_alternative_that_can_fail() {
     let root = choice2(statement, any().star().input());
     assert_that!(root.parse("abc").unwrap().value, eq("abc"));
     assert_no_issues(Rc::new(root), &[&UnreachableChoice]);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Linter: UnreachableOptional
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[gtest]
+fn unreachable_optional_flags_parser_that_always_succeeds() {
+    let warning = |p| warning_for(p, &UnreachableOptional, "Unreachable optional");
+    expect_that!(
+        warning(char('a').star().opt()),
+        contains_substring("always succeeds")
+    );
+    assert_success!(char('a').star().opt(), "b", &Some(vec![]), 0);
+
+    warning_for(
+        digit().star().opt_with(vec!['0']),
+        &UnreachableOptional,
+        "Unreachable optional",
+    );
+    assert_success!(digit().star().opt_with(vec!['0']), "b", &vec![], 0);
+}
+
+#[gtest]
+fn unreachable_optional_no_issue_when_the_delegate_can_fail() {
+    assert_no_issues(Rc::new(char('a').opt()), &[&UnreachableOptional]);
+    assert_no_issues(Rc::new(char('a').opt_with('!')), &[&UnreachableOptional]);
+    // Without a ';', the delegate fails and opt() gives None. Dart reports this one.
+    let parser = || any().star_lazy(char(';')).opt();
+    assert_success!(parser(), "abc", &None, 0);
+    assert_no_issues(Rc::new(parser()), &[&UnreachableOptional]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1524,6 +1656,20 @@ fn all_rules_include_the_choice_rules() {
     let issues = linter(root, ALL_LINTER_RULES);
     for title in ["Shadowed choice", "Unmerged character choice"] {
         expect_true!(issues.iter().any(|issue| issue.title == title));
+    }
+}
+
+#[gtest]
+fn all_rules_include_the_always_succeeds_rules() {
+    let lazy = any().star_lazy(epsilon()).input();
+    let root: Rc<dyn HasChildren> = Rc::new(seq3(lazy, epsilon().and(), epsilon().opt()));
+    let issues = linter(root, ALL_LINTER_RULES);
+    for title in [
+        "Nullable limit",
+        "Nullable lookahead",
+        "Unreachable optional",
+    ] {
+        expect_true!(issues.iter().any(|issue| issue.title == title), "{title}");
     }
 }
 

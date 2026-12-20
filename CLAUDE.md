@@ -320,7 +320,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 865 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 874 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1379,9 +1379,11 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `UnoptimizedFlatten` ✓ (ours: `UnoptimizedInput`), `DuplicateParser` ✓, `RepeatedChoice` ✓,
     `OverlappingChoice` ✓, `UnusedResult` ✓. All in `src/reflection/linter_rules.rs`, each with a
     with-issue + without-issue test in `tests/linter_tests.rs`.
-  - **From v7.3.0:** `ShadowedChoice` ✓ and `UnmergedCharacterChoice` ✓. `ShadowedChoice` compares
-    character classes with `CharKind::subsumes` instead of dart's range tables, and looks through parsers
-    that only change the value (`skip_value_wrappers`). It compares a `Trim` only with another `Trim`
+  - **From v7.3.0:** `ShadowedChoice` ✓, `UnmergedCharacterChoice` ✓, `NullableLimit` ✓,
+    `NullableLookahead` ✓ and `UnreachableOptional` ✓. The last three keep dart's names but check
+    `always_succeeds`, not `is_nullable`, so they don't report parsers that can fail.
+    `ShadowedChoice` compares character classes with `CharKind::subsumes` instead of dart's range
+    tables, and looks through parsers that only change the value (`skip_value_wrappers`). It compares a `Trim` only with another `Trim`
     that has an equal `before` trimmer; dart treats one as a sequence, so it reports choices that can
     still match.
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`

@@ -13,7 +13,7 @@ use crate::{
         formatting::format_iterable,
         internal::path::breadth_first_search_target,
         linter::{LinterIssue, LinterRule, LinterType},
-        utilities::{is_repeating, is_sequence, trim_parts},
+        utilities::{is_repeating, is_sequence, limited_parts, trim_parts},
     },
 };
 
@@ -22,6 +22,8 @@ pub const ALL_LINTER_RULES: &[&dyn LinterRule] = &[
     &DuplicateParser,
     &LeftRecursion,
     &NestedChoice,
+    &NullableLimit,
+    &NullableLookahead,
     &NullableRepeater,
     &OverlappingChoice,
     &RepeatedChoice,
@@ -31,6 +33,7 @@ pub const ALL_LINTER_RULES: &[&dyn LinterRule] = &[
     &UnnecessaryInput,
     &UnoptimizedInput,
     &UnreachableChoice,
+    &UnreachableOptional,
     &UnresolvedSettable,
     &UnusedResult,
 ];
@@ -183,6 +186,89 @@ impl LinterRule for NestedChoice {
                     });
                 }
             }
+        }
+    }
+}
+
+/// Flags a lazy or greedy repeater whose limit always succeeds, so the limit never limits anything.
+///
+/// The name is dart's, but a nullable limit that can fail, such as `any().star_lazy(char(';'))`, is
+/// fine. This checks [`Analyzer::always_succeeds`] instead.
+pub struct NullableLimit;
+
+impl LinterRule for NullableLimit {
+    fn severity(&self) -> LinterType {
+        LinterType::Warning
+    }
+
+    fn title(&self) -> &str {
+        "Nullable limit"
+    }
+
+    fn run(
+        &self,
+        analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        let effect = match parser.kind() {
+            ParserKind::LazyRepeating { min, .. } => format!(
+                "A lazy repeater stops as soon as its limit matches, so this one always stops \
+                 after {min} element(s)."
+            ),
+            ParserKind::GreedyRepeating { .. } => {
+                "A greedy repeater backtracks until its limit matches, so this one never \
+                 backtracks and can be replaced by a repeater without a limit."
+                    .to_string()
+            }
+            _ => return,
+        };
+        let [_, limit] = limited_parts(parser);
+        if analyzer.always_succeeds(&limit) {
+            issues.push(LinterIssue {
+                title: self.title().to_string(),
+                severity: self.severity(),
+                description: format!("The limit {limit:?} always succeeds. {effect}"),
+                parser: parser.clone(),
+            });
+        }
+    }
+}
+
+/// Flags `and()` and `not()` on a parser that always succeeds, so the lookahead decides nothing.
+///
+/// The name is dart's, but a lookahead for a nullable parser that can fail, such as
+/// `any().star_lazy(char(';')).and()`, is fine. This checks [`Analyzer::always_succeeds`] instead.
+pub struct NullableLookahead;
+
+impl LinterRule for NullableLookahead {
+    fn severity(&self) -> LinterType {
+        LinterType::Warning
+    }
+
+    fn title(&self) -> &str {
+        "Nullable lookahead"
+    }
+
+    fn run(
+        &self,
+        analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        let effect = match parser.kind() {
+            ParserKind::And => "a positive lookahead for it always succeeds too",
+            ParserKind::Not { .. } => "a negative lookahead for it always fails",
+            _ => return,
+        };
+        let delegate = &parser.children()[0];
+        if analyzer.always_succeeds(delegate) {
+            issues.push(LinterIssue {
+                title: self.title().to_string(),
+                severity: self.severity(),
+                description: format!("The parser {delegate:?} always succeeds, so {effect}."),
+                parser: parser.clone(),
+            });
         }
     }
 }
@@ -627,6 +713,45 @@ impl LinterRule for UnreachableChoice {
                         parser: parser.clone(),
                     });
                 }
+            }
+        }
+    }
+}
+
+/// Flags `opt()` and `opt_with()` on a parser that always succeeds, so nothing is optional.
+///
+/// Dart reports any nullable parser here, but `any().star_lazy(char(';')).opt()` does something: it
+/// succeeds where there is no `;`. This checks [`Analyzer::always_succeeds`] instead.
+pub struct UnreachableOptional;
+
+impl LinterRule for UnreachableOptional {
+    fn severity(&self) -> LinterType {
+        LinterType::Warning
+    }
+
+    fn title(&self) -> &str {
+        "Unreachable optional"
+    }
+
+    fn run(
+        &self,
+        analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        if matches!(parser.kind(), ParserKind::Optional { .. }) {
+            let delegate = &parser.children()[0];
+            if analyzer.always_succeeds(delegate) {
+                issues.push(LinterIssue {
+                    title: self.title().to_string(),
+                    severity: self.severity(),
+                    description: format!(
+                        "The parser {delegate:?} always succeeds, so making it optional has no \
+                         effect: `opt()` never gives `None`, and `opt_with()` never uses its \
+                         value."
+                    ),
+                    parser: parser.clone(),
+                });
             }
         }
     }

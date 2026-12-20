@@ -5,9 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 865 tests pass. Next: the two remaining `dc35c4a` commits, starting with `NullableLimit`,
-`NullableLookahead` and `UnreachableOptional`. Todd agreed to the plan, which is in the sub-items
-under "Locations and lints".
+All 874 tests pass. Next: the last `dc35c4a` commit, the wider `UnusedResult`. Todd agreed to the
+plan, which is in the sub-items under "Locations and lints".
 
 Replace this section at the end of each session.
 
@@ -160,7 +159,7 @@ several.
     - Compute it in `Analyzer::new` by looping until nothing changes, like the first sets. `Not`,
       `OnlyIf`, `FlatMap`, `Continuation`, `Other` and any kind without a rule count as able to fail.
     - `NullableRepeater` keeps `is_nullable`, since matching empty is what makes a repeater panic.
-  - [ ] `NullableLimit`, `NullableLookahead` and `UnreachableOptional`, using `always_succeeds`
+  - [x] `NullableLimit`, `NullableLookahead` and `UnreachableOptional`, using `always_succeeds`
     - `NullableLimit` needs its own message for each repeater. A lazy one stops after exactly `min`
       elements; a greedy one never backtracks, so it acts like `rep`. Dart's message only fits lazy
       with `min` 0.
