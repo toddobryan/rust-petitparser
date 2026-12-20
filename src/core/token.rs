@@ -1,4 +1,4 @@
-use crate::core::context::{Context, HasContext};
+use crate::core::context::{Context, HasContext, check_position};
 use crate::core::location::{TextLocation, location_at};
 use std::cmp::{max, min};
 use std::fmt::{Debug, Display};
@@ -11,7 +11,16 @@ pub struct Token<T> {
 }
 
 impl<T> Token<T> {
+    /// Makes a token for the input from `context`'s position up to `end`. Debug builds panic if the
+    /// start is after the end, or the end is past the end of the input.
     pub fn new(value: T, context: Context, end: usize) -> Self {
+        debug_assert!(
+            end >= context.position(),
+            "token start {} is after its end {}",
+            context.position(),
+            end
+        );
+        check_position(context.buffer(), end);
         Self {
             value,
             context,
@@ -39,6 +48,15 @@ impl<T> Token<T> {
     /// The line and column just after the token's last char.
     pub fn end_location(&self) -> TextLocation {
         location_at(self.context.buffer(), self.end)
+    }
+
+    /// Changes the value with `f`, and keeps the same place in the input.
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Token<U> {
+        Token {
+            value: f(self.value),
+            context: self.context,
+            end: self.end,
+        }
     }
 
     pub fn join(tokens: impl IntoIterator<Item = Token<T>>) -> Token<Vec<T>> {

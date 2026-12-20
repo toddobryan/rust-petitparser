@@ -66,7 +66,7 @@ pub trait HasContext {
     }
 }
 
-fn check_position(buffer: &[char], position: usize) {
+pub(crate) fn check_position(buffer: &[char], position: usize) {
     debug_assert!(
         position <= buffer.len(),
         "position {position} is past the end of the input (length {})",

@@ -269,6 +269,38 @@ fn token_join_different_buffer() {
     let _ = Token::join(tokens);
 }
 
+// The next four are ported from upstream 200747c ('map' and 'assertions'). Dart also checks for a
+// negative start, which a `usize` can't be.
+
+#[gtest]
+fn token_map_changes_only_the_value() {
+    let token = Token::new("42".to_string(), Context::new(" 42 ", 1), 3);
+    let mapped: Token<i32> = token.map(|s| s.parse().unwrap());
+    assert_that!(mapped, eq(&Token::new(42, Context::new(" 42 ", 1), 3)));
+}
+
+#[gtest]
+fn token_new_accepts_an_empty_token_at_the_end_of_the_input() {
+    let token = Token::new((), Context::new("abc", 3), 3);
+    assert_that!(token.length(), eq(0));
+}
+
+// `Token::new` uses `debug_assert!`, so these two only panic in debug builds.
+
+#[cfg(debug_assertions)]
+#[gtest]
+#[should_panic(expected = "token start 2 is after its end 1")]
+fn token_new_panics_when_start_is_after_end() {
+    Token::new('a', Context::new("abc", 2), 1);
+}
+
+#[cfg(debug_assertions)]
+#[gtest]
+#[should_panic(expected = "position 4 is past the end of the input (length 3)")]
+fn token_new_panics_when_end_is_past_the_input() {
+    Token::new('a', Context::new("abc", 0), 4);
+}
+
 #[gtest]
 fn trim_test() {
     let p = string("hello").trim();
