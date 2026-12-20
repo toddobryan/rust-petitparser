@@ -12,8 +12,8 @@ pub fn seq_impl(input: TokenStream2) -> TokenStream2 {
     };
 
     let n: usize = parsers.len();
-    if !(2..=9).contains(&n) {
-        return Error::new_spanned(&parsers, "seq! macro only supports 2-9 parsers")
+    if !(2..=12).contains(&n) {
+        return Error::new_spanned(&parsers, "seq! macro only supports 2-12 parsers")
             .to_compile_error();
     }
 
@@ -40,14 +40,14 @@ mod tests {
     fn rejects_too_few_parsers() {
         let input: TokenStream2 = quote! { a };
         let output = seq_impl(input).to_string();
-        assert!(output.contains("seq! macro only supports 2-9 parsers"));
+        assert!(output.contains("seq! macro only supports 2-12 parsers"));
     }
 
     #[test]
     fn rejects_too_many_parsers() {
-        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j };
+        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j, k, l, m };
         let output = seq_impl(input).to_string();
-        assert!(output.contains("seq! macro only supports 2-9 parsers"));
+        assert!(output.contains("seq! macro only supports 2-12 parsers"));
     }
 
     #[test]
@@ -58,12 +58,12 @@ mod tests {
     }
 
     #[test]
-    fn accepts_nine_parsers() {
-        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i };
+    fn accepts_twelve_parsers() {
+        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j, k, l };
         let output = seq_impl(input).to_string();
         assert_eq!(
             output,
-            quote! { seq9(a, b, c, d, e, f, g, h, i) }.to_string()
+            quote! { seq12(a, b, c, d, e, f, g, h, i, j, k, l) }.to_string()
         );
     }
 
@@ -90,12 +90,15 @@ mod tests {
     #[test]
     fn fuses_arrow_target_at_max_arity() {
         let input: TokenStream2 =
-            quote! { a, b, c, d, e, f, g, h, i => |a, b, c, d, e, f, g, h, i| a };
+            quote! { a, b, c, d, e, f, g, h, i, j, k, l => |a, b, c, d, e, f, g, h, i, j, k, l| a };
         let output = seq_impl(input).to_string();
         assert_eq!(
             output,
-            quote! { seq9(a, b, c, d, e, f, g, h, i).map9(|a, b, c, d, e, f, g, h, i| a) }
-                .to_string()
+            quote! {
+                seq12(a, b, c, d, e, f, g, h, i, j, k, l)
+                    .map12(|a, b, c, d, e, f, g, h, i, j, k, l| a)
+            }
+            .to_string()
         );
     }
 
@@ -170,9 +173,16 @@ mod tests {
     }
 
     #[test]
+    fn rejects_too_many_parsers_with_arrow_target() {
+        let input: TokenStream2 = quote! { a, b, c, d, e, f, g, h, i, j, k, l, m => |a, b, c, d, e, f, g, h, i, j, k, l, m| a };
+        let output = seq_impl(input).to_string();
+        assert!(output.contains("seq! macro only supports 2-12 parsers"));
+    }
+
+    #[test]
     fn rejects_too_few_parsers_with_arrow_target() {
         let input: TokenStream2 = quote! { a => |x| x };
         let output = seq_impl(input).to_string();
-        assert!(output.contains("seq! macro only supports 2-9 parsers"));
+        assert!(output.contains("seq! macro only supports 2-12 parsers"));
     }
 }

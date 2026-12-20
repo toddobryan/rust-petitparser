@@ -5,9 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 896 tests pass, and one `ChoiceParser` is done. Next, one commit each: the unticked items in
-"Our own additions", in order: `seq!` up to 12, and the `LongSequence` lint.
-Then "Expressions", starting with a plan.
+All 901 tests pass, and "Our own additions" is finished: `seq!` up to 12 is done, and the
+`LongSequence` lint was dropped. Next: "Expressions", starting with a plan.
 
 Replace this section at the end of each session.
 
@@ -244,14 +243,12 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
     and returns a single parser as it is.
   - Benchmarks, before the Dart grammar was flattened: parsing Dart took 27% less time, and Smalltalk 8%
     less. Building the grammars took 2-3% more, which is at most 2 µs.
-- [ ] Raise `seq!`, `seqN` and `mapN` to 12, the most that the standard library's `Debug` for tuples
+- [x] Raise `seq!`, `seqN` and `mapN` to 12, the most that the standard library's `Debug` for tuples
   allows
-- [ ] `LongSequence`, a lint for a `map` over a sequence of more than 7 parsers, which suggests
-  combining some of them into a rule of their own
-  - 7 is Clippy's default for `too_many_arguments`, which checks functions but not closures.
-  - Only mapped ones, where somebody has to name each value. Of the five sequences of 8 or 9 parsers in
-    the example grammars, four have no closure, such as Pascal's `for` statement, and splitting those
-    gains nothing.
+  - The Dart grammar's `class_definition()` no longer splits its 10-part native-class sequence in two.
+- Dropped on 2026-12-20: `LongSequence`, a lint for a `map` over a sequence of more than 7 parsers.
+  We expect grammar authors to split a long sequence into rules themselves when a closure would
+  have too many arguments.
 
 ## Decisions for Todd
 

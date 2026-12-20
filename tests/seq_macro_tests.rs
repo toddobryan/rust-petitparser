@@ -89,6 +89,100 @@ fn seq_macro_dispatches_to_seq9() {
 }
 
 #[gtest]
+fn seq_macro_dispatches_to_seq10() {
+    let p = seq!(
+        char('a'),
+        char('b'),
+        char('c'),
+        char('d'),
+        char('e'),
+        char('f'),
+        char('g'),
+        char('h'),
+        char('i'),
+        char('j')
+    );
+    assert_success!(
+        p,
+        "abcdefghij",
+        ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j')
+    );
+}
+
+#[gtest]
+fn seq_macro_dispatches_to_seq11() {
+    let p = seq!(
+        char('a'),
+        char('b'),
+        char('c'),
+        char('d'),
+        char('e'),
+        char('f'),
+        char('g'),
+        char('h'),
+        char('i'),
+        char('j'),
+        char('k')
+    );
+    assert_success!(
+        p,
+        "abcdefghijk",
+        ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k')
+    );
+}
+
+#[gtest]
+fn seq_macro_dispatches_to_seq12() {
+    let p = seq!(
+        char('a'),
+        char('b'),
+        char('c'),
+        char('d'),
+        char('e'),
+        char('f'),
+        char('g'),
+        char('h'),
+        char('i'),
+        char('j'),
+        char('k'),
+        char('l')
+    );
+    assert_success!(
+        p,
+        "abcdefghijkl",
+        ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l')
+    );
+}
+
+#[gtest]
+fn seq_macro_fuses_trailing_closure_from_ten_to_twelve() {
+    // `=>` calls `.map10(..)` to `.map12(..)` as methods, so this also checks that the prelude
+    // exports `MapTuple10` to `MapTuple12`.
+    let p10 = seq!(
+        digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit()
+        => |a, b, c, d, e, f, g, h, i, j| String::from_iter([a, b, c, d, e, f, g, h, i, j])
+    );
+    assert_success!(p10, "0123456789", &"0123456789".to_string());
+
+    let p11 = seq!(
+        digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(),
+        digit()
+        => |a, b, c, d, e, f, g, h, i, j, k| String::from_iter([a, b, c, d, e, f, g, h, i, j, k])
+    );
+    assert_success!(p11, "01234567890", &"01234567890".to_string());
+
+    let p12 = seq!(
+        digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(), digit(),
+        digit(), digit()
+        => |a, b, c, d, e, f, g, h, i, j, k, l| {
+            String::from_iter([a, b, c, d, e, f, g, h, i, j, k, l])
+        }
+    );
+    assert_success!(p12, "012345678901", &"012345678901".to_string());
+    assert_failure!(p12, "01234567890x", "expected digit, but found 'x'", 11);
+}
+
+#[gtest]
 fn seq_macro_propagates_failure_from_a_member_parser() {
     let p = seq!(char('a'), char('b'), char('c'));
     assert_failure!(p, "abx", "expected 'c', but found 'x'", 2);

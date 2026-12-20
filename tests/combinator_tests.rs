@@ -39,10 +39,9 @@ fn seq4_test() {
 }
 
 #[gtest]
-fn seq9_test() {
-    // Representative check that the seqN macro-generated arities hold all the way up to the
-    // current max (9), not just the small ones exercised elsewhere.
-    let p = seq9(
+fn seq12_test() {
+    // Checks the largest seqN, 12, not just the small ones used elsewhere.
+    let p = seq12(
         char('a'),
         char('b'),
         char('c'),
@@ -52,13 +51,21 @@ fn seq9_test() {
         char('g'),
         char('h'),
         char('i'),
+        char('j'),
+        char('k'),
+        char('l'),
     );
-    let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
-    assert_success!(p, "abcdefghi", record, 9);
-    assert_success!(p, "abcdefghi*", record, 9);
+    let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l');
+    assert_success!(p, "abcdefghijkl", record, 12);
+    assert_success!(p, "abcdefghijkl*", record, 12);
     assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "abcdefgh", "expected 'i', but reached end of input", 8);
-    assert_failure!(p, "abcdefgh*", "expected 'i', but found '*'", 8);
+    assert_failure!(
+        p,
+        "abcdefghijk",
+        "expected 'l', but reached end of input",
+        11
+    );
+    assert_failure!(p, "abcdefghijk*", "expected 'l', but found '*'", 11);
 }
 
 #[gtest]

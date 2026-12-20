@@ -81,7 +81,7 @@ src/
     character.rs  - CharParser, PredicateCharParser, any(), char(), letter(), digit(), one_of(), etc.
     combinator/
       choice.rs     - ChoiceParser<T> { choices: Vec<Rc<dyn Parser<T>>>, joiner } (built by choice!)
-      sequence.rs   - Seq2-9 via impl_seq! macro (generic over value types T1..Tn only)
+      sequence.rs   - Seq2-12 via impl_seq! macro (generic over value types T1..Tn only)
       settable.rs   - SettableParser<T> / SettableParserRef<T> for recursive grammars
       lookahead.rs  - AndParser<T>, NotParser<T>
       optional.rs   - OptionalParser<T> (opt), OptionalWithParser<T> (opt_with)
@@ -141,7 +141,7 @@ generic `P: Parser<T>` (static dispatch). Consequences:
 - Combinator structs dropped their parser-type generic: `MapParser<T, P, F>` → `MapParser<T, F>`,
   `ConstantParser<T, P, V>` → `ConstantParser<T, V>`, `LabeledParser<P, T>` → `LabeledParser<T>`,
   `SkipParser<A, Aft, B, Bef, P, T>` → `SkipParser<Aft, Bef, T>`, `PossessiveRepeatingParser<P>` →
-  `<T>`, etc. The `Seq2-9` macro is generic over the value types (`Seq3<T1, T2, T3>`) and
+  `<T>`, etc. The `Seq2-12` macro is generic over the value types (`Seq3<T1, T2, T3>`) and
   `ChoiceParser` over the single shared `T`; both got manual `Clone` impls (cheap `Rc::clone`,
   bound-free) instead of `#[derive(Clone)]` (which would spuriously require `T: Clone`). `FlatMapParser`
   keeps its `P2` generic — that parser is produced on the fly by the closure, not stored.
@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 896 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 901 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -346,7 +346,9 @@ hit the compiler error cold):
   around UTF-16 surrogate pairs; Rust's `char` is already a full Unicode scalar value). Default
   description is derived from the stored ranges (`ranges_to_string`), not the original pattern text —
   reuses `char`'s built-in `Debug` escaping instead of porting dart's `toReadableString`.
-- `Seq2`–`Seq9`. The numbers are needed, since each part has its own type and the result is a tuple.
+- `Seq2`–`Seq12`. The numbers are needed, since each part has its own type and the result is a tuple.
+  12 is the most there can be: the standard library implements `Debug` for tuples of up to 12, and
+  `ParserExt` (and so `mapN`) needs `T: Debug`. Raised from 9 on 2026-12-20.
 - `ChoiceParser<T>`, normally built with `choice!(a, b, c)`, for 2 or more alternatives. If they all
   fail, the default joiner, `SELECT_FARTHEST`, picks the failure that got farthest;
   `choice!(..).with_joiner(SELECT_FIRST)` picks another way (also `SELECT_LAST`, dart's
@@ -579,10 +581,10 @@ hit the compiler error cold):
     type arguments into the string via `$runtimeType` (e.g. `"SeparatedList<String,
     String>(...)"`) — no clean Rust equivalent, so the ported test checks our actual
     `"SeparatedList(...)"` format (sans type arguments) instead of dart's substring-only check.
-- **`map2`..`map9`** (`src/parser/ext.rs`, `impl_map_tuple!` macro, mirroring `impl_seq!`'s
+- **`map2`..`map12`** (`src/parser/ext.rs`, `impl_map_tuple!` macro, mirroring `impl_seq!`'s
   per-arity-invocation pattern) — lets a `seqN(...)` result's tuple be mapped with an N-ary
   closure (`seq3(a, b, c).map3(|x, y, z| ...)`) instead of having to destructure a tuple pattern
-  inside a single-argument `.map(|(x, y, z)| ...)`. Each is a trait (`MapTuple2`..`MapTuple9`)
+  inside a single-argument `.map(|(x, y, z)| ...)`. Each is a trait (`MapTuple2`..`MapTuple12`)
   blanket-implemented over *any* `Parser<(T1, ..., Tn)>`, not just literal `SeqN` results, so it
   also works after e.g. `seq3(...).trim()`. Each method just delegates to the existing `.map()`:
   `self.map(move |(t1, ..., tn)| f(t1, ..., tn))`. Two gotchas hit while writing the macro itself:
@@ -614,7 +616,7 @@ hit the compiler error cold):
   syn itself uses for comma-separated lists — notably, this is *not* `syn::ExprCall`, which
   parses a complete call expression `name(args)` including a callee name; `seq!`'s input has no
   callee, just a bare list), counts elements via `.len()`, builds the target function name with
-  `quote::format_ident!("seq{}", n)`, and validates `n` is in `2..=9` — emitting a real
+  `quote::format_ident!("seq{}", n)`, and validates `n` is in `2..=12` — emitting a real
   `syn::Error::to_compile_error()` for out-of-range counts instead of relying on `macro_rules!`'s
   comparatively cryptic "no rules expected this token" failure (one concrete win of going
   proc-macro for this over the `macro_rules!` design originally sketched).
@@ -645,8 +647,8 @@ hit the compiler error cold):
   which is also why `syn` and `quote` are built on it rather than `proc_macro` directly. This let
   the arity-boundary tests (`rust-petitparser-macros/src/seq.rs`'s `#[cfg(test)] mod tests` —
   `rejects_too_few_parsers`, `rejects_too_many_parsers`, plus `accepts_two_parsers`/
-  `accepts_nine_parsers` checking the generated tokens' `.to_string()` directly) live as plain
-  unit tests in the macro crate itself, with the happy-path arities (2 through 9) and failure
+  `accepts_twelve_parsers` checking the generated tokens' `.to_string()` directly) live as plain
+  unit tests in the macro crate itself, with the happy-path arities (2 through 12) and failure
   propagation covered by ordinary integration tests using real `seq!(...)` invocations
   (`tests/seq_macro_tests.rs`).
   **Trailing-closure fusion (implemented):** `seq!(a, b, c, |x, y, z| ...)` now fuses into
@@ -672,11 +674,11 @@ hit the compiler error cold):
   `seq!(char('a'), char('b'), char('c'), |a, b| ...)` — 3 parsers, 2-param closure — produces a
   clean `E0593: closure is expected to take 3 arguments, but it takes 2 arguments` pointing
   straight at the closure). Writing a custom check here would just duplicate validation the type
-  system already does correctly; the macro's own arity check (parser count in `2..=9`) is the
+  system already does correctly; the macro's own arity check (parser count in `2..=12`) is the
   only validation that's actually the macro's own responsibility, since nothing downstream of the
   macro checks *that*. Tested with the same split as everything else here: unit tests in
   `seq.rs` (`fuses_trailing_closure_into_map_call`, `fuses_trailing_closure_at_min_arity` (2),
-  `fuses_trailing_closure_at_max_arity` (9), `rejects_too_few_parsers_with_trailing_closure` —
+  `fuses_trailing_closure_at_max_arity` (12), `rejects_too_few_parsers_with_trailing_closure` —
   confirming the closure itself doesn't count toward the parser-arity floor) and integration
   tests using real `seq!(...)` invocations in `tests/seq_macro_tests.rs`
   (`seq_macro_fuses_trailing_closure`, `seq_macro_fuses_trailing_closure_at_min_arity`,
@@ -1167,8 +1169,6 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       by side before deciding, rather than assuming one dart grammar's conventions apply to
       another). Faithfully ported as the simpler one-path version; not an improvement over
       upstream, a fidelity check.
-    - `class_definition()`'s native-class alternative has 10 parts, more than `seq!` takes, so it's split
-      into nested sequences by hand.
     - Two transcription bugs self-caught while writing (not found via tests, since this grammar
       has no recursive-value assertions to catch them — caught by re-reading the freshly-written
       code against dart's source): `import_directive()`'s show/hide clause
@@ -1296,7 +1296,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   `rep` unbounded (100k-element stress test) and the full `greedy > star/plus/repeat/repeat
   unbounded/infinite loop` group (`repeater_tests.rs`) — this is what surfaced the two
   `GreedyRepeatingParser` bugs described above; representative sequence subset beyond `seq3`
-  (extended `seq4_test` with all 4 failure positions, added `seq9_test` to confirm the pattern
+  (extended `seq4_test` with all 4 failure positions, added what is now `seq12_test` to confirm the pattern
   holds at the macro-generated max arity too) (`combinator_tests.rs`).
   **Scope A is now fully ported** — nothing left in the "remaining portable-now" bucket.
 
@@ -1574,7 +1574,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   - **The cost that decides scope, flagged when we resolved it: design A is a BREAKING public-API
     change.** With `.map` taking `FnWithText<F>` directly, a bare `.map(|x| ...)` no longer
     compiles — *every* caller (including downstream users) must write `.map(func!(|x| ...))`. Plus
-    the internal sweep touches every `.map`/`.map2-9`/`.only_if`/`.only_if_with_factory`/`.flat_map`/
+    the internal sweep touches every `.map`/`.map2-12`/`.only_if`/`.only_if_with_factory`/`.flat_map`/
     `.call_cc` site, the `mapN`/`seq! =>` macro expansions, and all example grammars. The
     non-breaking alternative (design B: keep bare `.map`, add a `map!` macro + `map_with_text`
     method, opt-in per site — the `map!(p, f)` form already prototyped) was offered and passed over:

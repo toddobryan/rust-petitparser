@@ -292,20 +292,16 @@ pub mod dart_grammar {
                 token_str("}", hidden_stuff_whitespace()),
             ),
             seq!(
-                seq!(
-                    abstract_token().opt(),
-                    class_token(),
-                    identifier(),
-                    type_parameters().opt(),
-                    interfaces().opt(),
-                ),
-                seq!(
-                    native_token(),
-                    token_parser(string_lexical_token(), hidden_stuff_whitespace()),
-                    token_str("{", hidden_stuff_whitespace()),
-                    class_member_definition().star(),
-                    token_str("}", hidden_stuff_whitespace()),
-                ),
+                abstract_token().opt(),
+                class_token(),
+                identifier(),
+                type_parameters().opt(),
+                interfaces().opt(),
+                native_token(),
+                token_parser(string_lexical_token(), hidden_stuff_whitespace()),
+                token_str("{", hidden_stuff_whitespace()),
+                class_member_definition().star(),
+                token_str("}", hidden_stuff_whitespace()),
             ),
         )
     }

@@ -13,7 +13,7 @@ pub use crate::parser::combinator::sequence::*;
 pub use crate::parser::combinator::settable::{SettableParser, SettableParserRef};
 pub use crate::parser::ext::{
     CharacterRepeatingParserExt, MapTuple2, MapTuple3, MapTuple4, MapTuple5, MapTuple6, MapTuple7,
-    MapTuple8, MapTuple9, ParserExt,
+    MapTuple8, MapTuple9, MapTuple10, MapTuple11, MapTuple12, ParserExt,
 };
 pub use crate::parser::misc::end::*;
 pub use crate::parser::misc::epsilon::*;
