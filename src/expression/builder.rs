@@ -1,6 +1,10 @@
 use std::{fmt::Debug, rc::Rc};
 
+use rust_petitparser_macros::seq;
+
 use crate::expression::group::choice_of;
+use crate::parser::combinator::sequence::seq3;
+use crate::parser::ext::MapTuple3;
 use crate::{
     core::parser::Parser, expression::group::ExpressionGroup,
     parser::combinator::settable::SettableParser,
@@ -23,6 +27,7 @@ pub struct ExpressionBuilder<T> {
     pub primitives: Vec<Rc<dyn Parser<T>>>,
     pub groups: Vec<ExpressionGroup<T>>,
     pub loopback: SettableParser<T>,
+    pub wrappers: Vec<Rc<dyn Parser<T>>>,
 }
 
 impl<T: Clone + Debug + 'static> Default for ExpressionBuilder<T> {
@@ -37,6 +42,7 @@ impl<T: Clone + Debug + 'static> ExpressionBuilder<T> {
             primitives: Vec::new(),
             groups: Vec::new(),
             loopback: SettableParser::undefined(),
+            wrappers: Vec::new(),
         }
     }
 
@@ -44,9 +50,18 @@ impl<T: Clone + Debug + 'static> ExpressionBuilder<T> {
         self.primitives.push(Rc::new(parser));
     }
 
+    pub fn wrapper<L: Debug + 'static, R: Debug + 'static>(
+        &mut self,
+        left: impl Parser<L> + 'static,
+        right: impl Parser<R> + 'static,
+        callback: fn(L, T, R) -> T,
+    ) {
+        let p = seq!(left, self.loopback.borrow(), right => callback);
+        self.wrappers.push(Rc::new(p));
+    }
+
     pub fn group(&mut self) -> &mut ExpressionGroup<T> {
-        self.groups
-            .push(ExpressionGroup::new(self.loopback.borrow()));
+        self.groups.push(ExpressionGroup::new());
         self.groups.last_mut().unwrap()
     }
 
@@ -55,12 +70,12 @@ impl<T: Clone + Debug + 'static> ExpressionBuilder<T> {
             !self.primitives.is_empty(),
             "At least one primitive parser required"
         );
+        // Wrappers come before primitives, as upstream's `buildChoice([...wrappers, ...primitives])`.
+        let base = choice_of(self.wrappers.into_iter().chain(self.primitives).collect());
         let parser = self
             .groups
             .into_iter()
-            .fold(choice_of(self.primitives), |parser, group| {
-                group.build(parser)
-            });
+            .fold(base, |parser, group| group.build(parser));
         self.loopback.set(parser);
         self.loopback
     }

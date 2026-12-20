@@ -299,7 +299,7 @@ hit the compiler error cold):
   transitive consequence, not something visible from `ExpressionBuilder`'s own public API
   surface. Scope the bound to `build`/`build_optional` specifically (not the whole
   `impl<T: Debug + 'static> ExpressionGroup<T>` block) so the registration methods
-  (`wrapper`/`prefix`/`postfix`/`left`/`right`/`optional`) stay `Clone`-free.
+  (`prefix`/`postfix`/`left`/`right`/`optional`) stay `Clone`-free.
 - Dart's `Parser.copy()` is **not** related to this — it copies the parser *graph* (used by
   dart's reflection/`replace()`/`resolve()` machinery, e.g. how dart's
   `ExpressionBuilder.build()` patches `_loopback` references after the fact), not the parsed
@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 901 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 903 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -416,8 +416,10 @@ hit the compiler error cold):
   there uses it, so we left it out.
 - `ExpressionBuilder<T>` / `ExpressionGroup<T>` (`src/expression/`, exported via prelude) —
   precedence-climbing grammar builder ported from dart-petitparser's `lib/expression.dart`:
-  `primitive()`, `group()`, `wrapper()`, `prefix()`, `postfix()`, `left()`, `right()`,
-  `optional()`, `build()`. Tested by `tests/expression_tests.rs` (49 tests, ported from dart's
+  the builder's `primitive()`, `wrapper()`, `group()` and `build()`, and the group's `prefix()`,
+  `postfix()`, `left()`, `right()` and `optional()`. `wrapper()` moved from the group to the builder
+  (upstream `0bad1ef`); all wrappers are tried first in one choice with the primitives. We deleted
+  `ExpressionGroup::wrapper`, where upstream deprecates it. Tested by `tests/expression_tests.rs` (49 tests, ported from dart's
   own `test/expression_test.dart`). See "What's Next" for the bugs found while porting (group()
   losing registrations, build() leaking a dangling weak ref, build_right's repetition shape,
   choice_of's failure-joiner) and "Where `T: Clone` Is Required" for the transitive `Clone`

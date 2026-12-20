@@ -5,8 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 901 tests pass, and "Our own additions" is finished: `seq!` up to 12 is done, and the
-`LongSequence` lint was dropped. Next: "Expressions", starting with a plan.
+All 903 tests pass. "Expressions" is in progress on branch `wip/expressions`: the plan is written,
+and step 1, `wrapper` on `ExpressionBuilder`, is done. Next: step 2, prefixes after infix operators.
 
 Replace this section at the end of each session.
 
@@ -187,7 +187,7 @@ several.
 
   Plan (2026-12-20), three commits:
 
-  1. **Move `wrapper` to `ExpressionBuilder`.** `ExpressionBuilder::wrapper(left, right, callback)`
+  1. Done: **Move `wrapper` to `ExpressionBuilder`.** `ExpressionBuilder::wrapper(left, right, callback)`
      adds `seq!(left, loopback.borrow(), right => ..)` to a new `wrappers` list. `build` starts from
      `choice_of([wrappers.., primitives..])`, so wrappers come first, as upstream. Every group's
      `build_wrapper` step goes away, and so does `ExpressionGroup`'s `loopback`, which only wrappers

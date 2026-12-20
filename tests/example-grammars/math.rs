@@ -131,9 +131,7 @@ pub fn math_parser() -> impl Parser<Expr> {
         => create_binding,
     ));
 
-    builder
-        .group()
-        .wrapper(char('(').trim(), char(')').trim(), |_, value, _| value);
+    builder.wrapper(char('(').trim(), char(')').trim(), |_, value, _| value);
 
     {
         let group = builder.group();

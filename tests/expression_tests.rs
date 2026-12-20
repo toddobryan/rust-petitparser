@@ -1,6 +1,7 @@
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
 use rust_petitparser::{assert_failure, assert_success};
+use std::rc::Rc;
 
 /// The untyped structural result dart's `ExpressionBuilder<Object>` produces via literal
 /// list expressions like `[left, value, right]` — `Leaf` for primitives/operators, `List`
@@ -27,15 +28,12 @@ fn build_parser() -> impl Parser<Node> {
             .trim()
             .map(leaf),
     );
-    {
-        let group = builder.group();
-        group.wrapper(char('(').trim(), char(')').trim(), |l, v, r| {
-            list(vec![leaf(l), v, leaf(r)])
-        });
-        group.wrapper(string("sqrt(").trim(), char(')').trim(), |l, v, r| {
-            list(vec![leaf(l), v, leaf(r)])
-        });
-    }
+    builder.wrapper(char('(').trim(), char(')').trim(), |l, v, r| {
+        list(vec![leaf(l), v, leaf(r)])
+    });
+    builder.wrapper(string("sqrt(").trim(), char(')').trim(), |l, v, r| {
+        list(vec![leaf(l), v, leaf(r)])
+    });
     builder
         .group()
         .prefix(char('-').trim(), |op, a| list(vec![leaf(*op), a.clone()]));
@@ -76,11 +74,8 @@ fn build_evaluator() -> impl Parser<f64> {
             .trim()
             .map(|s| s.parse::<f64>().unwrap()),
     );
-    {
-        let group = builder.group();
-        group.wrapper(char('(').trim(), char(')').trim(), |_, v, _| v);
-        group.wrapper(string("sqrt(").trim(), char(')').trim(), |_, v, _| v.sqrt());
-    }
+    builder.wrapper(char('(').trim(), char(')').trim(), |_, v, _| v);
+    builder.wrapper(string("sqrt(").trim(), char(')').trim(), |_, v, _| v.sqrt());
     builder.group().prefix(char('-').trim(), |_, a| -*a);
     {
         let group = builder.group();
@@ -781,10 +776,36 @@ fn builder_empty() {
 #[should_panic(expected = "At least one primitive parser required")]
 fn builder_no_primitive() {
     let mut builder: ExpressionBuilder<String> = ExpressionBuilder::new();
-    builder
-        .group()
-        .wrapper(char('('), char(')'), |_, v: String, _| format!("[{}]", v));
+    builder.wrapper(char('('), char(')'), |_, v: String, _| format!("[{}]", v));
     builder.build();
+}
+
+// Upstream also checks that no `SettableParser` is left in the built parser. Ours keeps `loopback`,
+// so these two check only the parse and the lints.
+#[gtest]
+fn builder_primitive_only_and_empty_group() {
+    let mut primitive_only: ExpressionBuilder<String> = ExpressionBuilder::new();
+    primitive_only.primitive(digit().map(|c| c.to_string()));
+    let parser = primitive_only.build().end();
+    assert_success!(parser, "5", "5");
+
+    let mut empty_group: ExpressionBuilder<String> = ExpressionBuilder::new();
+    empty_group.primitive(digit().map(|c| c.to_string()));
+    let _ = empty_group.group();
+    let parser = empty_group.build().end();
+    assert_success!(parser, "5", "5");
+}
+
+#[gtest]
+fn builder_wrapper_only() {
+    let mut builder: ExpressionBuilder<String> = ExpressionBuilder::new();
+    builder.primitive(digit().map(|c| c.to_string()));
+    builder.wrapper(char('('), char(')'), |_, v: String, _| format!("[{v}]"));
+    let parser = Rc::new(builder.build().end());
+    let issues = linter(parser.clone(), ALL_LINTER_RULES);
+    expect_that!(issues, is_empty());
+    assert_success!(parser, "1", "1");
+    assert_success!(parser, "((1))", "[[1]]");
 }
 
 #[gtest]
@@ -807,9 +828,7 @@ fn builders_from_one_function_are_independent() {
     fn addition() -> ExpressionBuilder<String> {
         let mut builder = ExpressionBuilder::new();
         builder.primitive(digit().map(|c| c.to_string()));
-        builder
-            .group()
-            .wrapper(char('('), char(')'), |_, v: String, _| format!("({v})"));
+        builder.wrapper(char('('), char(')'), |_, v: String, _| format!("({v})"));
         builder
             .group()
             .left(char('+'), |l, _, r| format!("[{l}+{r}]"));
@@ -835,9 +854,7 @@ fn builder_epsilon_primitive() {
     let mut builder: ExpressionBuilder<String> = ExpressionBuilder::new();
     builder.primitive(none_of("()").map(|c| c.to_string()));
     builder.primitive(epsilon_with("*".to_string()));
-    builder
-        .group()
-        .wrapper(char('('), char(')'), |_, v: String, _| format!("[{}]", v));
+    builder.wrapper(char('('), char(')'), |_, v: String, _| format!("[{}]", v));
     let parser = builder.build().end();
     assert_success!(parser, "", "*");
     assert_success!(parser, "a", "a");
@@ -897,9 +914,9 @@ fn builder_optional_basic() {
     builder.primitive(digit().map(|c| c.to_string()));
     {
         let group = builder.group();
-        group.wrapper(char('('), char(')'), |_, v: String, _| format!("({})", v));
         group.optional("∅".to_string());
     }
+    builder.wrapper(char('('), char(')'), |_, v: String, _| format!("({})", v));
     let parser = builder.build().end();
     assert_success!(parser, "", "∅");
     assert_success!(parser, "()", "(∅)");
@@ -922,9 +939,9 @@ fn builder_optional_repeated() {
 fn examples_regex() {
     let mut builder: ExpressionBuilder<String> = ExpressionBuilder::new();
     builder.primitive(none_of(")").map(|c| c.to_string()));
+    builder.wrapper(char('('), char(')'), |_, v: String, _| format!("({})", v));
     {
         let group = builder.group();
-        group.wrapper(char('('), char(')'), |_, v: String, _| format!("({})", v));
         group.prefix(char('!'), |_, v: &String| format!("!({})", v));
         group.postfix(char('?'), |v: &String, _| format!("({})?", v));
         group.left(char('|'), |l: &String, _, r: &String| {

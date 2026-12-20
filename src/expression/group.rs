@@ -3,15 +3,13 @@ use std::rc::Rc;
 
 use crate::core::parser::Parser;
 use crate::parser::combinator::choice::{ChoiceParser, SELECT_LAST};
-use crate::parser::combinator::sequence::{seq2, seq3};
-use crate::parser::ext::{MapTuple2, MapTuple3, ParserExt};
+use crate::parser::combinator::sequence::seq2;
+use crate::parser::ext::{MapTuple2, ParserExt};
 use rust_petitparser_macros::seq;
 
 #[derive(Clone, Debug)]
 pub struct ExpressionGroup<T> {
-    pub loopback: Rc<dyn Parser<T>>,
     pub prefix: Vec<Rc<dyn Parser<UnaryOp<T>>>>,
-    pub wrapper: Vec<Rc<dyn Parser<T>>>,
     pub postfix: Vec<Rc<dyn Parser<UnaryOp<T>>>>,
     pub right: Vec<Rc<dyn Parser<BinaryOp<T>>>>,
     pub left: Vec<Rc<dyn Parser<BinaryOp<T>>>>,
@@ -19,28 +17,14 @@ pub struct ExpressionGroup<T> {
 }
 
 impl<T: Debug + 'static> ExpressionGroup<T> {
-    pub fn new(loopback: impl Parser<T> + 'static) -> Self {
+    pub(crate) fn new() -> Self {
         Self {
-            loopback: Rc::new(loopback),
             prefix: Vec::new(),
-            wrapper: Vec::new(),
             postfix: Vec::new(),
             right: Vec::new(),
             left: Vec::new(),
             optional_value: None,
         }
-    }
-
-    pub fn wrapper<L: Debug + 'static, R: Debug + 'static>(
-        &mut self,
-        left: impl Parser<L> + 'static,
-        right: impl Parser<R> + 'static,
-        callback: fn(L, T, R) -> T,
-    ) {
-        let p = seq!(left, self.loopback.clone(), right => move |l, t, r| {
-            callback(l, t, r)
-        });
-        self.wrapper.push(Rc::new(p));
     }
 
     pub fn prefix<O: Debug + 'static>(&mut self, op: impl Parser<O> + 'static, f: fn(&O, &T) -> T) {
@@ -90,7 +74,6 @@ impl<T: Debug + 'static> ExpressionGroup<T> {
     where
         T: Clone + 'static,
     {
-        let inner = build_wrapper(self.wrapper, inner);
         let inner = build_prefix(self.prefix, inner);
         let inner = build_postfix(self.postfix, inner);
         let inner = build_right(self.right, inner);
@@ -146,15 +129,6 @@ pub(crate) fn choice_of<T: Debug + 'static>(
     } else {
         Rc::new(ChoiceParser::new(parsers).with_joiner(SELECT_LAST))
     }
-}
-
-fn build_wrapper<T: Debug + 'static>(
-    wrapper: Vec<Rc<dyn Parser<T>>>,
-    inner: Rc<dyn Parser<T>>,
-) -> Rc<dyn Parser<T>> {
-    let mut parsers = wrapper.clone();
-    parsers.push(inner);
-    choice_of(parsers)
 }
 
 fn build_prefix<T: Debug + 'static>(
