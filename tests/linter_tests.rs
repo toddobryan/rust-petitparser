@@ -3,6 +3,7 @@
 //! Covers:
 //! - `Analyzer` graph traversal (parsers collection, deduplication)
 //! - `Analyzer::is_nullable` (simple and composite grammars)
+//! - `Analyzer::always_succeeds`, checked against real parses
 //! - `Analyzer::first_set` (count- and nullability-based assertions)
 //! - `Analyzer::cycle_set` (acyclic → empty, cyclic → non-empty)
 //! - `linter()` runner and individual rules: `NullableRepeater`, `UnresolvedSettable`
@@ -313,6 +314,128 @@ fn is_nullable_sequence_stops_propagating_at_nonnullable_child() {
     let s_hc: Rc<dyn HasChildren> = s.clone();
     let analyzer = Analyzer::new(s_hc.clone());
     assert_that!(analyzer.is_nullable(&s_hc), is_false());
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// always_succeeds
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn always_succeeds<T: 'static>(p: impl Parser<T>) -> bool {
+    let p: Rc<dyn HasChildren> = Rc::new(p);
+    Analyzer::new(p.clone()).always_succeeds(&p)
+}
+
+/// Checks the analysis, and that `p` really does succeed on a few inputs.
+fn expect_always_succeeds<T: 'static>(p: impl Parser<T>) {
+    for input in ["", "a", "ab", "1", "1,", "1,2", ";", " "] {
+        expect_true!(p.parse(input).is_ok(), "{p:?} fails on {input:?}");
+    }
+    let name = format!("{p:?}");
+    expect_true!(always_succeeds(p), "{name}");
+}
+
+/// Checks the analysis, and that `p` really does fail on `input`.
+fn expect_can_fail<T: 'static>(p: impl Parser<T>, input: &str) {
+    expect_true!(p.parse(input).is_err(), "{p:?} succeeds on {input:?}");
+    let name = format!("{p:?}");
+    expect_false!(always_succeeds(p), "{name}");
+}
+
+#[gtest]
+fn always_succeeds_for_parsers_without_a_delegate() {
+    expect_always_succeeds(epsilon());
+    expect_always_succeeds(success(1));
+    expect_always_succeeds(position());
+    expect_always_succeeds(string(""));
+    expect_always_succeeds(digit().star_string());
+
+    expect_can_fail(char('a'), "b");
+    expect_can_fail(string("a"), "b");
+    expect_can_fail(digit().plus_string(), "a");
+    expect_can_fail(eof(), "a");
+    expect_can_fail(failure(), "a");
+}
+
+#[gtest]
+fn always_succeeds_for_optional_and_repeated_parsers() {
+    expect_always_succeeds(char('a').opt());
+    expect_always_succeeds(char('a').opt_with('!'));
+    expect_always_succeeds(digit().star());
+    expect_always_succeeds(digit().star_sep(char(','), Trailing::Disallowed));
+    expect_always_succeeds(digit().star_sep(char(','), Trailing::Allowed));
+
+    expect_can_fail(digit().plus(), "a");
+    expect_can_fail(digit().plus_sep(char(','), Trailing::Allowed), "a");
+}
+
+#[gtest]
+fn always_succeeds_for_limited_repeaters_depends_on_the_limit() {
+    expect_always_succeeds(any().star_lazy(char(';').opt()));
+    expect_always_succeeds(any().star_greedy(epsilon()));
+
+    expect_can_fail(any().plus_lazy(epsilon()), "");
+    expect_can_fail(any().plus_greedy(epsilon()), "");
+}
+
+#[gtest]
+fn always_succeeds_is_false_for_nullable_parsers_that_can_fail() {
+    fn expect_nullable_but_can_fail<T: 'static>(p: impl Parser<T>, input: &str) {
+        let p = Rc::new(p);
+        let node: Rc<dyn HasChildren> = p.clone();
+        expect_true!(Analyzer::new(node.clone()).is_nullable(&node), "{p:?}");
+        expect_can_fail(p, input);
+    }
+    expect_nullable_but_can_fail(any().star_lazy(char(';')), "abc");
+    expect_nullable_but_can_fail(any().star_greedy(char(';').constant(())), "abc");
+    expect_nullable_but_can_fail(digit().star().only_if(|v| v.len() < 2), "123");
+    expect_nullable_but_can_fail(digit().star_sep(char(','), Trailing::Required), "1");
+    expect_nullable_but_can_fail(epsilon().not(), "");
+}
+
+#[gtest]
+fn always_succeeds_for_choices_and_sequences() {
+    expect_always_succeeds(choice2(char('a').constant(()), epsilon()));
+    expect_always_succeeds(seq2(char('a').opt(), digit().star()));
+    expect_always_succeeds(digit().star().skip(char('a').opt(), char(',').opt()));
+
+    expect_can_fail(choice2(char('a'), digit()), "b");
+    expect_can_fail(seq2(char('a').opt(), digit()), "a");
+    expect_can_fail(digit().star().skip_left(char('(')), "1");
+    expect_can_fail(digit().star().skip_right(char(')')), "1");
+}
+
+#[gtest]
+fn always_succeeds_follows_the_delegate() {
+    // The trimmers can fail to match, but that only ends the trimming.
+    expect_always_succeeds(digit().star().trim());
+    expect_always_succeeds(digit().star().and());
+    expect_always_succeeds(digit().star().map(|v| v.len()));
+    expect_always_succeeds(digit().star().constant(1));
+    expect_always_succeeds(digit().star().input());
+    expect_always_succeeds(digit().star().token());
+    expect_always_succeeds(digit().star().labeled("digits"));
+
+    expect_can_fail(digit().trim(), "a");
+    expect_can_fail(digit().and(), "a");
+    expect_can_fail(digit().map(|_| 1), "a");
+    expect_can_fail(digit().not(), "1");
+}
+
+#[gtest]
+fn always_succeeds_in_recursive_rules() {
+    let mut nested = SettableParser::<()>::undefined();
+    let parens = nested.borrow().skip(char('('), char(')'));
+    nested.set(choice2(parens, epsilon()));
+    expect_always_succeeds(nested);
+
+    let mut list = SettableParser::<String>::undefined();
+    list.set(seq2(char('a'), list.borrow().opt()).input());
+    expect_can_fail(list, "b");
+
+    // Never parsed: this rule would recurse forever.
+    let mut itself = SettableParser::<()>::undefined();
+    itself.set(itself.borrow());
+    expect_false!(always_succeeds(itself));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -855,6 +978,15 @@ fn unreachable_choice_flags_alternative_after_empty_string() {
     assert_one_issue(root, &[&UnreachableChoice], "Unreachable choice");
 }
 
+#[gtest]
+fn unreachable_choice_no_issue_after_nullable_alternative_that_can_fail() {
+    // star_lazy can match empty, but fails without a ';'. Dart reports this one.
+    let statement = any().star_lazy(char(';')).input();
+    let root = choice2(statement, any().star().input());
+    assert_that!(root.parse("abc").unwrap().value, eq("abc"));
+    assert_no_issues(Rc::new(root), &[&UnreachableChoice]);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Linter: CharacterRepeater
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1186,6 +1318,15 @@ fn shadowed_choice_no_issue_for_custom_predicate() {
         shadowed_choices(char_if(|_| true, "custom"), char('a')),
         eq(0)
     );
+}
+
+#[gtest]
+fn shadowed_choice_flags_nullable_alternative_that_can_fail() {
+    // UnreachableChoice doesn't report this, since the first can fail.
+    let statement = || any().star_lazy(char(';'));
+    let first = statement().input();
+    let second = seq2(statement(), char(';')).input();
+    expect_that!(shadowed_choices(first, second), eq(1));
 }
 
 #[gtest]

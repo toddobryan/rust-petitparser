@@ -333,8 +333,8 @@ impl LinterRule for RepeatedChoice {
 }
 
 /// Flags an alternative that can never match, because an earlier one always matches first: `<`
-/// before `<=`, or `any()` before `digit()`. [`UnreachableChoice`] reports nullable alternatives and
-/// [`RepeatedChoice`] reports equal ones, so this rule skips both.
+/// before `<=`, or `any()` before `digit()`. [`UnreachableChoice`] reports alternatives after one that
+/// always succeeds and [`RepeatedChoice`] reports equal ones, so this rule skips both.
 ///
 /// Unlike dart, this looks through parsers that only change the value.
 /// Our alternatives must share one type, so most of them end in `map` or `constant`.
@@ -358,7 +358,7 @@ impl LinterRule for ShadowedChoice {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
             let children = parser.children();
             for (i, first) in children.iter().enumerate() {
-                if analyzer.is_nullable(first) {
+                if analyzer.always_succeeds(first) {
                     continue;
                 }
                 for (j, second) in children.iter().enumerate().skip(i + 1) {
@@ -427,9 +427,10 @@ fn is_shadowed(first: &Rc<dyn HasChildren>, second: &Rc<dyn HasChildren>) -> boo
         (ParserKind::Trim, ParserKind::Trim) => {
             let [bef1, del1, _] = trim_parts(first);
             let [bef2, del2, _] = trim_parts(second);
+            let del1 = skip_value_wrappers(&del1);
+            let del2 = skip_value_wrappers(&del2);
             parsers_equal(&bef1, &bef2)
-                && (parsers_equal(&del1, &del2)
-                    || is_shadowed(&skip_value_wrappers(&del1), &skip_value_wrappers(&del2)))
+                && (parsers_equal(&del1, &del2) || is_shadowed(&del1, &del2))
         }
         // Dart includes `Trim` here, but `char('a').trim()` matches " a" where `char('a')` fails.
         _ if is_sequence(second) => second
@@ -608,12 +609,12 @@ impl LinterRule for UnreachableChoice {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
             let length = parser.children().len();
             for (i, child) in parser.children().iter().enumerate() {
-                if i < length - 1 && analyzer.is_nullable(child) {
+                if i < length - 1 && analyzer.always_succeeds(child) {
                     issues.push(LinterIssue {
                         title: self.title().to_string(),
                         severity: self.severity(),
                         description: format!(
-                            "The choice at index {} is nullable:\n \
+                            "The choice at index {} always succeeds:\n \
                                 {}: {:?}\n\
                                 thus the choices after that can never be reached and can be \
                                 removed:\n\

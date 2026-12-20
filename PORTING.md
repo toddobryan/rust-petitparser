@@ -5,8 +5,9 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 856 tests pass. Next: the three `dc35c4a` commits, starting with `always_succeeds`. Todd agreed
-to the plan, which is in the sub-items under "Locations and lints".
+All 865 tests pass. Next: the two remaining `dc35c4a` commits, starting with `NullableLimit`,
+`NullableLookahead` and `UnreachableOptional`. Todd agreed to the plan, which is in the sub-items
+under "Locations and lints".
 
 Replace this section at the end of each session.
 
@@ -151,7 +152,7 @@ several.
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
   - Three commits, in the order below. The last one ticks this item.
-  - [ ] `Analyzer::always_succeeds`, and use it in `UnreachableChoice`
+  - [x] `Analyzer::always_succeeds`, and use it in `UnreachableChoice`
     - Dart's lints say "never fails" but check `isNullable`, which only means "can match empty".
       Reproduced: `any().star_lazy(char(';'))`, the same with `star_greedy`, `star().only_if(..)` and
       `star_sep(.., Trailing::Required)` are all nullable, and all can fail. `UnreachableChoice`

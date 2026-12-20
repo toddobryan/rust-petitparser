@@ -139,7 +139,7 @@ fn separated_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
     parts
 }
 
-fn limited_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
+pub(crate) fn limited_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("GreedyRepeating and LazyRepeating should always have two children")
     };

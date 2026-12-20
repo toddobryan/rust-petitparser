@@ -320,7 +320,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 856 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 865 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1318,13 +1318,15 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `is_sequence`, `is_repeating`, `nullable_terminals`, `add_all`, and `sequence_steps` and
     `follow_steps`, which give a parser's steps in order with an `optional` flag each; the first
     serves first and cycle sets, the second follow sets, listing a part that can repeat more than
-    once). Public API: `new(root)`, `parsers`, `is_nullable(&p)`,
+    once). Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
     `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
     `src/reflection/internal/path.rs`, as in dart's `internal/path.dart`: breadth-first for the two
     that return one path, depth-first for the two that return all. `find_path`'s predicate sees the
     whole path, so it can't skip visited nodes and is exponential on a much-shared graph when
-    nothing matches; `find_path_to` visits each node once, so prefer it for a known target. Like
+    nothing matches; `find_path_to` visits each node once, so prefer it for a known target.
+    `always_succeeds` (`always_succeeds.rs`, not in dart) means "never fails", where `is_nullable`
+    means "can match empty"; a lint that says a parser always succeeds needs the first. Like
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
     reports it, where dart keeps it in the set. Follow sets, and the first sets
     of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every

@@ -7,6 +7,7 @@ use crate::{
     core::parser::HasChildren,
     parser::misc::epsilon::epsilon,
     reflection::{
+        always_succeeds::compute_always_succeeds,
         cycle_set::compute_cycle_sets,
         first_set::compute_first_sets,
         follow_set::compute_follow_sets,
@@ -27,6 +28,7 @@ pub struct Analyzer {
     first_sets: HashMap<PtrKey, HashSet<PtrKey>>,
     cycle_sets: HashMap<PtrKey, Vec<Rc<dyn HasChildren>>>,
     follow_sets: HashMap<PtrKey, HashSet<PtrKey>>,
+    always_succeeds: HashSet<PtrKey>,
     by_ptr: HashMap<PtrKey, Rc<dyn HasChildren>>, // ptr -> Rc, for lookup
 }
 
@@ -53,6 +55,7 @@ impl Analyzer {
         let first_sets = compute_first_sets(&parsers, &sentinel);
         let cycle_sets = compute_cycle_sets(&parsers, &first_sets, ptr(&sentinel));
         let follow_sets = compute_follow_sets(&root, &parsers, &first_sets, &sentinel);
+        let always_succeeds = compute_always_succeeds(&parsers);
 
         Analyzer {
             parsers,
@@ -60,6 +63,7 @@ impl Analyzer {
             first_sets,
             cycle_sets,
             follow_sets,
+            always_succeeds,
             by_ptr,
         }
     }
@@ -174,6 +178,15 @@ impl Analyzer {
 
     pub fn is_nullable(&self, p: &Rc<dyn HasChildren>) -> bool {
         self.first_sets[&ptr(p)].contains(&ptr(&self.sentinel))
+    }
+
+    /// Whether `p` never fails, whatever the input.
+    ///
+    /// This is stricter than [`is_nullable`](Self::is_nullable), which says that `p` can match the
+    /// empty input. `any().star_lazy(char(';'))` is nullable, but fails if there is no `;`. May miss
+    /// parsers that never fail, but a `true` is always right.
+    pub fn always_succeeds(&self, p: &Rc<dyn HasChildren>) -> bool {
+        self.always_succeeds.contains(&ptr(p))
     }
 
     /// The terminals that can come right after `p`, not counting the end of input; see
