@@ -3,7 +3,6 @@ use crate::core::kind::{ParserKind, PtrKey};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult, Success};
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 type FactoryFn<T> = fn(&Context, Success<T>) -> ParseResult<T>;
@@ -14,7 +13,6 @@ pub struct OnlyIfParser<T> {
     pub predicate: fn(&T) -> bool,
     pub message: Option<String>,
     pub factory: Option<FactoryFn<T>>,
-    pub delegate_type: PhantomData<T>,
 }
 
 impl<T> OnlyIfParser<T>

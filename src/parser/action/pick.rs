@@ -13,7 +13,6 @@ use crate::core::{
 pub struct PickParser<I, T> {
     pub delegate: Rc<dyn Parser<I>>,
     pub index: i32,
-    pub iterator_type: PhantomData<I>,
     pub delegate_type: PhantomData<T>,
 }
 

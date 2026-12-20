@@ -3,7 +3,6 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
 use std::fmt::{Debug, Display};
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// whether in a list of the form elem sep elem sep elem ...
@@ -115,8 +114,6 @@ pub struct SeparatedListRepeatingParser<T, Sep> {
     pub min: usize,
     pub max: Option<usize>,
     pub trailing: Trailing,
-    pub delegate_type: PhantomData<T>,
-    pub separator_type: PhantomData<Sep>,
 }
 
 impl<T: Debug + 'static, Sep: Debug + 'static> HasChildren

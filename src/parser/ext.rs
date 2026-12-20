@@ -54,7 +54,6 @@ where
         MapParser {
             delegate: Rc::new(self),
             f,
-            from_type: PhantomData,
         }
     }
 
@@ -135,8 +134,6 @@ where
             min,
             max,
             trailing,
-            delegate_type: PhantomData,
-            separator_type: PhantomData,
         }
     }
 
@@ -282,7 +279,6 @@ where
     fn and(self) -> impl Parser<T> {
         AndParser {
             delegate: Rc::new(self),
-            delegate_type: PhantomData,
         }
     }
 
@@ -293,7 +289,6 @@ where
     fn not_with_message(self, message: String) -> impl Parser<Failure> {
         NotParser {
             delegate: Rc::new(self),
-            delegate_type: PhantomData,
             message,
         }
     }
@@ -325,7 +320,6 @@ where
         InputParser {
             delegate: Rc::new(self),
             message: None,
-            delegate_type: PhantomData,
         }
     }
 
@@ -335,7 +329,6 @@ where
         InputParser {
             delegate: Rc::new(self),
             message: Some(message),
-            delegate_type: PhantomData,
         }
     }
 
@@ -357,7 +350,6 @@ where
             predicate: pred,
             factory: None,
             message: None,
-            delegate_type: PhantomData,
         }
     }
 
@@ -367,7 +359,6 @@ where
             predicate: pred,
             factory: None,
             message: Some(message),
-            delegate_type: PhantomData,
         }
     }
 
@@ -381,7 +372,6 @@ where
             predicate: pred,
             factory: Some(factory),
             message: None,
-            delegate_type: PhantomData,
         }
     }
 
@@ -389,7 +379,6 @@ where
         LabeledParser {
             delegate: Rc::new(self),
             label: label.into(),
-            delegate_type: PhantomData,
         }
     }
 
@@ -404,9 +393,6 @@ where
             delegate: Rc::new(self),
             before: Rc::new(before),
             after: Rc::new(after),
-            delegate_type: PhantomData,
-            before_type: PhantomData,
-            after_type: PhantomData,
         }
     }
 
@@ -434,7 +420,6 @@ where
         FlatMapParser {
             delegate: Rc::new(self),
             f,
-            delegate_type: PhantomData,
             result_type: PhantomData,
         }
     }
@@ -448,7 +433,6 @@ where
             delegate: Rc::new(self),
             index,
             delegate_type: PhantomData,
-            iterator_type: PhantomData,
         }
     }
 
@@ -461,7 +445,6 @@ where
             delegate: Rc::new(self),
             indexes,
             delegate_type: PhantomData,
-            iterator_type: PhantomData,
         }
     }
 

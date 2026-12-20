@@ -4,13 +4,11 @@ use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::prelude::HasContext;
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
 pub struct AndParser<T> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub delegate_type: PhantomData<T>,
 }
 
 impl<T: Debug + 'static> HasChildren for AndParser<T> {
@@ -48,7 +46,6 @@ where
 #[derive(Debug, Clone)]
 pub struct NotParser<T> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub delegate_type: PhantomData<T>,
     pub message: String,
 }
 

@@ -87,7 +87,7 @@ src/
       optional.rs   - OptionalParser<T> (opt), OptionalWithParser<T> (opt_with)
       skip.rs       - SkipParser<Aft, Bef, T> (open, content, close → content)
     action/
-      map.rs      - MapParser<T, F> (delegate: Rc<dyn Parser<T>>, needs PhantomData<T>)
+      map.rs      - MapParser<T, F> (delegate: Rc<dyn Parser<T>>)
       token.rs    - TokenParser<T>
       input.rs    - InputParser (flatten matched chars to String)
       only_if.rs  - OnlyIfParser (predicate gate on success value)
@@ -200,8 +200,8 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 ## Key Design Decisions
 - `Parser<T>` is generic over `T` (not an associated type), and carries supertraits:
   `pub trait Parser<T: 'static>: Debug + HasChildren + 'static` (see "Storage model" above for the
-  `'static`/`HasChildren` rationale). Structs still carry `PhantomData<T>` where `T` would otherwise
-  only appear in a `where` clause — see `MapParser`.
+  `'static`/`HasChildren` rationale). A struct needs `PhantomData<T>` only when none of
+  its fields use `T`, such as the result type of `FlatMapParser`; an `Rc<dyn Parser<T>>` field uses it.
 - `ParserExt<T>: Parser<T> + Sized where T: Debug + 'static` extension trait provides method syntax. Blanket impl covers all parsers.
 - `accept(input: &str)`/`accept_at(input: &str, start)` take `&str` and build the `Rc<[char]>` buffer
   internally, matching both dart's actual signature and this crate's own `Parser::parse(&str)`

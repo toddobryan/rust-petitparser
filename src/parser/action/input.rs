@@ -3,7 +3,6 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// Collapses the delegate's matched span into the underlying `String`, discarding its value.
@@ -15,7 +14,6 @@ use std::rc::Rc;
 pub struct InputParser<T: Debug> {
     pub delegate: Rc<dyn Parser<T>>,
     pub message: Option<String>,
-    pub delegate_type: PhantomData<T>,
 }
 
 impl<T: Debug + 'static> HasChildren for InputParser<T> {

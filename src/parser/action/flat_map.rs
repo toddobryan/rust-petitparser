@@ -12,7 +12,6 @@ use std::rc::Rc;
 pub struct FlatMapParser<P2, T, T2> {
     pub delegate: Rc<dyn Parser<T>>,
     pub f: fn(&T) -> P2,
-    pub delegate_type: PhantomData<T>,
     pub result_type: PhantomData<T2>,
 }
 

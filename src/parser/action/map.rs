@@ -3,14 +3,12 @@ use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
 use std::fmt::{Debug, Formatter};
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 #[derive(Clone)]
 pub struct MapParser<T, F> {
     pub delegate: Rc<dyn Parser<T>>,
     pub f: F,
-    pub from_type: PhantomData<T>,
 }
 
 impl<T: 'static, F> Debug for MapParser<T, F> {
@@ -18,7 +16,6 @@ impl<T: 'static, F> Debug for MapParser<T, F> {
         f.debug_struct("MapParser")
             .field("delegate", &self.delegate)
             .field("f", &"<mapping function>")
-            .field("from_type", &self.from_type)
             .finish()
     }
 }

@@ -3,14 +3,12 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
 use std::fmt::Debug;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
 pub struct LabeledParser<T> {
     pub delegate: Rc<dyn Parser<T>>,
     pub label: String,
-    pub delegate_type: PhantomData<T>,
 }
 
 impl<T: Clone + Debug + 'static> HasChildren for LabeledParser<T> {
