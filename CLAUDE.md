@@ -321,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 887 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 894 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -697,7 +697,7 @@ hit the compiler error cold):
   `#[proc_macro]`, re-exported via `prelude.rs` alongside `seq`/`grammar`) — same shape as `seq!`
   above: `choice!(a, b, c)` expands to `choice3(a, b, c)`, via the identical
   parse-as-`Punctuated<Expr, Token![,]>` → count → `format_ident!("choice{}", n)` → `quote!`
-  pipeline, the same `2..=9` arity validation with `syn::Error::to_compile_error()`, and the same
+  pipeline, the same kind of arity check (`2..=11`, where `seq!` stops at 9) with `syn::Error::to_compile_error()`, and the same
   `proc_macro2`-testable-inner-function split for testing that error path without `trybuild`.
   Two real bugs found in the first draft, both caught by `cargo build -p rust-petitparser-macros`
   before any test was even written: (1) `return Error::new_spanned(...).to_compile_error(),` —
@@ -712,7 +712,7 @@ hit the compiler error cold):
   call site, not the three parser expressions the caller actually wrote. Fixed to `#input`,
   mirroring `seq!`'s identical fix. Tested in `rust-petitparser-macros/src/choice.rs`'s
   `#[cfg(test)] mod tests` (same four cases as `seq!`) and `tests/choice_macro_tests.rs`
-  (arities 2 through 9 plus failure-propagation, using real `choice!(...)` invocations).
+  (arities 2 through 11 plus failure-propagation, using real `choice!(...)` invocations).
   Type-unification gotcha worth flagging to users: Rust requires every alternative passed to
   `choice!`/`choiceN` to produce the same `T`, unlike dart's dynamically-typed `toChoiceParser()`.
   We hit this twice during the example-grammar ports, pre-dating `choice!` itself —
@@ -723,6 +723,10 @@ hit the compiler error cold):
   even hit a type mismatch). Neither case needed actual heterogeneous *values* preserved; if a
   future caller does, the fix is a small sum-type enum with each arm `.map()`-ed into the
   matching variant, not anything `choice!`/`choiceN` themselves need to solve.
+- **`choice_unit!`** (next to `choice!`, not in dart) — `choice_unit!(a, b)` expands to
+  `choice2((a).unit(), (b).unit())`, for 2 to 11 alternatives of any types. `seq!` needs no such form,
+  since `seq!(..).unit()` discards the tuple once, at the end. We rejected `choice!(.. => _)`: in
+  `seq!`, `=>` maps the whole result, and this would apply to each alternative.
 - **Fixed: `seq!`/`choice!` now work inside `#[grammar]` modules.** Root cause (see prior "What's
   Next" entry, now resolved): `ParserCallRewriter`'s `visit_expr_mut` override only matched
   `Expr::Call` nodes; a `seq!(...)`/`choice!(...)` invocation is an opaque `Expr::Macro`/
@@ -1155,8 +1159,9 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `isSuccess(input)`/`isFailure(input)` (implicit end-of-input + no-exception checks), so a
     full erasure design loses no test coverage while sidestepping type-juggling across ~100+
     productions. **Erasure convention: every rule body ends in `.unit()`**,
-    unless it's a bare call to a rule that already returns `()`. An alternative of a choice gets
-    `.unit()` of its own, since a choice's alternatives must share one type. Use `.unit()` in place of
+    unless it's a bare call to a rule that already returns `()`. A choice's
+    alternatives must share one type, so use `choice_unit!` if any of them isn't `()`, not `.unit()` on
+    each. A part of a sequence that ends in `.unit()` doesn't need its own. Use `.unit()` in place of
     `.map(|_| ())` or `.constant(())` everywhere in this codebase, not just here: only `.unit()`
     compares equal to another one over an equal delegate, and only it isn't a result to `UnusedResult`.
     The `UnitConstant` lint (not in dart) reports `.constant(())`.

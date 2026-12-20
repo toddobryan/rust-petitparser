@@ -51,11 +51,7 @@ mod json_grammar {
     fn num() -> impl Parser<Json> {
         seq!(
             char('-').opt(),
-            choice!(
-                char('0').unit(),
-                seq!(char('0').not(), digit().plus()).unit(),
-            )
-            .opt(),
+            choice_unit!(char('0'), seq!(char('0').not(), digit().plus())).opt(),
             fraction().opt(),
             exponent().opt(),
         )

@@ -5,8 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 887 tests pass, and `dc35c4a` is done. Next: `choice_unit!` and the rest of "Our own additions",
-then "Expressions". Todd agreed to the plan for the additions, which is in their sub-items.
+All 894 tests pass, and `dc35c4a` is done. Next: greedy limits of any type, the last of "Our own
+additions", then "Expressions".
 
 Replace this section at the end of each session.
 
@@ -217,13 +217,14 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 - [x] `UnitConstant`, a lint that says to replace `.constant(())` with `.unit()`
   - `ParserKind::Constant` has an `is_unit` flag for it. `.map(|_| ())` isn't reported, since the
     kind doesn't say what a closure returns.
-- [ ] `choice_unit!(a, b, c)`, which expands to `choice3(a.unit(), b.unit(), c.unit())`
+- [x] `choice_unit!(a, b, c)`, which expands to `choice3(a.unit(), b.unit(), c.unit())`
   - The alternatives of a choice must share one type, so 143 of the grammars' 336 `.unit()`s are on
     alternatives. `seq!(..).unit()` is short enough, so `seq!` gets nothing new.
   - Not `choice!(.. => _)`: in `seq!`, `=>` maps the whole result, and this would apply to each
     alternative.
   - Use it in the example grammars, and remove the `.unit()` calls inside sequences whose result is
     discarded anyway, such as `.unit().opt().unit()`.
+  - Both choice macros take up to 11 parsers, since `choice10` and `choice11` exist.
 - [ ] Let greedy repeaters take a limit of any type, as lazy ones do. Today it must be `Parser<()>`.
 
 ## Decisions for Todd

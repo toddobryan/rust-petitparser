@@ -31,4 +31,4 @@ pub use crate::reflection::linter::*;
 pub use crate::reflection::linter_rules::*;
 pub use crate::reflection::path::ParserPath;
 pub use crate::{assert_failure, assert_success};
-pub use rust_petitparser_macros::{choice, grammar, seq};
+pub use rust_petitparser_macros::{choice, choice_unit, grammar, seq};

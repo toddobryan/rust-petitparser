@@ -67,8 +67,8 @@ where
 
     /// Discards the value and returns `()`, for when only the match matters.
     ///
-    /// The alternatives of a choice must share one type, and this is a simple way to give them one:
-    /// `choice!(letter().unit(), digit().plus().unit())`.
+    /// The alternatives of a choice must share one type, and this is a simple way to give them one.
+    /// `choice_unit!(letter(), digit().plus())` calls it on each alternative.
     fn unit(self) -> UnitParser<T> {
         UnitParser {
             delegate: Rc::new(self),

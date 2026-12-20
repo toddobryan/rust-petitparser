@@ -83,10 +83,10 @@ mod bibtex_grammar {
     }
 
     fn field_string_within_braces() -> impl Parser<Vec<()>> {
-        choice!(
+        choice_unit!(
             field_char_within_braces(),
             escape_char(),
-            seq!(char('{'), field_string_within_braces(), char('}')).unit(),
+            seq!(char('{'), field_string_within_braces(), char('}')),
         )
         .star()
     }

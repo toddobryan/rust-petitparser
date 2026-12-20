@@ -65,7 +65,7 @@ pub mod smalltalk_grammar {
     // Whitespace and comments.
 
     fn spacer() -> impl Parser<()> {
-        choice!(whitespace().unit(), comment())
+        choice_unit!(whitespace(), comment())
     }
 
     fn comment() -> impl Parser<()> {

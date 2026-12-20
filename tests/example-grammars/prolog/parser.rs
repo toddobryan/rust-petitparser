@@ -89,7 +89,7 @@ pub mod prolog_grammar {
     }
 
     fn space() -> impl Parser<()> {
-        choice!(whitespace().unit(), comment_single(), comment_multi(),)
+        choice_unit!(whitespace(), comment_single(), comment_multi())
     }
 
     fn comment_single() -> impl Parser<()> {

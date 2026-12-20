@@ -101,7 +101,7 @@ mod pascal_grammar {
     pub fn statement() -> impl Parser<()> {
         seq!(
             statement_label().opt(),
-            choice11(
+            choice!(
                 statement_assign(),
                 statement_call(),
                 statement_block(),
@@ -115,7 +115,6 @@ mod pascal_grammar {
                 statement_exit(),
             ),
         )
-        .unit()
         .opt()
         .unit()
     }
@@ -205,7 +204,6 @@ mod pascal_grammar {
                 token_str(":", spacer()),
                 statement(),
             )
-            .unit()
             .plus_sep(token_str(";", spacer()), Trailing::Disallowed),
             token_str("end", spacer()),
         )
@@ -266,7 +264,6 @@ mod pascal_grammar {
                 pascal_constant(),
                 token_str(";", spacer()),
             )
-            .unit()
             .plus(),
         )
         .unit()
@@ -281,7 +278,6 @@ mod pascal_grammar {
                 pascal_type(),
                 token_str(";", spacer()),
             )
-            .unit()
             .plus(),
         )
         .unit()
@@ -296,7 +292,6 @@ mod pascal_grammar {
                 pascal_type(),
                 token_str(";", spacer()),
             )
-            .unit()
             .plus(),
         )
         .unit()
@@ -339,14 +334,13 @@ mod pascal_grammar {
 
     // Dart names this rule `type`, but `type` is a Rust keyword.
     pub fn pascal_type() -> impl Parser<()> {
-        choice!(
+        choice_unit!(
             simple_type(),
             type_pointer(),
             seq!(
                 token_str("packed", spacer()).opt(),
                 choice!(type_set(), type_array(), type_record(), type_file()),
-            )
-            .unit(),
+            ),
         )
     }
 
@@ -406,15 +400,14 @@ mod pascal_grammar {
     pub fn variable() -> impl Parser<()> {
         seq!(
             identifier(),
-            choice!(
+            choice_unit!(
                 seq!(
                     token_str("[", spacer()),
                     expression().plus_sep(token_str(",", spacer()), Trailing::Disallowed),
                     token_str("]", spacer()),
-                )
-                .unit(),
-                seq!(token_str(".", spacer()), identifier()).unit(),
-                token_str("^", spacer()).unit(),
+                ),
+                seq!(token_str(".", spacer()), identifier()),
+                token_str("^", spacer()),
             )
             .star(),
         )
@@ -487,25 +480,22 @@ mod pascal_grammar {
     }
 
     pub fn factor() -> impl Parser<()> {
-        choice!(
+        choice_unit!(
             seq!(
                 token_str("(", spacer()),
                 expression(),
                 token_str(")", spacer()),
-            )
-            .unit(),
-            seq!(token_str("not", spacer()), factor()).unit(),
+            ),
+            seq!(token_str("not", spacer()), factor()),
             seq!(
                 token_str("[", spacer()),
                 seq!(
                     expression(),
                     seq!(token_str("..", spacer()), expression()).opt(),
                 )
-                .unit()
                 .star_sep(token_str(",", spacer()), Trailing::Disallowed),
                 token_str("]", spacer()),
-            )
-            .unit(),
+            ),
             seq!(
                 identifier(),
                 seq!(
@@ -514,19 +504,18 @@ mod pascal_grammar {
                     token_str(")", spacer()),
                 )
                 .opt(),
-            )
-            .unit(),
+            ),
             unsigned_constant(),
             variable(),
         )
     }
 
     pub fn unsigned_constant() -> impl Parser<()> {
-        choice!(
-            token_str("nil", spacer()).unit(),
-            string_literal().unit(),
-            unsigned_number().unit(),
-            identifier().unit(),
+        choice_unit!(
+            token_str("nil", spacer()),
+            string_literal(),
+            unsigned_number(),
+            identifier(),
         )
     }
 
@@ -539,11 +528,9 @@ mod pascal_grammar {
                 token_str(":", spacer()),
                 identifier(),
             )
-            .unit()
             .plus_sep(token_str(";", spacer()), Trailing::Disallowed),
             token_str(")", spacer()),
         )
-        .unit()
         .opt()
         .unit()
     }
@@ -559,37 +546,31 @@ mod pascal_grammar {
     }
 
     pub fn pascal_constant() -> impl Parser<()> {
-        choice!(
-            seq!(
-                one_of("+-"),
-                choice!(identifier().unit(), unsigned_number().unit()),
-            )
-            .unit(),
+        choice_unit!(
+            seq!(one_of("+-"), choice_unit!(identifier(), unsigned_number())),
             unsigned_constant(),
         )
     }
 
     pub fn simple_type() -> impl Parser<()> {
-        choice!(
+        choice_unit!(
             seq!(
                 token_str("(", spacer()),
                 identifier().plus_sep(token_str(",", spacer()), Trailing::Disallowed),
                 token_str(")", spacer()),
-            )
-            .unit(),
+            ),
             seq!(
                 pascal_constant(),
                 token_str("..", spacer()),
                 pascal_constant(),
-            )
-            .unit(),
-            identifier().unit(),
+            ),
+            identifier(),
         )
     }
 
     pub fn field_list() -> impl Parser<()> {
-        choice!(
-            seq!(field_list_base(), field_list_case().opt()).unit(),
+        choice_unit!(
+            seq!(field_list_base(), field_list_case().opt()),
             field_list_case(),
         )
     }
@@ -600,7 +581,6 @@ mod pascal_grammar {
             token_str(":", spacer()),
             pascal_type(),
         )
-        .unit()
         .plus_sep(token_str(";", spacer()), Trailing::Disallowed)
         .unit()
     }
@@ -618,20 +598,19 @@ mod pascal_grammar {
                 field_list(),
                 token_str(")", spacer()),
             )
-            .unit()
             .plus_sep(token_str(";", spacer()), Trailing::Disallowed),
         )
         .unit()
     }
 
     pub fn spacer() -> impl Parser<()> {
-        choice!(whitespace().unit(), comment()).plus().unit()
+        choice_unit!(whitespace(), comment()).plus().unit()
     }
 
     pub fn comment() -> impl Parser<()> {
         seq!(
             string("(*"),
-            choice!(comment(), any().unit()).star_lazy(string("*)")),
+            choice_unit!(comment(), any()).star_lazy(string("*)")),
             string("*)"),
         )
         .unit()
