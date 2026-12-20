@@ -18,7 +18,7 @@ where
     S: Debug + 'static,
     P: Parser<S> + Clone,
 {
-    token_parser(string(literal), spacer).constant(())
+    token_parser(string(literal), spacer).unit()
 }
 
 #[grammar]
@@ -89,14 +89,14 @@ pub mod prolog_grammar {
     }
 
     fn space() -> impl Parser<()> {
-        choice!(whitespace().constant(()), comment_single(), comment_multi(),)
+        choice!(whitespace().unit(), comment_single(), comment_multi(),)
     }
 
     fn comment_single() -> impl Parser<()> {
-        seq!(char('%'), pattern("^\r\n").star()).constant(())
+        seq!(char('%'), pattern("^\r\n").star()).unit()
     }
 
     fn comment_multi() -> impl Parser<()> {
-        seq!(string("/*"), any().star_lazy(string("*/")), string("*/"),).constant(())
+        seq!(string("/*"), any().star_lazy(string("*/")), string("*/"),).unit()
     }
 }

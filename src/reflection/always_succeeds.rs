@@ -75,7 +75,8 @@ fn succeeds_always(parser: &Rc<dyn HasChildren>, set_so_far: &HashSet<PtrKey>) -
         | ParserKind::Token
         | ParserKind::Labeled { .. }
         | ParserKind::Pick { .. }
-        | ParserKind::ElementsAt { .. } => {
+        | ParserKind::ElementsAt { .. }
+        | ParserKind::Unit => {
             let children = parser.children();
             assert!(
                 children.len() == 1,

@@ -74,7 +74,7 @@ mod bibtex_grammar {
     }
 
     fn field_char_within_quotes() -> impl Parser<()> {
-        pattern("^\\\"").constant(())
+        pattern("^\\\"").unit()
     }
 
     fn field_value_in_braces() -> impl Parser<String> {
@@ -86,13 +86,13 @@ mod bibtex_grammar {
         choice!(
             field_char_within_braces(),
             escape_char(),
-            seq!(char('{'), field_string_within_braces(), char('}')).constant(()),
+            seq!(char('{'), field_string_within_braces(), char('}')).unit(),
         )
         .star()
     }
 
     fn field_char_within_braces() -> impl Parser<()> {
-        pattern("^\\{}").constant(())
+        pattern("^\\{}").unit()
     }
 
     fn raw_string() -> impl Parser<String> {
@@ -121,7 +121,7 @@ mod bibtex_grammar {
     }
 
     fn escape_char() -> impl Parser<()> {
-        seq!(char('\\'), any()).constant(())
+        seq!(char('\\'), any()).unit()
     }
 }
 

@@ -51,7 +51,7 @@ where
     S: Debug + 'static,
     P: Parser<S> + Clone,
 {
-    token_parser(string(literal), spacer).constant(())
+    token_parser(string(literal), spacer).unit()
 }
 
 #[grammar]
@@ -65,11 +65,11 @@ pub mod smalltalk_grammar {
     // Whitespace and comments.
 
     fn spacer() -> impl Parser<()> {
-        choice!(whitespace().constant(()), comment())
+        choice!(whitespace().unit(), comment())
     }
 
     fn comment() -> impl Parser<()> {
-        seq!(char('"'), char('"').neg().star(), char('"')).constant(())
+        seq!(char('"'), char('"').neg().star(), char('"')).unit()
     }
 
     // ANSI-standard number literal.
@@ -188,7 +188,7 @@ pub mod smalltalk_grammar {
     }
 
     fn period() -> impl Parser<()> {
-        char('.').constant(())
+        char('.').unit()
     }
 
     fn string_lexical() -> impl Parser<String> {

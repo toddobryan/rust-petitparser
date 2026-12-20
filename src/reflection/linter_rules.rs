@@ -545,6 +545,7 @@ fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
             | ParserKind::Input { .. }
             | ParserKind::Token
             | ParserKind::Labeled { .. }
+            | ParserKind::Unit
     ) {
         let delegate = parser.children()[0].clone();
         parser = delegate;

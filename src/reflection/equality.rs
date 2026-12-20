@@ -167,6 +167,15 @@ mod tests {
         assert!(!equal(char('a').opt_with('!'), char('a').opt_with('!')));
     }
 
+    #[test]
+    fn unit_compares_its_delegate() {
+        assert!(equal(char('a').unit(), char('a').unit()));
+        assert!(!equal(char('a').unit(), char('b').unit()));
+        // `constant` never matches, even with the same value.
+        assert!(!equal(char('a').constant(()), char('a').constant(())));
+        assert!(!equal(char('a').unit(), char('a').constant(())));
+    }
+
     // Ported from upstream 34f2476 ('shared subparser DAG isEqualTo accuracy').
 
     #[test]

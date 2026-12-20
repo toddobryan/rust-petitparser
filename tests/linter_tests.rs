@@ -411,6 +411,7 @@ fn always_succeeds_follows_the_delegate() {
     expect_always_succeeds(digit().star().and());
     expect_always_succeeds(digit().star().map(|v| v.len()));
     expect_always_succeeds(digit().star().constant(1));
+    expect_always_succeeds(digit().star().unit());
     expect_always_succeeds(digit().star().input());
     expect_always_succeeds(digit().star().token());
     expect_always_succeeds(digit().star().labeled("digits"));
@@ -1409,6 +1410,7 @@ fn shadowed_choice_looks_through_parsers_that_only_change_the_value() {
         eq(1),
         "map"
     );
+    expect_that!(shadowed_choices(lt().unit(), le().unit()), eq(1), "unit");
     expect_that!(shadowed_choices(lt().input(), le().input()), eq(1), "input");
     expect_that!(shadowed_choices(lt().token(), le().token()), eq(1), "token");
     expect_that!(
@@ -1579,6 +1581,15 @@ fn unused_result_no_issue_for_opt() {
     assert_no_issues(opt, &[&UnusedResult]);
     let opt_with: Rc<dyn HasChildren> = Rc::new(char('a').opt_with('!').input());
     assert_no_issues(opt_with, &[&UnusedResult]);
+}
+
+#[gtest]
+fn unused_result_no_issue_for_unit() {
+    let p = choice2(char('a').unit(), string("bc").unit()).input();
+    assert_no_issues(Rc::new(p), &[&UnusedResult]);
+    // A result underneath still counts.
+    let p = digit().map(|c| c.to_digit(10).unwrap()).unit().input();
+    assert_one_issue(Rc::new(p), &[&UnusedResult], "Unused result");
 }
 
 // Both ported from upstream 114f3fb ('recursive flatten ignores itself').

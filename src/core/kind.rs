@@ -112,6 +112,7 @@ pub enum ParserKind<'a> {
     Undefined {
         message: &'a str,
     },
+    Unit,
     /// Catch-all for custom `HasChildren` implementors outside this crate's own parser set
     /// (e.g. `TabularDefinition`). The payload is the custom parser's own structural-equality
     /// hook: it lets a downstream parser opt into the linter's `DuplicateParser`/`RepeatedChoice`/

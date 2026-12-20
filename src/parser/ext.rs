@@ -12,6 +12,7 @@ use crate::parser::action::only_if::OnlyIfParser;
 use crate::parser::action::pick::PickParser;
 use crate::parser::action::token::TokenParser;
 use crate::parser::action::trim::TrimmingParser;
+use crate::parser::action::unit::UnitParser;
 use crate::parser::character::whitespace;
 use crate::parser::combinator::lookahead::{AndParser, NotParser};
 use crate::parser::combinator::optional::{OptionalParser, OptionalWithParser};
@@ -61,7 +62,16 @@ where
         ConstantParser {
             delegate: Rc::new(self),
             value,
-            delegate_type: PhantomData,
+        }
+    }
+
+    /// Discards the value and returns `()`, for when only the match matters.
+    ///
+    /// The alternatives of a choice must share one type, and this is a simple way to give them one:
+    /// `choice!(letter().unit(), digit().plus().unit())`.
+    fn unit(self) -> UnitParser<T> {
+        UnitParser {
+            delegate: Rc::new(self),
         }
     }
 

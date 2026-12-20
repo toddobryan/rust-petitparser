@@ -10,7 +10,7 @@ where
     S: Debug + 'static,
     P: Parser<S> + Clone,
 {
-    p.trim_with(spacer.clone(), spacer).constant(())
+    p.trim_with(spacer.clone(), spacer).unit()
 }
 
 fn token_str<S, P>(literal: &'static str, spacer: P) -> impl Parser<()>
@@ -190,7 +190,7 @@ pub mod dart_grammar {
             import_directive().star(),
             top_level_definition().star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn library_directive() -> impl Parser<()> {
@@ -200,14 +200,14 @@ pub mod dart_grammar {
                 qualified(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 part_token(),
                 of_token(),
                 qualified(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -217,7 +217,7 @@ pub mod dart_grammar {
                 import_token(),
                 single_line_string_lexical_token(),
                 deferred_token().opt(),
-                seq!(as_token(), identifier()).constant(()).opt(),
+                seq!(as_token(), identifier()).unit().opt(),
                 seq!(
                     choice!(show_token(), hide_token()),
                     identifier().plus_sep(
@@ -225,11 +225,11 @@ pub mod dart_grammar {
                         Trailing::Disallowed,
                     ),
                 )
-                .constant(())
+                .unit()
                 .opt(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 export_token(),
                 single_line_string_lexical_token(),
@@ -240,17 +240,17 @@ pub mod dart_grammar {
                         Trailing::Disallowed,
                     ),
                 )
-                .constant(())
+                .unit()
                 .opt(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 part_token(),
                 single_line_string_lexical_token(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -258,7 +258,7 @@ pub mod dart_grammar {
         choice!(
             class_definition(),
             function_type_alias(),
-            seq!(function_declaration(), function_body_or_native()).constant(()),
+            seq!(function_declaration(), function_body_or_native()).unit(),
             seq!(
                 return_type().opt(),
                 get_or_set(),
@@ -266,26 +266,26 @@ pub mod dart_grammar {
                 formal_parameter_list(),
                 function_body_or_native(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 final_token(),
                 dart_type().opt(),
                 static_final_declaration_list(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 const_token(),
                 dart_type().opt(),
                 static_final_declaration_list(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 const_initialized_variable_declaration(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -302,7 +302,7 @@ pub mod dart_grammar {
                 class_member_definition().star(),
                 token_str("}", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 seq!(
                     abstract_token().opt(),
@@ -311,7 +311,7 @@ pub mod dart_grammar {
                     type_parameters().opt(),
                     interfaces().opt(),
                 )
-                .constant(()),
+                .unit(),
                 seq!(
                     native_token(),
                     token_parser(string_lexical_token(), hidden_stuff_whitespace()),
@@ -319,18 +319,18 @@ pub mod dart_grammar {
                     class_member_definition().star(),
                     token_str("}", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn type_parameter() -> impl Parser<()> {
         seq!(
             identifier(),
-            seq!(extends_token(), dart_type()).constant(()).opt(),
+            seq!(extends_token(), dart_type()).unit().opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn type_parameters() -> impl Parser<()> {
@@ -338,44 +338,44 @@ pub mod dart_grammar {
             token_str("<", hidden_stuff_whitespace()),
             type_parameter(),
             seq!(token_str(",", hidden_stuff_whitespace()), type_parameter())
-                .constant(())
+                .unit()
                 .star(),
             token_str(">", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn superclass() -> impl Parser<()> {
-        seq!(extends_token(), dart_type()).constant(())
+        seq!(extends_token(), dart_type()).unit()
     }
 
     pub fn interfaces() -> impl Parser<()> {
-        seq!(implements_token(), type_list()).constant(())
+        seq!(implements_token(), type_list()).unit()
     }
 
     // This rule is organized in a way that may not be most readable, but
     // gives the best error messages.
     pub fn class_member_definition() -> impl Parser<()> {
         choice!(
-            seq!(declaration(), token_str(";", hidden_stuff_whitespace())).constant(()),
+            seq!(declaration(), token_str(";", hidden_stuff_whitespace())).unit(),
             seq!(
                 constructor_declaration(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
-            seq!(method_declaration(), function_body_or_native()).constant(()),
+            .unit(),
+            seq!(method_declaration(), function_body_or_native()).unit(),
             seq!(
                 const_token(),
                 factory_constructor_declaration(),
                 function_native(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn function_body_or_native() -> impl Parser<()> {
         choice!(
-            seq!(native_token(), function_body()).constant(()),
+            seq!(native_token(), function_body()).unit(),
             function_native(),
             function_body(),
         )
@@ -387,7 +387,7 @@ pub mod dart_grammar {
             token_parser(string_lexical_token(), hidden_stuff_whitespace()).opt(),
             token_str(";", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     // A method, operator, or constructor (which all should be followed by
@@ -395,10 +395,10 @@ pub mod dart_grammar {
     pub fn method_declaration() -> impl Parser<()> {
         choice!(
             factory_constructor_declaration(),
-            seq!(static_token(), function_declaration()).constant(()),
+            seq!(static_token(), function_declaration()).unit(),
             special_signature_definition(),
-            seq!(function_declaration(), initializers().opt()).constant(()),
-            seq!(named_constructor_declaration(), initializers().opt()).constant(()),
+            seq!(function_declaration(), initializers().opt()).unit(),
+            seq!(named_constructor_declaration(), initializers().opt()).unit(),
         )
     }
 
@@ -406,22 +406,22 @@ pub mod dart_grammar {
     // all should be followed by a semicolon).
     pub fn declaration() -> impl Parser<()> {
         choice!(
-            seq!(function_declaration(), redirection()).constant(()),
-            seq!(named_constructor_declaration(), redirection()).constant(()),
-            seq!(abstract_token(), special_signature_definition()).constant(()),
-            seq!(abstract_token(), function_declaration()).constant(()),
+            seq!(function_declaration(), redirection()).unit(),
+            seq!(named_constructor_declaration(), redirection()).unit(),
+            seq!(abstract_token(), special_signature_definition()).unit(),
+            seq!(abstract_token(), function_declaration()).unit(),
             seq!(
                 static_token(),
                 final_token(),
                 dart_type().opt(),
                 static_final_declaration_list(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 static_token().opt(),
                 const_initialized_variable_declaration(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -433,10 +433,10 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 super_call_or_field_initializer(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn redirection() -> impl Parser<()> {
@@ -444,35 +444,35 @@ pub mod dart_grammar {
             token_str(":", hidden_stuff_whitespace()),
             this_token(),
             seq!(token_str(".", hidden_stuff_whitespace()), identifier())
-                .constant(())
+                .unit()
                 .opt(),
             arguments(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn field_initializer() -> impl Parser<()> {
         seq!(
             seq!(this_token(), token_str(".", hidden_stuff_whitespace()))
-                .constant(())
+                .unit()
                 .opt(),
             identifier(),
             token_str("=", hidden_stuff_whitespace()),
             conditional_expression(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn super_call_or_field_initializer() -> impl Parser<()> {
         choice!(
-            seq!(super_token(), arguments()).constant(()),
+            seq!(super_token(), arguments()).unit(),
             seq!(
                 super_token(),
                 token_str(".", hidden_stuff_whitespace()),
                 identifier(),
                 arguments(),
             )
-            .constant(()),
+            .unit(),
             field_initializer(),
         )
     }
@@ -484,10 +484,10 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 static_final_declaration(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn static_final_declaration() -> impl Parser<()> {
@@ -496,7 +496,7 @@ pub mod dart_grammar {
             token_str("=", hidden_stuff_whitespace()),
             constant_expression(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn function_type_alias() -> impl Parser<()> {
@@ -507,7 +507,7 @@ pub mod dart_grammar {
             formal_parameter_list(),
             token_str(";", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn factory_constructor_declaration() -> impl Parser<()> {
@@ -516,11 +516,11 @@ pub mod dart_grammar {
             qualified(),
             type_parameters().opt(),
             seq!(token_str(".", hidden_stuff_whitespace()), identifier())
-                .constant(())
+                .unit()
                 .opt(),
             formal_parameter_list(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn constructor_declaration() -> impl Parser<()> {
@@ -531,13 +531,13 @@ pub mod dart_grammar {
                 formal_parameter_list(),
                 choice!(redirection(), initializers()).opt(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 const_token().opt(),
                 named_constructor_declaration(),
                 choice!(redirection(), initializers()).opt(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -548,7 +548,7 @@ pub mod dart_grammar {
             identifier(),
             formal_parameter_list(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn special_signature_definition() -> impl Parser<()> {
@@ -560,14 +560,14 @@ pub mod dart_grammar {
                 identifier(),
                 formal_parameter_list(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 return_type().opt(),
                 operator_token(),
                 user_definable_operator(),
                 formal_parameter_list(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -589,13 +589,13 @@ pub mod dart_grammar {
                 token_str("[", hidden_stuff_whitespace()),
                 token_str("]", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str("[", hidden_stuff_whitespace()),
                 token_str("]", hidden_stuff_whitespace()),
                 token_str("=", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -700,20 +700,20 @@ pub mod dart_grammar {
                 optional_formal_parameters().opt(),
                 token_str(")", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str("(", hidden_stuff_whitespace()),
                 named_formal_parameters().opt(),
                 token_str(")", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str("(", hidden_stuff_whitespace()),
                 normal_formal_parameter(),
                 normal_formal_parameter_tail().opt(),
                 token_str(")", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -723,18 +723,18 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 optional_formal_parameters(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str(",", hidden_stuff_whitespace()),
                 named_formal_parameters(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str(",", hidden_stuff_whitespace()),
                 normal_formal_parameter(),
                 normal_formal_parameter_tail().opt(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -756,7 +756,7 @@ pub mod dart_grammar {
             token_str(".", hidden_stuff_whitespace()),
             identifier(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn optional_formal_parameters() -> impl Parser<()> {
@@ -767,11 +767,11 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 default_formal_parameter(),
             )
-            .constant(())
+            .unit()
             .star(),
             token_str("]", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn named_formal_parameters() -> impl Parser<()> {
@@ -782,11 +782,11 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 named_format_parameter(),
             )
-            .constant(())
+            .unit()
             .star(),
             token_str("}", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn named_format_parameter() -> impl Parser<()> {
@@ -796,10 +796,10 @@ pub mod dart_grammar {
                 token_str(":", hidden_stuff_whitespace()),
                 constant_expression(),
             )
-            .constant(())
+            .unit()
             .opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn default_formal_parameter() -> impl Parser<()> {
@@ -809,10 +809,10 @@ pub mod dart_grammar {
                 token_str("=", hidden_stuff_whitespace()),
                 constant_expression(),
             )
-            .constant(())
+            .unit()
             .opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn return_type() -> impl Parser<()> {
@@ -825,9 +825,9 @@ pub mod dart_grammar {
     // production 'finalVarOrType identifier' in numerous places.
     pub fn declared_identifier() -> impl Parser<()> {
         choice!(
-            seq!(final_token(), dart_type().opt(), identifier()).constant(()),
-            seq!(var_token(), identifier()).constant(()),
-            seq!(dart_type(), identifier()).constant(()),
+            seq!(final_token(), dart_type().opt(), identifier()).unit(),
+            seq!(var_token(), identifier()).unit(),
+            seq!(dart_type(), identifier()).unit(),
         )
     }
 
@@ -839,15 +839,15 @@ pub mod dart_grammar {
         seq!(
             identifier(),
             seq!(token_str(".", hidden_stuff_whitespace()), identifier())
-                .constant(())
+                .unit()
                 .star(),
         )
-        .constant(())
+        .unit()
     }
 
     // Dart names this rule `type`, but `type` is a Rust keyword.
     pub fn dart_type() -> impl Parser<()> {
-        seq!(qualified(), type_arguments().opt()).constant(())
+        seq!(qualified(), type_arguments().opt()).unit()
     }
 
     pub fn type_arguments() -> impl Parser<()> {
@@ -856,17 +856,17 @@ pub mod dart_grammar {
             type_list(),
             token_str(">", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn type_list() -> impl Parser<()> {
         seq!(
             dart_type(),
             seq!(token_str(",", hidden_stuff_whitespace()), dart_type())
-                .constant(())
+                .unit()
                 .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn block() -> impl Parser<()> {
@@ -875,15 +875,15 @@ pub mod dart_grammar {
             statements(),
             token_str("}", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn statements() -> impl Parser<()> {
-        statement().star().constant(())
+        statement().star().unit()
     }
 
     pub fn statement() -> impl Parser<()> {
-        seq!(label().star(), non_labelled_statement()).constant(())
+        seq!(label().star(), non_labelled_statement()).unit()
     }
 
     pub fn non_labelled_statement() -> impl Parser<()> {
@@ -894,7 +894,7 @@ pub mod dart_grammar {
                     initialized_variable_declaration(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
                 iteration_statement(),
                 selection_statement(),
                 try_statement(),
@@ -903,7 +903,7 @@ pub mod dart_grammar {
                     identifier().opt(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
             ),
             choice!(
                 seq!(
@@ -911,24 +911,24 @@ pub mod dart_grammar {
                     identifier().opt(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
                 seq!(
                     return_token(),
                     expression().opt(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
                 seq!(
                     throw_token(),
                     expression().opt(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
                 seq!(
                     expression().opt(),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
+                .unit(),
                 seq!(
                     assert_token(),
                     token_str("(", hidden_stuff_whitespace()),
@@ -936,14 +936,14 @@ pub mod dart_grammar {
                     token_str(")", hidden_stuff_whitespace()),
                     token_str(";", hidden_stuff_whitespace()),
                 )
-                .constant(()),
-                seq!(function_declaration(), function_body()).constant(()),
+                .unit(),
+                seq!(function_declaration(), function_body()).unit(),
             ),
         )
     }
 
     pub fn label() -> impl Parser<()> {
-        seq!(identifier(), token_str(":", hidden_stuff_whitespace())).constant(())
+        seq!(identifier(), token_str(":", hidden_stuff_whitespace())).unit()
     }
 
     pub fn iteration_statement() -> impl Parser<()> {
@@ -955,7 +955,7 @@ pub mod dart_grammar {
                 token_str(")", hidden_stuff_whitespace()),
                 statement(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 do_token(),
                 statement(),
@@ -965,7 +965,7 @@ pub mod dart_grammar {
                 token_str(")", hidden_stuff_whitespace()),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 for_token(),
                 token_str("(", hidden_stuff_whitespace()),
@@ -973,7 +973,7 @@ pub mod dart_grammar {
                 token_str(")", hidden_stuff_whitespace()),
                 statement(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -985,9 +985,9 @@ pub mod dart_grammar {
                 token_str(";", hidden_stuff_whitespace()),
                 expression_list().opt(),
             )
-            .constant(()),
-            seq!(declared_identifier(), in_token(), expression()).constant(()),
-            seq!(identifier(), in_token(), expression()).constant(()),
+            .unit(),
+            seq!(declared_identifier(), in_token(), expression()).unit(),
+            seq!(identifier(), in_token(), expression()).unit(),
         )
     }
 
@@ -997,12 +997,12 @@ pub mod dart_grammar {
                 initialized_variable_declaration(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 expression().opt(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1014,9 +1014,9 @@ pub mod dart_grammar {
                 expression(),
                 token_str(")", hidden_stuff_whitespace()),
                 statement(),
-                seq!(else_token(), statement()).constant(()).opt(),
+                seq!(else_token(), statement()).unit().opt(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 switch_token(),
                 token_str("(", hidden_stuff_whitespace()),
@@ -1027,7 +1027,7 @@ pub mod dart_grammar {
                 default_case().opt(),
                 token_str("}", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1039,11 +1039,11 @@ pub mod dart_grammar {
                 expression(),
                 token_str(":", hidden_stuff_whitespace()),
             )
-            .constant(())
+            .unit()
             .plus(),
             statements(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn default_case() -> impl Parser<()> {
@@ -1053,7 +1053,7 @@ pub mod dart_grammar {
             token_str(":", hidden_stuff_whitespace()),
             statements(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn try_statement() -> impl Parser<()> {
@@ -1061,11 +1061,11 @@ pub mod dart_grammar {
             try_token(),
             block(),
             choice!(
-                seq!(catch_part().plus(), finally_part().opt()).constant(()),
+                seq!(catch_part().plus(), finally_part().opt()).unit(),
                 finally_part(),
             ),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn catch_part() -> impl Parser<()> {
@@ -1077,42 +1077,42 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 declared_identifier(),
             )
-            .constant(())
+            .unit()
             .opt(),
             token_str(")", hidden_stuff_whitespace()),
             block(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn finally_part() -> impl Parser<()> {
-        seq!(finally_token(), block()).constant(())
+        seq!(finally_token(), block()).unit()
     }
 
     pub fn initialized_variable_declaration() -> impl Parser<()> {
         seq!(
             declared_identifier(),
             seq!(token_str("=", hidden_stuff_whitespace()), expression())
-                .constant(())
+                .unit()
                 .opt(),
             seq!(
                 token_str(",", hidden_stuff_whitespace()),
                 initialized_identifier(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn initialized_identifier() -> impl Parser<()> {
         seq!(
             identifier(),
             seq!(token_str("=", hidden_stuff_whitespace()), expression())
-                .constant(())
+                .unit()
                 .opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn const_initialized_variable_declaration() -> impl Parser<()> {
@@ -1122,16 +1122,16 @@ pub mod dart_grammar {
                 token_str("=", hidden_stuff_whitespace()),
                 constant_expression(),
             )
-            .constant(())
+            .unit()
             .opt(),
             seq!(
                 token_str(",", hidden_stuff_whitespace()),
                 const_initialized_identifier(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn const_initialized_identifier() -> impl Parser<()> {
@@ -1141,10 +1141,10 @@ pub mod dart_grammar {
                 token_str("=", hidden_stuff_whitespace()),
                 constant_expression(),
             )
-            .constant(())
+            .unit()
             .opt(),
         )
-        .constant(())
+        .unit()
     }
 
     // The constant expression production is used to mark certain expressions
@@ -1157,7 +1157,7 @@ pub mod dart_grammar {
 
     pub fn expression() -> impl Parser<()> {
         choice!(
-            seq!(assignable_expression(), assignment_operator(), expression()).constant(()),
+            seq!(assignable_expression(), assignment_operator(), expression()).unit(),
             conditional_expression(),
         )
     }
@@ -1168,7 +1168,7 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 Trailing::Disallowed,
             )
-            .constant(())
+            .unit()
     }
 
     pub fn arguments() -> impl Parser<()> {
@@ -1179,7 +1179,7 @@ pub mod dart_grammar {
             token_str(")", hidden_stuff_whitespace()),
             null_safety_annotations().opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn argument_list() -> impl Parser<()> {
@@ -1188,11 +1188,11 @@ pub mod dart_grammar {
                 token_str(",", hidden_stuff_whitespace()),
                 Trailing::Disallowed,
             )
-            .constant(())
+            .unit()
     }
 
     pub fn argument_element() -> impl Parser<()> {
-        choice!(seq!(label(), expression()).constant(()), expression())
+        choice!(seq!(label(), expression()).unit(), expression())
     }
 
     pub fn assignable_expression() -> impl Parser<()> {
@@ -1200,11 +1200,11 @@ pub mod dart_grammar {
             seq!(
                 primary(),
                 seq!(arguments().star(), assignable_selector())
-                    .constant(())
+                    .unit()
                     .plus(),
             )
-            .constant(()),
-            seq!(super_token(), assignable_selector()).constant(()),
+            .unit(),
+            seq!(super_token(), assignable_selector()).unit(),
             identifier(),
         )
     }
@@ -1218,10 +1218,10 @@ pub mod dart_grammar {
                 token_str(":", hidden_stuff_whitespace()),
                 expression(),
             )
-            .constant(())
+            .unit()
             .opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn logical_or_expression() -> impl Parser<()> {
@@ -1231,10 +1231,10 @@ pub mod dart_grammar {
                 token_str("||", hidden_stuff_whitespace()),
                 logical_and_expression(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn logical_and_expression() -> impl Parser<()> {
@@ -1244,10 +1244,10 @@ pub mod dart_grammar {
                 token_str("&&", hidden_stuff_whitespace()),
                 bitwise_or_expression(),
             )
-            .constant(())
+            .unit()
             .star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn bitwise_or_expression() -> impl Parser<()> {
@@ -1258,20 +1258,20 @@ pub mod dart_grammar {
                     token_str("|", hidden_stuff_whitespace()),
                     bitwise_xor_expression(),
                 )
-                .constant(())
+                .unit()
                 .star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
                 seq!(
                     token_str("|", hidden_stuff_whitespace()),
                     bitwise_xor_expression(),
                 )
-                .constant(())
+                .unit()
                 .plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1283,20 +1283,20 @@ pub mod dart_grammar {
                     token_str("^", hidden_stuff_whitespace()),
                     bitwise_and_expression(),
                 )
-                .constant(())
+                .unit()
                 .star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
                 seq!(
                     token_str("^", hidden_stuff_whitespace()),
                     bitwise_and_expression(),
                 )
-                .constant(())
+                .unit()
                 .plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1308,20 +1308,20 @@ pub mod dart_grammar {
                     token_str("&", hidden_stuff_whitespace()),
                     equality_expression(),
                 )
-                .constant(())
+                .unit()
                 .star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
                 seq!(
                     token_str("&", hidden_stuff_whitespace()),
                     equality_expression(),
                 )
-                .constant(())
+                .unit()
                 .plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1330,11 +1330,11 @@ pub mod dart_grammar {
             seq!(
                 relational_expression(),
                 seq!(equality_operator(), relational_expression())
-                    .constant(())
+                    .unit()
                     .opt(),
             )
-            .constant(()),
-            seq!(super_token(), equality_operator(), relational_expression()).constant(()),
+            .unit(),
+            seq!(super_token(), equality_operator(), relational_expression()).unit(),
         )
     }
 
@@ -1343,36 +1343,32 @@ pub mod dart_grammar {
             seq!(
                 shift_expression(),
                 choice!(
-                    seq!(is_operator(), dart_type()).constant(()),
-                    seq!(relational_operator(), shift_expression()).constant(()),
+                    seq!(is_operator(), dart_type()).unit(),
+                    seq!(relational_operator(), shift_expression()).unit(),
                 )
                 .opt(),
             )
-            .constant(()),
-            seq!(super_token(), relational_operator(), shift_expression()).constant(()),
+            .unit(),
+            seq!(super_token(), relational_operator(), shift_expression()).unit(),
         )
     }
 
     pub fn is_operator() -> impl Parser<()> {
-        seq!(is_token(), token_str("!", hidden_stuff_whitespace()).opt()).constant(())
+        seq!(is_token(), token_str("!", hidden_stuff_whitespace()).opt()).unit()
     }
 
     pub fn shift_expression() -> impl Parser<()> {
         choice!(
             seq!(
                 additive_expression(),
-                seq!(shift_operator(), additive_expression())
-                    .constant(())
-                    .star(),
+                seq!(shift_operator(), additive_expression()).unit().star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
-                seq!(shift_operator(), additive_expression())
-                    .constant(())
-                    .plus(),
+                seq!(shift_operator(), additive_expression()).unit().plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1381,17 +1377,17 @@ pub mod dart_grammar {
             seq!(
                 multiplicative_expression(),
                 seq!(additive_operator(), multiplicative_expression())
-                    .constant(())
+                    .unit()
                     .star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
                 seq!(additive_operator(), multiplicative_expression())
-                    .constant(())
+                    .unit()
                     .plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
@@ -1400,40 +1396,40 @@ pub mod dart_grammar {
             seq!(
                 unary_expression(),
                 seq!(multiplicative_operator(), unary_expression())
-                    .constant(())
+                    .unit()
                     .star(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 super_token(),
                 seq!(multiplicative_operator(), unary_expression())
-                    .constant(())
+                    .unit()
                     .plus(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn unary_expression() -> impl Parser<()> {
         choice!(
             postfix_expression(),
-            seq!(prefix_operator(), unary_expression()).constant(()),
-            seq!(negate_operator(), super_token()).constant(()),
-            seq!(token_str("-", hidden_stuff_whitespace()), super_token()).constant(()),
-            seq!(increment_operator(), assignable_expression()).constant(()),
+            seq!(prefix_operator(), unary_expression()).unit(),
+            seq!(negate_operator(), super_token()).unit(),
+            seq!(token_str("-", hidden_stuff_whitespace()), super_token()).unit(),
+            seq!(increment_operator(), assignable_expression()).unit(),
         )
     }
 
     pub fn postfix_expression() -> impl Parser<()> {
         choice!(
-            seq!(assignable_expression(), postfix_operator()).constant(()),
-            seq!(primary(), selector().star()).constant(()),
+            seq!(assignable_expression(), postfix_operator()).unit(),
+            seq!(primary(), selector().star()).unit(),
         )
     }
 
     pub fn selector() -> impl Parser<()> {
         choice!(
-            seq!(null_safety_annotations().opt(), assignable_selector()).constant(()),
+            seq!(null_safety_annotations().opt(), assignable_selector()).unit(),
             arguments(),
         )
     }
@@ -1452,35 +1448,35 @@ pub mod dart_grammar {
                 expression(),
                 token_str("]", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 token_str(".", hidden_stuff_whitespace()),
                 identifier(),
                 null_safety_annotations().opt(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn primary() -> impl Parser<()> {
         choice!(
             this_token(),
-            seq!(super_token(), assignable_selector()).constant(()),
+            seq!(super_token(), assignable_selector()).unit(),
             seq!(
                 const_token().opt(),
                 type_arguments().opt(),
                 compound_literal(),
             )
-            .constant(()),
+            .unit(),
             seq!(
                 choice!(new_token(), const_token()),
                 dart_type(),
                 seq!(token_str(".", hidden_stuff_whitespace()), identifier())
-                    .constant(())
+                    .unit()
                     .opt(),
                 arguments(),
             )
-            .constant(()),
+            .unit(),
             function_expression(),
             expression_in_parentheses(),
             literal(),
@@ -1494,7 +1490,7 @@ pub mod dart_grammar {
             expression(),
             token_str(")", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn literal() -> impl Parser<()> {
@@ -1522,11 +1518,11 @@ pub mod dart_grammar {
                 expression_list(),
                 token_str(",", hidden_stuff_whitespace()).opt(),
             )
-            .constant(())
+            .unit()
             .opt(),
             token_str("]", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn map_literal() -> impl Parser<()> {
@@ -1538,15 +1534,15 @@ pub mod dart_grammar {
                     token_str(",", hidden_stuff_whitespace()),
                     map_literal_entry(),
                 )
-                .constant(())
+                .unit()
                 .star(),
                 token_str(",", hidden_stuff_whitespace()).opt(),
             )
-            .constant(())
+            .unit()
             .opt(),
             token_str("}", hidden_stuff_whitespace()),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn map_literal_entry() -> impl Parser<()> {
@@ -1555,7 +1551,7 @@ pub mod dart_grammar {
             token_str(":", hidden_stuff_whitespace()),
             expression(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn function_expression() -> impl Parser<()> {
@@ -1565,18 +1561,18 @@ pub mod dart_grammar {
             formal_parameter_list(),
             function_expression_body(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn function_declaration() -> impl Parser<()> {
         choice!(
-            seq!(return_type(), identifier(), formal_parameter_list()).constant(()),
-            seq!(identifier(), formal_parameter_list()).constant(()),
+            seq!(return_type(), identifier(), formal_parameter_list()).unit(),
+            seq!(identifier(), formal_parameter_list()).unit(),
         )
     }
 
     pub fn function_prefix() -> impl Parser<()> {
-        seq!(return_type().opt(), identifier()).constant(())
+        seq!(return_type().opt(), identifier()).unit()
     }
 
     pub fn function_body() -> impl Parser<()> {
@@ -1586,14 +1582,14 @@ pub mod dart_grammar {
                 expression(),
                 token_str(";", hidden_stuff_whitespace()),
             )
-            .constant(()),
+            .unit(),
             block(),
         )
     }
 
     pub fn function_expression_body() -> impl Parser<()> {
         choice!(
-            seq!(token_str("=>", hidden_stuff_whitespace()), expression()).constant(()),
+            seq!(token_str("=>", hidden_stuff_whitespace()), expression()).unit(),
             block(),
         )
     }
@@ -1606,13 +1602,13 @@ pub mod dart_grammar {
             identifier_start_lexical_token(),
             identifier_part_lexical_token().star(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn hex_number_lexical_token() -> impl Parser<()> {
         choice!(
-            seq!(string("0x").constant(()), hex_digit_lexical_token().plus()).constant(()),
-            seq!(string("0X").constant(()), hex_digit_lexical_token().plus()).constant(()),
+            seq!(string("0x").unit(), hex_digit_lexical_token().plus()).unit(),
+            seq!(string("0X").unit(), hex_digit_lexical_token().plus()).unit(),
         )
     }
 
@@ -1624,20 +1620,20 @@ pub mod dart_grammar {
                 exponent_lexical_token().opt(),
                 number_opt_illegal_end_lexical_token(),
             )
-            .constant(()),
+            .unit(),
             seq!(
-                char('.').constant(()),
+                char('.').unit(),
                 digit_lexical_token().plus(),
                 exponent_lexical_token().opt(),
                 number_opt_illegal_end_lexical_token(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn number_opt_fractional_part_lexical_token() -> impl Parser<()> {
         choice!(
-            seq!(char('.').constant(()), digit_lexical_token().plus()).constant(()),
+            seq!(char('.').unit(), digit_lexical_token().plus()).unit(),
             epsilon(),
         )
     }
@@ -1647,18 +1643,15 @@ pub mod dart_grammar {
     }
 
     pub fn hex_digit_lexical_token() -> impl Parser<()> {
-        pattern("0-9a-fA-F").constant(())
+        pattern("0-9a-fA-F").unit()
     }
 
     pub fn identifier_start_lexical_token() -> impl Parser<()> {
-        choice!(
-            identifier_start_no_dollar_lexical_token(),
-            char('$').constant(()),
-        )
+        choice!(identifier_start_no_dollar_lexical_token(), char('$').unit(),)
     }
 
     pub fn identifier_start_no_dollar_lexical_token() -> impl Parser<()> {
-        choice!(letter_lexical_token(), char('_').constant(()))
+        choice!(letter_lexical_token(), char('_').unit())
     }
 
     pub fn identifier_part_lexical_token() -> impl Parser<()> {
@@ -1666,25 +1659,25 @@ pub mod dart_grammar {
     }
 
     pub fn letter_lexical_token() -> impl Parser<()> {
-        letter().constant(())
+        letter().unit()
     }
 
     pub fn digit_lexical_token() -> impl Parser<()> {
-        digit().constant(())
+        digit().unit()
     }
 
     pub fn exponent_lexical_token() -> impl Parser<()> {
         seq!(
-            pattern("eE").constant(()),
+            pattern("eE").unit(),
             pattern("+-").opt(),
             digit_lexical_token().plus(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn string_lexical_token() -> impl Parser<()> {
         choice!(
-            seq!(char('@').opt(), multi_line_string_lexical_token()).constant(()),
+            seq!(char('@').opt(), multi_line_string_lexical_token()).unit(),
             single_line_string_lexical_token(),
         )
     }
@@ -1692,81 +1685,81 @@ pub mod dart_grammar {
     pub fn multi_line_string_lexical_token() -> impl Parser<()> {
         choice!(
             seq!(
-                string("\"\"\"").constant(()),
-                any().star_lazy(string("\"\"\"")).constant(()),
-                string("\"\"\"").constant(()),
+                string("\"\"\"").unit(),
+                any().star_lazy(string("\"\"\"")).unit(),
+                string("\"\"\"").unit(),
             )
-            .constant(()),
+            .unit(),
             seq!(
-                string("'''").constant(()),
-                any().star_lazy(string("'''")).constant(()),
-                string("'''").constant(()),
+                string("'''").unit(),
+                any().star_lazy(string("'''")).unit(),
+                string("'''").unit(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn single_line_string_lexical_token() -> impl Parser<()> {
         choice!(
             seq!(
-                char('"').constant(()),
+                char('"').unit(),
                 string_content_double_quoted_lexical_token().star(),
-                char('"').constant(()),
+                char('"').unit(),
             )
-            .constant(()),
+            .unit(),
             seq!(
-                char('\'').constant(()),
+                char('\'').unit(),
                 string_content_single_quoted_lexical_token().star(),
-                char('\'').constant(()),
+                char('\'').unit(),
             )
-            .constant(()),
+            .unit(),
             seq!(
-                string("@\"").constant(()),
+                string("@\"").unit(),
                 pattern("^\"\n\r").star(),
-                char('"').constant(()),
+                char('"').unit(),
             )
-            .constant(()),
+            .unit(),
             seq!(
-                string("@'").constant(()),
+                string("@'").unit(),
                 pattern("^'\n\r").star(),
-                char('\'').constant(()),
+                char('\'').unit(),
             )
-            .constant(()),
+            .unit(),
         )
     }
 
     pub fn string_content_double_quoted_lexical_token() -> impl Parser<()> {
         choice!(
-            pattern("^\\\"\n\r").constant(()),
-            seq!(char('\\').constant(()), pattern("\n\r").constant(())).constant(()),
+            pattern("^\\\"\n\r").unit(),
+            seq!(char('\\').unit(), pattern("\n\r").unit()).unit(),
         )
     }
 
     pub fn string_content_single_quoted_lexical_token() -> impl Parser<()> {
         choice!(
-            pattern("^\\'\n\r").constant(()),
-            seq!(char('\\').constant(()), pattern("\n\r").constant(())).constant(()),
+            pattern("^\\'\n\r").unit(),
+            seq!(char('\\').unit(), pattern("\n\r").unit()).unit(),
         )
     }
 
     pub fn newline_lexical_token() -> impl Parser<()> {
-        pattern("\n\r").constant(())
+        pattern("\n\r").unit()
     }
 
     pub fn hashbang_lexical_token() -> impl Parser<()> {
         seq!(
-            string("#!").constant(()),
+            string("#!").unit(),
             pattern("^\n\r").star(),
             newline_lexical_token().opt(),
         )
-        .constant(())
+        .unit()
     }
 
     // -----------------------------------------------------------------
     // Whitespace and comments.
     // -----------------------------------------------------------------
     pub fn hidden_whitespace() -> impl Parser<()> {
-        hidden_stuff_whitespace().plus().constant(())
+        hidden_stuff_whitespace().plus().unit()
     }
 
     pub fn hidden_stuff_whitespace() -> impl Parser<()> {
@@ -1778,25 +1771,25 @@ pub mod dart_grammar {
     }
 
     pub fn visible_whitespace() -> impl Parser<()> {
-        whitespace().constant(())
+        whitespace().unit()
     }
 
     pub fn single_line_comment() -> impl Parser<()> {
         seq!(
-            string("//").constant(()),
+            string("//").unit(),
             newline_lexical_token().neg().star(),
             newline_lexical_token().opt(),
         )
-        .constant(())
+        .unit()
     }
 
     pub fn multi_line_comment() -> impl Parser<()> {
         seq!(
-            string("/*").constant(()),
-            choice!(multi_line_comment(), string("*/").neg().constant(())).star(),
-            string("*/").constant(()),
+            string("/*").unit(),
+            choice!(multi_line_comment(), string("*/").neg().unit()).star(),
+            string("*/").unit(),
         )
-        .constant(())
+        .unit()
     }
 }
 

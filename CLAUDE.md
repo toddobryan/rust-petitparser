@@ -93,6 +93,7 @@ src/
       only_if.rs  - OnlyIfParser (predicate gate on success value)
       flat_map.rs - FlatMapParser (monadic bind: value → next parser)
       constant.rs - ConstantParser<T,V> (.constant(value) — replace matched value with a clone, V: Clone)
+      unit.rs     - UnitParser<T> (.unit() — discard the value, return ())
       trim.rs     - TrimmingParser<T,Bef,Aft> (trim/trim_with: repeat each trimmer zero or more times)
     repeater/
       possessive.rs  - PossessiveRepeatingParser<T> { min, max }
@@ -104,7 +105,7 @@ src/
     ext.rs        - ParserExt<T> extension trait: map, flat_map, rep, times, star, plus, opt,
                     token, trim, input, input_with_message, only_if, only_if_with_message,
                     only_if_with_factory, all_matches, and, not, labeled, skip,
-                    skip_left, skip_right, end, to,
+                    skip_left, skip_right, end, constant, unit,
                     rep_sep, star_sep, plus_sep,
                     rep_lazy, star_lazy, plus_lazy
     misc/
@@ -320,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 874 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 880 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -367,7 +368,7 @@ hit the compiler error cold):
 - `rep_greedy`, `star_greedy`, `plus_greedy` (greedy repeaters: consume as much as possible, then
   backtrack one element at a time until `limit: impl Parser<()>` succeeds — limit's value type is
   fixed to `()`, unlike the lazy variants' `impl Parser<L>`, so non-`()` limiters like `digit()`
-  need `.constant(())` first). `GreedyRepeatingParser` (`src/parser/repeater/greedy.rs`). Ported from
+  need `.unit()` first). `GreedyRepeatingParser` (`src/parser/repeater/greedy.rs`). Ported from
   dart's `GreedyRepeatingParser`, which `LimitedRepeatingParser`s into a min-loop (hard-fails via `?`
   if it can't even reach `min` — correct, since there's no valid backtrack point below `min`) then a
   max-loop that grows `elements`/`contexts` (or `count`/`positions` in `fast_parse_on`) in lockstep,
@@ -385,6 +386,7 @@ hit the compiler error cold):
 - `skip(open, close)` — wraps parser between delimiters, returns inner value
 - `skip_left(before)`, `skip_right(after)`, `end()` — variants of skip
 - `constant(value)` — replaces the matched value with a clone of `value` (`V: Clone + Debug`)
+- `unit()` — discards the matched value and returns `()`. Not in dart
 - `labeled(label)` — replaces failure message
 - `string(&str)`, `string_ignore_case(&str)` via `StringParser` (`src/parser/string.rs`, dart's
   `c926f64` "real string parsers"): stores the literal and its chars, compares char by char
@@ -715,7 +717,7 @@ hit the compiler error cold):
   `choice!`/`choiceN` to produce the same `T`, unlike dart's dynamically-typed `toChoiceParser()`.
   We hit this twice during the example-grammar ports, pre-dating `choice!` itself —
   `bibtex.rs`'s `field_string_within_braces` (three alternatives erased to `Parser<()>` via
-  `.constant(())` since only the consumed span mattered, recovered later via
+  `.unit()` since only the consumed span mattered, recovered later via
   `.input_with_message(...)`) and `pascal.rs`'s whole grammar (typed `Parser<()>` everywhere from
   the start, since it's a pure recognizer with no AST, so the 11-way `statement()` choice never
   even hit a type mismatch). Neither case needed actual heterogeneous *values* preserved; if a
@@ -1152,15 +1154,11 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `dart_test.dart`'s ~570 lines never inspect any extracted parse value, only call
     `isSuccess(input)`/`isFailure(input)` (implicit end-of-input + no-exception checks), so a
     full erasure design loses no test coverage while sidestepping type-juggling across ~100+
-    productions. **Erasure convention: every rule body ends in `.constant(())`** — not
-    `.map(|_| ())` — unless it's a bare delegating call to an already-`()`-typed rule; a leaf
-    construct used inline as one `choiceN(...)` arm gets `.constant(())` at that inline site,
-    since `choiceN`'s arms must share one value type. `.constant(value)` is the dedicated
-    combinator for "discard the delegate's matched value, succeed with a clone of `value`
-    instead" — exactly this shape — versus `.map(|_| ())`'s closure expressing the same thing
-    more indirectly; prefer it over `.map(|_| ())` everywhere in this codebase, not just here.
-    (Originally written as `.map(|_| ())` throughout; swept to `.constant(())` across
-    `dart.rs`/`pascal.rs`/`bibtex.rs`/`smalltalk/mod.rs` once this was noticed.)
+    productions. **Erasure convention: every rule body ends in `.unit()`**,
+    unless it's a bare call to a rule that already returns `()`. An alternative of a choice gets
+    `.unit()` of its own, since a choice's alternatives must share one type. Use `.unit()` in place of
+    `.map(|_| ())` or `.constant(())` everywhere in this codebase, not just here: only `.unit()`
+    compares equal to another one over an equal delegate, and only it isn't a result to `UnusedResult`.
     - Rust-keyword collision: dart's rule named `type` → `dart_type` (mirrors pascal's `type` →
       `pascal_type`).
     - `token_str`/`token_parser` (the free helper functions outside the `#[grammar]` module) have
@@ -1427,7 +1425,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     every rule in every grammar as a warning. We consciously accepted the "must resolve every
     parser" inefficiency when we chose the all-`Settable` design, so this lint doesn't apply to us.
     Not implemented; no test.
-  - **Complete variant list for `ParserKind` (37 variants):** every concrete `HasChildren` impl
+  - **Complete variant list for `ParserKind` (38 variants):** every concrete `HasChildren` impl
     needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceN`→one `Choice { joiner }`; the three repeaters
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
@@ -1442,7 +1440,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     factory, message }` (its message compares by text). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
     `Epsilon`, `FlatMap`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
     `opt()` (`None`, so equal when the delegates are) and `opt_with()` (`Some`, never equal). Unit: `And`, `Position`, `Sequence`, `Skip`,
-    `Settable`, `Token`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
+    `Settable`, `Token`, `Unit`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a
     `grep "HasChildren for"` skips right past.
   - **Deferred refactor 1 — make `ParserKind` borrow (`ParserKind<'_>`), not own.** Currently

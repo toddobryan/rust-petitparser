@@ -5,8 +5,13 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 874 tests pass. Next: the last `dc35c4a` commit, the wider `UnusedResult`. Todd agreed to the
-plan, which is in the sub-items under "Locations and lints".
+All 880 tests pass. Next, in this order:
+
+1. The lint for `.constant(())`, in "Our own additions".
+2. The last `dc35c4a` commit, the wider `UnusedResult`.
+3. `choice_unit!` and the rest of "Our own additions".
+
+Todd agreed to both plans, which are in the sub-items.
 
 Replace this section at the end of each session.
 
@@ -150,7 +155,7 @@ several.
 - [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
-  - Three commits, in the order below. The last one ticks this item.
+  - Four commits, in the order below. The last one ticks this item.
   - [x] `Analyzer::always_succeeds`, and use it in `UnreachableChoice`
     - Dart's lints say "never fails" but check `isNullable`, which only means "can match empty".
       Reproduced: `any().star_lazy(char(';'))`, the same with `star_greedy`, `star().only_if(..)` and
@@ -164,11 +169,16 @@ several.
       elements; a greedy one never backtracks, so it acts like `rep`. Dart's message only fits lazy
       with `min` 0.
     - Besides dart's tests, check that `any().star_lazy(char(';'))` isn't reported by any of them.
-  - [ ] `UnusedResult` for `Trim` and `Skip` (the parts before and after), `Not` and `Constant`
-    - `.constant(())` stops counting as a result, since we use it everywhere to make types match.
-      Otherwise every token trimmed with Pascal's `spacer()` would be reported. The kind becomes
-      `Constant(Option<NeverEq>)`, with `None` for `()`, as `Optional` does.
-    - Two `.constant(())` over equal parsers then compare equal, so `DuplicateParser` may report more.
+  - [x] `.unit()`, which discards the value and returns `()`, with its own struct and
+    `ParserKind::Unit`
+    - Replaces `.constant(())`, which the example grammars used 336 times. `Unit` isn't a result, so
+      `UnusedResult` won't report it. Otherwise every token trimmed with Pascal's `spacer()` would be.
+    - Two `.unit()`s over equal parsers compare equal, so `DuplicateParser` may report more.
+    - Replace `.constant(())` in the example grammars in the same commit. Leave it in tests that are
+      about `constant`.
+    - Like Pascal's `constant`, a public grammar rule named `unit` would collide with this method.
+  - [ ] `UnusedResult` for `Trim` and `Skip` (the parts before and after), `Not`, `Constant` and
+    `Unit`
 
 ### Expressions
 
@@ -203,6 +213,20 @@ These are not upstream bugs. All were reproduced, and all are fixed.
     panicked with "must always consume" when the `star()` matched empty.
   - There are two structs, `OptionalParser` and `OptionalWithParser`, so that `opt()` doesn't need
     `T: Clone`.
+
+## Our own additions
+
+Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a`).
+
+- [ ] A lint that says to replace `.constant(())` with `.unit()`
+- [ ] `choice_unit!(a, b, c)`, which expands to `choice3(a.unit(), b.unit(), c.unit())`
+  - The alternatives of a choice must share one type, so 143 of the grammars' 336 `.unit()`s are on
+    alternatives. `seq!(..).unit()` is short enough, so `seq!` gets nothing new.
+  - Not `choice!(.. => _)`: in `seq!`, `=>` maps the whole result, and this would apply to each
+    alternative.
+  - Use it in the example grammars, and remove the `.unit()` calls inside sequences whose result is
+    discarded anyway, such as `.unit().opt().unit()`.
+- [ ] Let greedy repeaters take a limit of any type, as lazy ones do. Today it must be `Parser<()>`.
 
 ## Decisions for Todd
 

@@ -102,6 +102,44 @@ fn constant_fast_parse_on_skips_cloning_the_replacement_value() {
 }
 
 #[gtest]
+fn unit_discards_the_value_and_keeps_the_position() {
+    assert_success!(char('a').unit(), "ab", (), 1);
+    assert_success!(digit().plus().unit(), "123a", (), 3);
+}
+
+#[gtest]
+fn unit_fails_as_its_delegate_does() {
+    let pair = || seq2(char('a'), digit());
+    let expected = pair().parse("ab").unwrap_err();
+    assert_failure!(
+        pair().unit(),
+        "ab",
+        expected.message.as_str(),
+        expected.position()
+    );
+}
+
+#[gtest]
+fn unit_gives_alternatives_one_type() {
+    let p = choice2(char('a').unit(), digit().plus().unit());
+    assert_success!(p, "a", ());
+    assert_success!(p, "12", ());
+}
+
+#[gtest]
+fn unit_fast_parse_on_skips_inner_side_effects() {
+    let calls = Rc::new(RefCell::new(0));
+    let calls_in_closure = calls.clone();
+    let p = digit()
+        .map(move |_| *calls_in_closure.borrow_mut() += 1)
+        .unit();
+
+    let pos = p.fast_parse_on(&Context::new("1", 0));
+    assert_that!(pos, eq(Some(1)));
+    assert_that!(*calls.borrow(), eq(0));
+}
+
+#[gtest]
 fn token_fast_parse_on_skips_building_the_token_and_inner_side_effects() {
     // Token wraps a map()'d delegate, proving the skip composes: neither the inner mapping
     // function nor the Token construction runs on the fast path.

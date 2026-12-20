@@ -31,7 +31,8 @@ pub trait HasChildren: Debug {
     /// A parser that produces a value which a surrounding flatten (`.input()`) would discard.
     /// Derived from [`kind`](HasChildren::kind) — the one remaining semantic helper now that the
     /// raw type-flags are gone; all classification goes through `kind()` (a `matches!` on the
-    /// returned [`ParserKind`]).
+    /// returned [`ParserKind`]). UnitParser is left out, since returning () is like returning
+    /// nothing.
     fn is_result_producing(&self) -> bool {
         matches!(
             self.kind(),

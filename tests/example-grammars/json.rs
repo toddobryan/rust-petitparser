@@ -65,11 +65,11 @@ mod json_grammar {
     }
 
     fn fraction() -> impl Parser<()> {
-        seq!(char('.'), digit().plus()).constant(())
+        seq!(char('.'), digit().plus()).unit()
     }
 
     fn exponent() -> impl Parser<()> {
-        seq!(char_ci('e'), one_of("+-").opt(), digit().plus()).constant(())
+        seq!(char_ci('e'), one_of("+-").opt(), digit().plus()).unit()
     }
 
     fn boolean() -> impl Parser<Json> {
