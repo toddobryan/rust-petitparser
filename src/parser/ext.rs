@@ -14,6 +14,7 @@ use crate::parser::action::token::TokenParser;
 use crate::parser::action::trim::TrimmingParser;
 use crate::parser::character::whitespace;
 use crate::parser::combinator::lookahead::{AndParser, NotParser};
+use crate::parser::combinator::optional::{OptionalParser, OptionalWithParser};
 use crate::parser::combinator::skip::SkipParser;
 use crate::parser::misc::end::eof;
 use crate::parser::misc::epsilon::epsilon;
@@ -238,15 +239,19 @@ where
     }
 
     fn opt(self) -> impl Parser<Option<T>> {
-        self.rep(0, Some(1)).map(|vec| vec.into_iter().next())
+        OptionalParser {
+            delegate: Rc::new(self),
+        }
     }
 
     fn opt_with(self, value: T) -> impl Parser<T>
     where
         T: Clone + 'static,
     {
-        self.rep(0, Some(1))
-            .map(move |vec| vec.into_iter().next().unwrap_or(value.clone()))
+        OptionalWithParser {
+            delegate: Rc::new(self),
+            otherwise: value,
+        }
     }
 
     fn token(self) -> TokenParser<T> {

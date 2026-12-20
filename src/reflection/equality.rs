@@ -158,6 +158,15 @@ mod tests {
         assert!(!equal(plain(), digit().only_if(is_odd)));
     }
 
+    #[test]
+    fn opt_compares_its_delegate() {
+        assert!(equal(char('a').opt(), char('a').opt()));
+        assert!(!equal(char('a').opt(), char('b').opt()));
+        assert!(!equal(char('a').opt(), char('a').opt_with('!')));
+        // Dart compares the two values. Ours might not be comparable, so they never match.
+        assert!(!equal(char('a').opt_with('!'), char('a').opt_with('!')));
+    }
+
     // Ported from upstream 34f2476 ('shared subparser DAG isEqualTo accuracy').
 
     #[test]

@@ -170,10 +170,12 @@ fn is_nullable_star_is_true() {
 
 #[gtest]
 fn is_nullable_opt_is_true() {
-    // opt() = rep(0, Some(1)) — min == 0 → is_directly_nullable
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').rep(0, Some(1)));
-    let a = Analyzer::new(p.clone());
-    assert_that!(a.is_nullable(&p), is_true());
+    let opt: Rc<dyn HasChildren> = Rc::new(char('a').opt());
+    let opt_with: Rc<dyn HasChildren> = Rc::new(char('a').opt_with('!'));
+    for p in [opt, opt_with] {
+        let a = Analyzer::new(p.clone());
+        assert_that!(a.is_nullable(&p), is_true());
+    }
 }
 
 #[gtest]
@@ -624,7 +626,7 @@ fn nullable_repeater_nonnullable_element_and_sep_no_issue() {
 fn nullable_repeater_no_issue_for_skip_with_one_nullable_part() {
     // skip_left(q) is skip(q, epsilon()). A skip is a sequence, so it can match empty only if all
     // three parts can; the epsilon() alone must not make it nullable.
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').skip_left(char('b')).opt());
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').skip_left(char('b')).star());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
@@ -638,6 +640,13 @@ fn nullable_repeater_flags_skip_with_all_parts_nullable() {
 fn nullable_repeater_flags_star_of_empty_string() {
     let root: Rc<dyn HasChildren> = Rc::new(string("").star());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
+}
+
+#[gtest]
+fn nullable_repeater_no_issue_for_opt_of_a_nullable_parser() {
+    // opt() isn't a repeater: it runs its delegate once, so an empty match is fine.
+    let root: Rc<dyn HasChildren> = Rc::new(char('a').star().opt());
+    assert_no_issues(root, &[&NullableRepeater]);
 }
 
 // Ported from upstream 114f3fb ('trimming with nullable trimmer triggers issue'). A trimmer is
@@ -1037,13 +1046,20 @@ fn unused_result_no_issue_without_a_result_producing_child() {
     assert_no_issues(root, &[&UnusedResult]);
 }
 
-// Both ported from upstream 114f3fb ('recursive flatten ignores itself'). Dart ends the recursion
-// with `optional()`. Our `opt()` contains a `map`, which this rule reports, so these use a choice.
+#[gtest]
+fn unused_result_no_issue_for_opt() {
+    let opt: Rc<dyn HasChildren> = Rc::new(char('a').opt().input());
+    assert_no_issues(opt, &[&UnusedResult]);
+    let opt_with: Rc<dyn HasChildren> = Rc::new(char('a').opt_with('!').input());
+    assert_no_issues(opt_with, &[&UnusedResult]);
+}
+
+// Both ported from upstream 114f3fb ('recursive flatten ignores itself').
 
 #[gtest]
 fn unused_result_recursive_flatten_ignores_itself() {
     let mut plain = SettableParser::<String>::undefined();
-    plain.set(seq2(char('a'), choice2(plain.borrow(), string("b"))).input());
+    plain.set(seq2(char('a'), plain.borrow().opt()).input());
     assert_no_issues(Rc::new(plain), &[&UnusedResult]);
 }
 
@@ -1051,7 +1067,7 @@ fn unused_result_recursive_flatten_ignores_itself() {
 fn unused_result_recursive_flatten_still_flags_other_parsers() {
     let number = digit().map(|c| c.to_digit(10).unwrap());
     let mut inner = SettableParser::<String>::undefined();
-    inner.set(seq2(number, choice2(inner.borrow(), string("b"))).input());
+    inner.set(seq2(number, inner.borrow().opt()).input());
     assert_one_issue(Rc::new(inner), &[&UnusedResult], "Unused result");
 }
 

@@ -81,6 +81,7 @@ src/
       sequence.rs   - Seq2-9 via impl_seq! macro (generic over value types T1..Tn only)
       settable.rs   - SettableParser<T> / SettableParserRef<T> for recursive grammars
       lookahead.rs  - AndParser<T>, NotParser<T>
+      optional.rs   - OptionalParser<T> (opt), OptionalWithParser<T> (opt_with)
       skip.rs       - SkipParser<Aft, Bef, T> (open, content, close → content)
     action/
       map.rs      - MapParser<T, F> (delegate: Rc<dyn Parser<T>>, needs PhantomData<T>)
@@ -284,10 +285,9 @@ hit the compiler error cold):
 - `.constant(value)` — `ConstantParser<T, V> where V: Clone + Debug`
   (`src/parser/action/constant.rs`); note it's the *replacement* value type `V` that needs
   `Clone`, not the delegate's `T`.
-- `.opt_with(value)` / a from-scratch `OptionalParser<T, P>` (dart's `optionalWith` /
-  `OptionalParser`) — needs `T: Clone` for the same reason as `success`, as a bound on the method.
-  It's still composed from `.rep(0, Some(1)).map(..)`; the dedicated parser type is an open item in
-  PORTING.md, under "Our own bugs".
+- `.opt_with(value)` — `OptionalWithParser<T>` (`src/parser/combinator/optional.rs`), for the same
+  reason as `success`. `.opt()` has its own struct, `OptionalParser<T>`, so it doesn't need `Clone`;
+  dart uses one class for both, with `null` as the value.
 - `ExpressionGroup::build_optional`/`build` and `ExpressionBuilder::build` (implemented,
   `src/expression/`) — **transitively and unconditionally** need `T: Clone`, because `build()`'s
   pipeline always calls `build_optional` as its last step
@@ -321,7 +321,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 824 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 832 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1334,7 +1334,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every
     directly nullable leaf, not just the sentinel; `nullable_terminals`). `follow_steps` differs
     from dart in two ways: a repeater with `max: Some(1)` isn't followed by its own delegate,
-    because our `opt()` is `rep(0, Some(1))` while dart's `optional()` isn't a repeater; and
+    since it runs at most once (`opt()` isn't a repeater, as in dart, so this is for `rep(0, Some(1))`); and
     `Trailing::Allowed`/`Required` add a final separator step. Every `.borrow()` of a rule is its
     own graph node, so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
     follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
@@ -1422,7 +1422,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     every rule in every grammar as a warning. We consciously accepted the "must resolve every
     parser" inefficiency when we chose the all-`Settable` design, so this lint doesn't apply to us.
     Not implemented; no test.
-  - **Complete variant list for `ParserKind` (32 variants):** every concrete `HasChildren` impl
+  - **Complete variant list for `ParserKind` (37 variants):** every concrete `HasChildren` impl
     needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceN`→one `Choice { joiner }`; the three repeaters
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
@@ -1435,7 +1435,8 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
     (`Trailing` derives `PartialEq`). Reference (fn-ptr erased to `*const ()`): `OnlyIf { predicate,
     factory, message }` (its message compares by text). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
-    `Epsilon`, `FlatMap`, `Map`, `Success`. Unit: `And`, `Position`, `Sequence`, `Skip`,
+    `Epsilon`, `FlatMap`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
+    `opt()` (`None`, so equal when the delegates are) and `opt_with()` (`Some`, never equal). Unit: `And`, `Position`, `Sequence`, `Skip`,
     `Settable`, `Token`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a
     `grep "HasChildren for"` skips right past.

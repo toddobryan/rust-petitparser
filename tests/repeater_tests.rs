@@ -44,24 +44,45 @@ fn star_with_opt_test() {
     assert_success!(p, "xxxy", &Some(vec!['x', 'x', 'x']), 3);
 }
 
+// opt() runs its delegate once, so unlike a repeater it accepts one that matches empty.
 #[gtest]
-fn star_with_opt_that_doesnt_consume_should_panic() {
+fn star_with_opt_that_doesnt_consume() {
     let p = char('x').star().opt();
-    let orig = panic::take_hook();
+    assert_success!(p, "y", &Some(vec![]), 0);
+}
 
-    panic::set_hook(Box::new(|_| {}));
+#[gtest]
+fn opt_consumes_nothing_when_the_delegate_fails_partway() {
+    let p = seq2(char('a'), char('b')).opt();
+    assert_success!(p, "abc", Some(('a', 'b')), 2);
+    assert_success!(p, "acb", None, 0);
+    let after_x = seq2(char('x'), p);
+    assert_success!(after_x, "xacb", ('x', None), 1);
+}
 
-    let result = panic::catch_unwind(panic::AssertUnwindSafe(|| p.parse("y")))
-        .expect_err("the function did not panic");
+#[gtest]
+fn opt_accepts_values_that_are_not_clone() {
+    #[derive(Debug, PartialEq)]
+    struct NotClone(char);
+    let p = char('a').map(NotClone).opt();
+    assert_success!(p, "a", &Some(NotClone('a')), 1);
+    assert_success!(p, "b", &None, 0);
+}
 
-    panic::set_hook(orig);
+#[gtest]
+fn opt_with_test() {
+    let p = char('a').opt_with('!');
+    assert_success!(p, "abc", 'a', 1);
+    assert_success!(p, "bc", '!', 0);
+    // The value is cloned, so the same parser can hand it out again.
+    assert_success!(p, "", '!', 0);
+}
 
-    assert_that!(
-        panic_message(result.as_ref()),
-        eq("PossessiveRepeatingParser { delegate: CharParser \
-            { kind: Exact('x'), message: None }, min: 0, max: None } \
-             must always consume")
-    );
+#[gtest]
+fn opt_with_keeps_an_empty_match() {
+    // The delegate succeeds, so its empty list wins over the other value.
+    let p = char('x').star().opt_with(vec!['!']);
+    assert_success!(p, "y", &vec![], 0);
 }
 
 #[gtest]

@@ -62,6 +62,11 @@ pub enum ParserKind<'a> {
         factory: Option<PtrKey>,
         message: Option<&'a str>,
     },
+    /// `opt()` has no `otherwise`, so two with equal delegates compare equal. `opt_with()` has a
+    /// value that might not be comparable, so it never equals anything.
+    Optional {
+        otherwise: Option<NeverEq>,
+    },
     Pick {
         index: i32,
     },

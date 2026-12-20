@@ -110,8 +110,7 @@ pub(crate) fn follow_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceS
             }
             Some(steps)
         }
-        // Dart's `OptionalParser` isn't a repeater, but our `opt()` is `rep(0, Some(1))`. A
-        // repeater that runs at most once can't be followed by its own delegate.
+        // A repeater that runs at most once can't be followed by its own delegate.
         ParserKind::PossessiveRepeating { max: Some(1), .. }
         | ParserKind::GreedyRepeating { max: Some(1), .. }
         | ParserKind::LazyRepeating { max: Some(1), .. } => Some(each_child_once(parser)),
@@ -167,6 +166,7 @@ pub(crate) fn is_directly_nullable(p: &Rc<dyn HasChildren>) -> bool {
             | ParserKind::SeparatedListRepeating { min: 0, .. }
             | ParserKind::CharacterRepeating { min: 0, .. }
             | ParserKind::String { literal: "", .. }
+            | ParserKind::Optional { .. }
     )
 }
 

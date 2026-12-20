@@ -450,13 +450,11 @@ fn follow_set_star() {
 
 #[gtest]
 fn follow_set_optional() {
-    // Our opt() is rep(0, Some(1)).map(..), not dart's OptionalParser, so the char is two levels
-    // down. The repeater in between has max 1, so the char can't be followed by itself.
     let parser: Rc<dyn HasChildren> = Rc::new(char('a').opt());
     let analyzer = Analyzer::new(parser.clone());
-    let inner = parser.children()[0].children()[0].clone();
+    let delegate = parser.children()[0].clone();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
-    assert_that!(follow(&analyzer, &inner), eq(&labels(&[""])));
+    assert_that!(follow(&analyzer, &delegate), eq(&labels(&[""])));
 }
 
 #[gtest]
@@ -716,6 +714,14 @@ fn follow_set_separated_trailing_required() {
     let separated = parser.children()[0].children(); // [element, separator]
     assert_that!(follow(&analyzer, &separated[0]), eq(&labels(&[","])));
     assert_that!(follow(&analyzer, &separated[1]), eq(&labels(&["a", "z"])));
+}
+
+#[gtest]
+fn follow_set_repeater_running_at_most_once() {
+    // Not in dart: with max 1 the delegate isn't followed by itself.
+    let parser: Rc<dyn HasChildren> = Rc::new(char('a').rep(0, Some(1)));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(follow(&analyzer, &parser.children()[0]), eq(&labels(&[""])));
 }
 
 #[gtest]

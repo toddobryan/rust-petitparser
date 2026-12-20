@@ -80,7 +80,7 @@ several.
   - [x] Prerequisite: port dart v7.0.2's follow sets (`follow_set.rs`, `follow_set`,
     `is_followed_by_end`), which we had never ported, so `a57b1ad` has something to change. One
     divergence: a repeater with `max: Some(1)` isn't followed by its own delegate, because our
-    `opt()` is `rep(0, Some(1))` where dart's `optional()` isn't a repeater at all.
+    `opt()` was `rep(0, Some(1))` at the time, where dart's `optional()` isn't a repeater at all.
   - [x] `sequence_steps` for first and cycle sets, nullable terminals left out of a sequence's first
     set, and `string("")` nullable. Also fixes a false `LeftRecursion` for recursion in a right
     trimmer.
@@ -137,7 +137,7 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. All were reproduced, and the ticked ones are fixed.
+These are not upstream bugs. All were reproduced, and all are fixed.
 
 - [x] Treat `SkipParser` as a sequence in the analyzer
   - `expr.skip('(', ')')` in a recursive rule was falsely reported as `LeftRecursion`, and
@@ -150,11 +150,12 @@ These are not upstream bugs. All were reproduced, and the ticked ones are fixed.
     `pattern_ci` folds the input char with `range_contains_ci`, skipping case mappings longer than
     one char. The two rules disagree on a few chars such as final sigma; that is accepted and
     written up under "Unicode is the only mode" in CLAUDE.md.
-- [ ] Give `opt()` and `opt_with()` their own parser type, like dart's `OptionalParser`
-  - Both are built as `rep(0, Some(1)).map(..)`. `UnusedResult` reports that hidden `map` for any
-    `.opt()` inside an `.input()`, two equal `opt()`s never compare equal, and `star().opt()` panics
-    with "must always consume" when the `star()` matches empty.
-  - Do this before `dc35c4a`, which widens `UnusedResult` and adds `UnreachableOptional`.
+- [x] Give `opt()` and `opt_with()` their own parser type, like dart's `OptionalParser`
+  - Both were built as `rep(0, Some(1)).map(..)`. `UnusedResult` reported that hidden `map` for any
+    `.opt()` inside an `.input()`, two equal `opt()`s never compared equal, and `star().opt()`
+    panicked with "must always consume" when the `star()` matched empty.
+  - There are two structs, `OptionalParser` and `OptionalWithParser`, so that `opt()` doesn't need
+    `T: Clone`.
 
 ## Decisions for Todd
 
@@ -178,7 +179,7 @@ Three new upstream features need a yes or no. None of them blocks the work above
   - Sketch: a `Shape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
     each parser. `Trim` would be `Seq[Repeat(before), delegate, Repeat(after)]`. Nullability, first
     sets, follow sets and cycle children would all be computed from it, with no special cases for
-    `opt()` or `Trailing`.
+    `max: Some(1)` or `Trailing`.
   - Wait until the port is done: dart still has both functions in 7.3.0, and matching it keeps the
     remaining analyzer commits easy to port. If it works well here, propose it upstream.
 

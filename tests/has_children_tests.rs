@@ -26,6 +26,8 @@ fn single_delegate_combinators_report_one_child() {
     assert_that!(digit().map(|c| c).children().len(), eq(1));
     assert_that!(digit().star().children().len(), eq(1));
     assert_that!(digit().token().children().len(), eq(1));
+    assert_that!(digit().opt().children().len(), eq(1));
+    assert_that!(digit().opt_with('0').children().len(), eq(1));
 }
 
 #[gtest]
