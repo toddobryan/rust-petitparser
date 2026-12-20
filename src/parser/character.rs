@@ -92,6 +92,12 @@ impl CharKind {
             Word => "word character (letter, digit, or '_')".to_string(),
         }
     }
+
+    /// Whether `self` matches every char that `other` does. This checks every char, which takes a few
+    /// milliseconds when the answer is yes, so use it for analysis and not while parsing.
+    pub(crate) fn subsumes(&self, other: &CharKind) -> bool {
+        ('\0'..=char::MAX).all(|c| !other.matches(c) || self.matches(c))
+    }
 }
 
 fn ranges_to_string(

@@ -47,7 +47,9 @@ the upstream commits in the order PORTING.md lists them, one Rust commit per ite
   asking first; still confirm anything destructive
 - Todd works from more than one computer, and Claude's memory stays on one machine. Keep
   decisions and project state in this file and PORTING.md. To hand off unfinished work, push it
-  on a `wip/<topic>` branch and keep `main` green
+  on a `wip/<topic>` branch and keep `main` green. "Where we left off" at the top of PORTING.md says
+  what comes next; read it first and replace it at the end of a session
+- Commit to `main` once Todd approves the change, but push only when Todd asks
 
 ## Workspace Layout
 The repo root **is** the `rust-petitparser` library package, and it also owns a Cargo workspace
@@ -318,7 +320,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 834 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 852 tests passing (2026-12-19) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -931,7 +933,7 @@ hit the compiler error cold):
 ## What's Next
 
 **→ The linter port is COMPLETE**, and so is the reflection layer it sits on. Done as of this
-writing: all 12 implemented rules + the equality core; deferred refactor 1 (borrow `ParserKind`);
+writing: all 12 implemented v7.0.2 rules + the equality core (v7.3.0's new lints are in PORTING.md); deferred refactor 1 (borrow `ParserKind`);
 deferred refactor 3 (collapse the `is_*` flags into `kind()`); the `allChildren`/`findPath`
 reflection *tests* (`tests/reflection_tests.rs`); the `Other(Rc<dyn CustomParserKind>)`
 custom-parser-equality extension point; the Rust-specific `StrongSettableCycle` leak lint
@@ -1369,12 +1371,16 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     non-sentinel entries (not 1 as might be expected). A sequence leaves such entries out, so
     `seq2(epsilon(), char('a'))` has only the `'a'`.
 
-  **Rule status (13 dart rules total): PORT COMPLETE — 12 implemented, 1 deliberately skipped.**
+  **Rule status (13 rules in dart v7.0.2): PORT COMPLETE — 12 implemented, 1 deliberately skipped.**
   - **Done (12):** `NullableRepeater` ✓, `UnresolvedSettable` ✓, `LeftRecursion` ✓, `NestedChoice` ✓,
     `UnreachableChoice` ✓, `CharacterRepeater` ✓, `UnnecessaryFlatten` ✓ (ours: `UnnecessaryInput`),
     `UnoptimizedFlatten` ✓ (ours: `UnoptimizedInput`), `DuplicateParser` ✓, `RepeatedChoice` ✓,
     `OverlappingChoice` ✓, `UnusedResult` ✓. All in `src/reflection/linter_rules.rs`, each with a
-    with-issue + without-issue test in `tests/linter_tests.rs` (63 tests).
+    with-issue + without-issue test in `tests/linter_tests.rs`.
+  - **From v7.3.0:** `ShadowedChoice` ✓ and `UnmergedCharacterChoice` ✓. `ShadowedChoice` compares
+    character classes with `CharKind::subsumes` instead of dart's range tables, looks through parsers
+    that only change the value (`skip_value_wrappers`), and leaves out `Trim`, where dart reports
+    choices that can still match.
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
     (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants

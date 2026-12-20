@@ -3,6 +3,18 @@
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
 upstream fixes and features go in, in upstream order unless an item says otherwise.
 
+## Where we left off (2026-12-19)
+
+Everything is committed and pushed, and all 852 tests pass. Next, in this order:
+
+1. Decide on one extra case for `ShadowedChoice`. Claude proposed it and Todd hasn't answered: two
+   `Trim`s with equal `before` trimmers, where the first one's delegate shadows the second's. It is
+   one more arm in `is_shadowed` and a test. It should catch trimmed `<` before trimmed `<=`, as in
+   `expression()` in `pascal.rs`. Dart doesn't have it.
+2. `dc35c4a`. Claude writes up a plan first; nobody has read that commit closely yet.
+
+Replace this section at the end of each session.
+
 ## How we work
 
 - One box is one Rust commit, unless the item says otherwise. Tick the box in the same commit.
@@ -128,7 +140,14 @@ several.
     out resuming a scan from an earlier location, which nothing in dart uses.
   - [x] `Token::map`, and debug checks in `Token::new`. Not ported: the `hashCode` change, since
     our `Token` has no `Hash`.
-- [ ] `5c98d74`, `2f6a94c` `ShadowedChoice` and `UnmergedCharacterChoice` lints
+- [x] `5c98d74`, `2f6a94c` `ShadowedChoice` and `UnmergedCharacterChoice` lints
+  - Not ported: `5c98d74`'s range tables, which are mostly ASCII. `CharKind::subsumes` checks every
+    char instead and stops at the first that disagrees. A full scan takes about 3 ms in a release
+    build and 15 ms in debug, or up to 280 ms in debug for a case-insensitive pattern.
+  - `ShadowedChoice` looks through `map`, `constant`, `input`, `token` and `labeled`. Our
+    alternatives must share one type, so most of them end in one of these.
+  - It leaves out `Trim`, which dart includes: `char('a').trim()` matches `" a"` where `char('a')`
+    fails, so the second alternative can still match.
 - [ ] `dc35c4a` `NullableLimit`, `NullableLookahead` and `UnreachableOptional` lints, and a wider
   `UnusedResult`
   - Leave out `ConsumingAfterEndOfInput`; upstream removed it in `10501c2`.
@@ -197,6 +216,11 @@ Three new upstream features need a yes or no. None of them blocks the work above
 
 - **Blocked until we have `transformParser` and `copy`:** the debug tools (`747eccd`, `569376b`,
   `13205cd`, `fa0d387`) and `optimize` (`7920c02`).
+  - Dart swaps children in place. Our parsers are shared through `Rc`, so we would have to rebuild
+    the grammar, with a new method on every parser type (about 30 files) and on custom parsers.
+    Removing settable parsers, as dart's `optimize` does, would leak memory in recursive rules.
+  - Look at it after the port, for the debug tools first. Measure before porting `optimize`: most of
+    its rules only help grammars the lints already complain about.
 - **Dart only:** the range optimizer (`6fe2a0d`, `e96a596`), `ref` and `resolve` (`3d793e2`, `999730f`,
   `5487660`), and class modifiers (`5453720`, `f848cd0`).
 - **Nothing to port:** the docs, CI and test-layout commits.

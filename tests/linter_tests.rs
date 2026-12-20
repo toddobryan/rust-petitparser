@@ -995,6 +995,226 @@ fn repeated_choice_no_issue_when_all_alternatives_distinct() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Linter: ShadowedChoice
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Ported from upstream 2f6a94c, with non-ASCII cases added. A choice needs alternatives of one type,
+// so where dart mixes them these end in `.constant(())`, which the rule looks through.
+
+fn shadowed_choices<T: std::fmt::Debug + 'static>(
+    first: impl Parser<T>,
+    second: impl Parser<T>,
+) -> usize {
+    let issues = linter(Rc::new(choice2(first, second)), &[&ShadowedChoice]);
+    for issue in &issues {
+        assert_eq!(issue.title, "Shadowed choice");
+        assert_eq!(issue.severity, LinterType::Warning);
+    }
+    issues.len()
+}
+
+#[gtest]
+fn shadowed_choice_flags_string_prefix() {
+    expect_that!(shadowed_choices(string("if"), string("ifdef")), eq(1));
+    expect_that!(
+        shadowed_choices(char('<').constant(()), string("<=").constant(())),
+        eq(1)
+    );
+}
+
+#[gtest]
+fn shadowed_choice_flags_case_insensitive_string_prefix() {
+    expect_that!(
+        shadowed_choices(string_ignore_case("if"), string("IFDEF")),
+        eq(1)
+    );
+    expect_that!(
+        shadowed_choices(string_ignore_case("a1"), string("A12")),
+        eq(1)
+    );
+    expect_that!(
+        shadowed_choices(string_ignore_case("if"), string_ignore_case("IFDEF")),
+        eq(1)
+    );
+    expect_that!(
+        shadowed_choices(string_ignore_case("é"), string("ÉTÉ")),
+        eq(1)
+    );
+}
+
+#[gtest]
+fn shadowed_choice_flags_character_before_string_ignoring_case() {
+    let first_then = |first: CharParser, second: &str| {
+        shadowed_choices(first.constant(()), string_ignore_case(second).constant(()))
+    };
+    expect_that!(first_then(letter(), "if"), eq(1));
+    expect_that!(first_then(digit(), "1a"), eq(1));
+    // lowercase() doesn't match the "I" of "IF", so the second can still match.
+    expect_that!(first_then(lowercase(), "if"), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_flags_wider_character_class() {
+    expect_that!(shadowed_choices(any(), digit()), eq(1));
+    expect_that!(shadowed_choices(word(), digit()), eq(1));
+    expect_that!(shadowed_choices(none_of("a"), char('b')), eq(1));
+    expect_that!(shadowed_choices(char_ci('a'), char('A')), eq(1));
+    // Dart's classes are ASCII only, so it would miss these two.
+    expect_that!(shadowed_choices(letter(), char('é')), eq(1));
+    expect_that!(shadowed_choices(word(), range('а', 'я')), eq(1));
+}
+
+#[gtest]
+fn shadowed_choice_no_issue_when_character_classes_only_overlap() {
+    expect_that!(shadowed_choices(digit(), word()), eq(0));
+    expect_that!(shadowed_choices(letter(), word()), eq(0));
+    expect_that!(shadowed_choices(lowercase(), digit()), eq(0));
+    expect_that!(shadowed_choices(digit(), range('0', 'a')), eq(0));
+    expect_that!(shadowed_choices(none_of("a"), any()), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_reports_each_shadowed_alternative() {
+    // any() shadows both of the others; letter() and digit() don't overlap.
+    let root: Rc<dyn HasChildren> = Rc::new(choice3(any(), letter(), digit()));
+    assert_that!(linter(root, &[&ShadowedChoice]).len(), eq(2));
+}
+
+#[gtest]
+fn shadowed_choice_flags_first_part_of_a_sequence() {
+    let seq = seq2(char('a'), char('b'));
+    expect_that!(
+        shadowed_choices(char('a').constant(()), seq.constant(())),
+        eq(1)
+    );
+    let skip = char('b').skip_left(char('a'));
+    expect_that!(shadowed_choices(char('a'), skip), eq(1));
+}
+
+#[gtest]
+fn shadowed_choice_no_issue_for_trimmed_parser() {
+    // trim() also matches " a", which char('a') doesn't. Dart reports this one.
+    expect_that!(shadowed_choices(char('a'), char('a').trim()), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_looks_through_parsers_that_only_change_the_value() {
+    let lt = || string("<");
+    let le = || string("<=");
+    expect_that!(
+        shadowed_choices(lt().constant(1), le().constant(2)),
+        eq(1),
+        "constant"
+    );
+    expect_that!(
+        shadowed_choices(lt().map(|_| 1), le().map(|_| 2)),
+        eq(1),
+        "map"
+    );
+    expect_that!(shadowed_choices(lt().input(), le().input()), eq(1), "input");
+    expect_that!(shadowed_choices(lt().token(), le().token()), eq(1), "token");
+    expect_that!(
+        shadowed_choices(lt().labeled("lt"), le().labeled("le")),
+        eq(1),
+        "labeled"
+    );
+    expect_that!(
+        shadowed_choices(lt().map(|_| 1).token(), le().constant(2).token()),
+        eq(1),
+        "two layers"
+    );
+}
+
+#[gtest]
+fn shadowed_choice_flags_equal_parsers_mapped_differently() {
+    // Maps never compare equal, so RepeatedChoice can't report this.
+    expect_that!(
+        shadowed_choices(char('a').map(|_| 1), char('a').map(|_| 2)),
+        eq(1)
+    );
+}
+
+#[gtest]
+fn shadowed_choice_no_issue_when_the_second_can_match() {
+    let ci = string_ignore_case;
+    expect_that!(shadowed_choices(string("<="), string("<")), eq(0));
+    expect_that!(shadowed_choices(string("ifdef"), string("if")), eq(0));
+    expect_that!(shadowed_choices(string("if"), ci("ifdef")), eq(0));
+    expect_that!(shadowed_choices(ci("if"), string("a")), eq(0));
+    expect_that!(shadowed_choices(ci("ifdef"), string("if")), eq(0));
+    expect_that!(shadowed_choices(ci("if"), string("ix")), eq(0));
+}
+
+#[gtest]
+fn shadowed_choice_no_issue_for_custom_predicate() {
+    // The rule can't see what a closure accepts.
+    expect_that!(
+        shadowed_choices(char_if(|_| true, "custom"), char('a')),
+        eq(0)
+    );
+}
+
+#[gtest]
+fn shadowed_choice_leaves_nullable_and_equal_alternatives_to_other_rules() {
+    // UnreachableChoice and RepeatedChoice report these.
+    expect_that!(shadowed_choices(epsilon(), char('a').constant(())), eq(0));
+    expect_that!(shadowed_choices(string(""), string("a")), eq(0));
+    expect_that!(shadowed_choices(char('a'), char('a')), eq(0));
+    expect_that!(shadowed_choices(string("a"), string("a")), eq(0));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Linter: UnmergedCharacterChoice
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[gtest]
+fn unmerged_character_choice_flags_neighboring_characters() {
+    let root: Rc<dyn HasChildren> = Rc::new(choice2(letter(), char('_')));
+    let issues = linter(root, &[&UnmergedCharacterChoice]);
+    assert_that!(issues.len(), eq(1));
+    assert_that!(issues[0].title, eq("Unmerged character choice"));
+    assert_that!(issues[0].severity, eq(&LinterType::Info));
+}
+
+#[gtest]
+fn unmerged_character_choice_reports_each_run() {
+    let root: Rc<dyn HasChildren> = Rc::new(choice6(
+        char('a'),
+        char('b'),
+        char('x').trim(),
+        char('c'),
+        char('d'),
+        char('e'),
+    ));
+    let issues = linter(root, &[&UnmergedCharacterChoice]);
+    assert_that!(issues.len(), eq(2));
+    assert_that!(
+        issues[0].description,
+        contains_substring("from index 0 to 1")
+    );
+    assert_that!(
+        issues[1].description,
+        contains_substring("from index 3 to 5")
+    );
+}
+
+#[gtest]
+fn unmerged_character_choice_no_issue_without_neighbors() {
+    let root: Rc<dyn HasChildren> = Rc::new(choice3(letter(), char('_').trim(), digit()));
+    assert_no_issues(root, &[&UnmergedCharacterChoice]);
+}
+
+#[gtest]
+fn unmerged_character_choice_no_issue_for_custom_predicate_or_map() {
+    let custom: Rc<dyn HasChildren> =
+        Rc::new(choice2(letter(), char_if(|c| c == '_', "underscore")));
+    assert_no_issues(custom, &[&UnmergedCharacterChoice]);
+    // Merging these would lose which one matched.
+    let mapped: Rc<dyn HasChildren> = Rc::new(choice2(letter().map(|_| 1), digit().map(|_| 2)));
+    assert_no_issues(mapped, &[&UnmergedCharacterChoice]);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Linter: OverlappingChoice
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1118,9 +1338,18 @@ fn strong_settable_cycle_no_issue_for_acyclic_grammar() {
 #[gtest]
 fn all_rules_clean_grammar_produces_no_issues() {
     // A well-formed grammar: no undefined settables, no nullable repeaters.
-    let root: Rc<dyn HasChildren> = Rc::new(choice2(char('a'), char('b')).star());
+    let root: Rc<dyn HasChildren> = Rc::new(choice2(string("a"), string("b")).star());
     let issues = linter(root, ALL_LINTER_RULES);
     assert_that!(issues.len(), eq(0));
+}
+
+#[gtest]
+fn all_rules_include_the_choice_rules() {
+    let root: Rc<dyn HasChildren> = Rc::new(choice2(any(), digit()));
+    let issues = linter(root, ALL_LINTER_RULES);
+    for title in ["Shadowed choice", "Unmerged character choice"] {
+        expect_true!(issues.iter().any(|issue| issue.title == title));
+    }
 }
 
 #[gtest]

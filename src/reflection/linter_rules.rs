@@ -6,13 +6,14 @@ use crate::{
         kind::{ParserKind, PtrKey},
         parser::HasChildren,
     },
+    parser::character::{CharKind, chars_eq_ignore_case},
     reflection::{
         analyzer::{Analyzer, ptr},
         equality::{is_parser_iterable_equal, parsers_equal},
         formatting::format_iterable,
         internal::path::breadth_first_search_target,
         linter::{LinterIssue, LinterRule, LinterType},
-        utilities::{is_repeating, trim_parts},
+        utilities::{is_repeating, is_sequence, trim_parts},
     },
 };
 
@@ -24,7 +25,9 @@ pub const ALL_LINTER_RULES: &[&dyn LinterRule] = &[
     &NullableRepeater,
     &OverlappingChoice,
     &RepeatedChoice,
+    &ShadowedChoice,
     &StrongSettableCycle,
+    &UnmergedCharacterChoice,
     &UnnecessaryInput,
     &UnoptimizedInput,
     &UnreachableChoice,
@@ -324,6 +327,176 @@ impl LinterRule for RepeatedChoice {
                         });
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Flags an alternative that can never match, because an earlier one always matches first: `<`
+/// before `<=`, or `any()` before `digit()`. [`UnreachableChoice`] reports nullable alternatives and
+/// [`RepeatedChoice`] reports equal ones, so this rule skips both.
+///
+/// Unlike dart, this looks through parsers that only change the value.
+/// Our alternatives must share one type, so most of them end in `map` or `constant`.
+pub struct ShadowedChoice;
+
+impl LinterRule for ShadowedChoice {
+    fn severity(&self) -> LinterType {
+        LinterType::Warning
+    }
+
+    fn title(&self) -> &str {
+        "Shadowed choice"
+    }
+
+    fn run(
+        &self,
+        analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+            let children = parser.children();
+            for (i, first) in children.iter().enumerate() {
+                if analyzer.is_nullable(first) {
+                    continue;
+                }
+                for (j, second) in children.iter().enumerate().skip(i + 1) {
+                    // Compare the originals. Two mapped parsers are never equal, so RepeatedChoice
+                    // misses them and they are reported here.
+                    if !parsers_equal(first, second)
+                        && is_shadowed(&skip_value_wrappers(first), &skip_value_wrappers(second))
+                    {
+                        issues.push(LinterIssue {
+                            title: self.title().to_string(),
+                            severity: self.severity(),
+                            description: format!(
+                                "The choice at index {i} shadows the one at index {j}, so the \
+                                 later choice can never match:\n \
+                                 {i}: {first:?}\n \
+                                 {j}: {second:?}\n\
+                                 Reorder them so the more specific choice comes first."
+                            ),
+                            parser: parser.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether `first` succeeds everywhere `second` would. May miss cases, but never reports a false one.
+fn is_shadowed(first: &Rc<dyn HasChildren>, second: &Rc<dyn HasChildren>) -> bool {
+    match (first.kind(), second.kind()) {
+        (
+            ParserKind::String {
+                literal: prefix,
+                ignore_case: first_ignores_case,
+                ..
+            },
+            ParserKind::String {
+                literal,
+                ignore_case: second_ignores_case,
+                ..
+            },
+        ) => {
+            if first_ignores_case {
+                starts_with_ignore_case(literal, prefix)
+            } else {
+                !second_ignores_case && literal.starts_with(prefix)
+            }
+        }
+        (
+            ParserKind::Char { kind, .. },
+            ParserKind::String {
+                literal,
+                ignore_case,
+                ..
+            },
+        ) => literal.chars().next().is_some_and(|c| {
+            kind.subsumes(&if ignore_case {
+                CharKind::ExactCi(c)
+            } else {
+                CharKind::Exact(c)
+            })
+        }),
+        (ParserKind::Char { kind: first, .. }, ParserKind::Char { kind: second, .. }) => {
+            first.subsumes(second)
+        }
+        // Dart includes `Trim` here, but `char('a').trim()` matches " a" where `char('a')` fails.
+        _ if is_sequence(second) => second
+            .children()
+            .first()
+            .is_some_and(|start| parsers_equal(first, &skip_value_wrappers(start))),
+        _ => false,
+    }
+}
+
+fn starts_with_ignore_case(literal: &str, prefix: &str) -> bool {
+    let mut chars = literal.chars();
+    prefix
+        .chars()
+        .all(|p| chars.next().is_some_and(|c| chars_eq_ignore_case(p, c)))
+}
+
+/// Looks through parsers that match exactly the input their delegate does, and only change the value
+/// or the failure message.
+fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
+    let mut parser = parser.clone();
+    while matches!(
+        parser.kind(),
+        ParserKind::Map(_)
+            | ParserKind::Constant(_)
+            | ParserKind::Input { .. }
+            | ParserKind::Token
+            | ParserKind::Labeled { .. }
+    ) {
+        let delegate = parser.children()[0].clone();
+        parser = delegate;
+    }
+    parser
+}
+
+/// Flags character parsers next to each other in a choice, such as `letter()` and `char('_')`, which
+/// could be a single parser. `char_if` parsers don't count, since we can't see what they match.
+pub struct UnmergedCharacterChoice;
+
+impl LinterRule for UnmergedCharacterChoice {
+    fn severity(&self) -> LinterType {
+        LinterType::Info
+    }
+
+    fn title(&self) -> &str {
+        "Unmerged character choice"
+    }
+
+    fn run(
+        &self,
+        _analyzer: &Analyzer,
+        parser: &Rc<dyn HasChildren>,
+        issues: &mut Vec<LinterIssue>,
+    ) {
+        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+            let is_char = |p: &Rc<dyn HasChildren>| matches!(p.kind(), ParserKind::Char { .. });
+            let children = parser.children();
+            let mut start = 0;
+            for run in children.chunk_by(|a, b| is_char(a) && is_char(b)) {
+                // Only characters are grouped, so any run of two or more is all characters.
+                if run.len() >= 2 {
+                    issues.push(LinterIssue {
+                        title: self.title().to_string(),
+                        severity: self.severity(),
+                        description: format!(
+                            "The adjacent character choices from index {start} to {} can be \
+                             combined into a single character parser, such as `pattern` or \
+                             `char_if`.",
+                            start + run.len() - 1
+                        ),
+                        parser: parser.clone(),
+                    });
+                }
+                start += run.len();
             }
         }
     }
