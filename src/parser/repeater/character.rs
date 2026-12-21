@@ -3,14 +3,14 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    kind::{ParserKind, PtrKey},
+    kind::{KeyedFn, ParserKind},
     parser::{HasChildren, Parser},
     result::ParseResult,
 };
 
 #[derive(Clone)]
 pub struct CharacterRepeatingParser {
-    pub test: Rc<dyn Fn(char) -> bool>,
+    pub(crate) test: KeyedFn<dyn Fn(char) -> bool>,
     pub description: String,
     pub message: Option<String>,
     pub min: usize,
@@ -33,7 +33,7 @@ impl CharacterRepeatingParser {
 impl Debug for CharacterRepeatingParser {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CharacterRepeatingParser")
-            .field("test", &"<predicate function>")
+            .field("test", &self.test)
             .field("description", &self.description)
             .field("message", &self.message)
             .field("min", &self.min)
@@ -49,7 +49,7 @@ impl HasChildren for CharacterRepeatingParser {
 
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::CharacterRepeating {
-            test: Rc::as_ptr(&self.test) as PtrKey,
+            test: self.test.key,
             message: self.message.as_deref(),
             min: self.min,
             max: self.max,
@@ -67,7 +67,7 @@ impl Parser<String> for CharacterRepeatingParser {
 
         while (self.max.is_none() || count < self.max.unwrap())
             && current < end
-            && (self.test)(buffer[current])
+            && (self.test.f)(buffer[current])
         {
             current += 1;
             count += 1;
@@ -86,7 +86,7 @@ impl Parser<String> for CharacterRepeatingParser {
         let mut count = 0_usize;
         while (self.max.is_none() || count < self.max.unwrap())
             && current < end
-            && (self.test)(context.buffer()[current])
+            && (self.test.f)(context.buffer()[current])
         {
             current += 1;
             count += 1;

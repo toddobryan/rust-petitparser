@@ -398,17 +398,44 @@ mod tests {
 
     #[test]
     fn predicate_compares_its_length_and_message() {
-        // One shared function, so that only the length or the message differs. Two closures would
-        // already differ by identity.
-        let test: Rc<dyn Fn(&str) -> bool> = Rc::new(|_| true);
-        let with = |length: usize, message: &str| PredicateParser {
-            length,
-            predicate: test.clone(),
-            message: message.to_string(),
-        };
+        // One closure expression, so only the length or the message differs.
+        let with = |length: usize, message: &str| PredicateParser::new(length, |_| true, message);
         assert!(!equal(with(3, "a"), with(4, "a")));
         assert!(!equal(with(3, "a"), with(3, "b")));
         assert!(equal(with(3, "a"), with(3, "a")));
+    }
+
+    // `char_if`, `PredicateParser` and the string repeaters key their functions as `only_if` does.
+    #[test]
+    fn char_if_compares_its_function_by_key() {
+        let underscore = || char_if(|c| c == '_', "underscore");
+        assert!(equal(underscore(), underscore()));
+        assert!(!equal(
+            char_if(|c| c == '_', "underscore"),
+            char_if(|c| c == '_', "underscore")
+        ));
+        let is = |target: char| char_if(move |c| c == target, "target");
+        assert!(!equal(is('_'), is('_')));
+        let p = is('_');
+        assert!(equal(p.clone(), p));
+    }
+
+    #[test]
+    fn predicate_compares_capturing_functions_by_identity() {
+        let longer = |n: usize| PredicateParser::new(2, move |s: &str| s.len() > n, "longer");
+        assert!(!equal(longer(1), longer(1)));
+        let p = longer(1);
+        assert!(equal(p.clone(), p));
+    }
+
+    #[test]
+    fn string_repeaters_compare_their_function_by_key() {
+        // The repeater keeps `char_if`'s function and key.
+        let underscores = || char_if(|c| c == '_', "underscore").plus_string();
+        assert!(equal(underscores(), underscores()));
+        // A `char` repeater's function captures the char class, so two never match. Dart compares
+        // the classes and calls these equal.
+        assert!(!equal(char('a').plus_string(), char('a').plus_string()));
     }
 
     #[test]

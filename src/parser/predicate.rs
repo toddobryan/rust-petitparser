@@ -1,37 +1,43 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::kind::{ParserKind, PtrKey};
+use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult};
 use std::fmt::Debug;
 use std::rc::Rc;
 
+/// Matches the next `length` chars when `predicate` accepts them, and returns them.
+#[derive(Clone)]
 pub struct PredicateParser {
     pub length: usize,
-    pub predicate: Rc<dyn Fn(&str) -> bool>,
+    predicate: KeyedFn<dyn Fn(&str) -> bool>,
     pub message: String,
-}
-
-impl Clone for PredicateParser {
-    fn clone(&self) -> Self {
-        Self {
-            length: self.length,
-            predicate: self.predicate.clone(),
-            message: self.message.clone(),
-        }
-    }
 }
 
 impl Debug for PredicateParser {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PredicateParser")
             .field("length", &self.length)
-            .field("predicate", &"<string predicate>")
+            .field("predicate", &self.predicate)
             .field("message", &self.message)
             .finish()
     }
 }
 
 impl PredicateParser {
+    /// A parser for the next `length` chars, which fails with `message` unless `predicate` accepts
+    /// them.
+    pub fn new(
+        length: usize,
+        predicate: impl Fn(&str) -> bool + 'static,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            length,
+            predicate: keyed_fn!(predicate),
+            message: message.into(),
+        }
+    }
+
     pub fn with_message(&self, message: String) -> Self {
         Self {
             length: self.length,
@@ -48,7 +54,7 @@ impl HasChildren for PredicateParser {
 
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Predicate {
-            predicate: Rc::as_ptr(&self.predicate) as PtrKey,
+            predicate: self.predicate.key,
             length: self.length,
             message: &self.message,
         }
@@ -61,7 +67,7 @@ impl Parser<String> for PredicateParser {
         let end = start + self.length;
         if end <= context.buffer().len() {
             let substring: String = context.buffer()[start..end].iter().collect();
-            if (self.predicate)(&substring) {
+            if (self.predicate.f)(&substring) {
                 context.success_with_position(substring, context.position() + self.length)
             } else {
                 Err(Failure {
@@ -81,7 +87,7 @@ impl Parser<String> for PredicateParser {
         let end = context.position() + self.length;
         if end <= context.buffer().len() {
             let substring: String = context.buffer()[context.position()..end].iter().collect();
-            if (self.predicate)(&substring) {
+            if (self.predicate.f)(&substring) {
                 return Some(end);
             }
         }

@@ -5,10 +5,10 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-21)
 
-All 956 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 959 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
-`only_if` takes closures, compared by `FnKey`. Next: `FnKey` for `PredicateChar`, `Predicate` and
-`CharacterRepeating` (Claude is writing it), then `Indent`.
+`only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
+Next: `Indent`.
 Also open: a lazy `find_all_paths` under "Our own bugs".
 
 Replace this section at the end of each session.
@@ -337,8 +337,8 @@ streaming. One commit each.
     nothing is zero-sized, so any two of the same type are the same function and compare equal; a
     capturing closure compares by `Rc` identity. Function addresses, which we compare today, aren't
     reliable in Rust.
-  - Optionally use `FnKey` for `PredicateChar`, `Predicate` and `CharacterRepeating` too. Leave the
-    choice joiner, a plain `fn` pointer, as it is.
+  - `PredicateChar`, `Predicate` and `CharacterRepeating` use `FnKey` too, in a second commit.
+    The choice joiner stays a plain `fn` pointer.
   - Tests: the same non-capturing closure from a helper called twice is equal, two identical
     closure expressions aren't, and a capturing closure equals only a clone of its parser, since
     each `only_if` call wraps its closure in a new `Rc`.

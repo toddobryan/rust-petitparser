@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::kind::{ParserKind, PtrKey};
+use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
 use crate::parser::repeater::character::CharacterRepeatingParser;
@@ -158,7 +158,7 @@ impl CharParser {
     pub fn rep_string(self, min: usize, max: Option<usize>) -> impl Parser<String> {
         let kind = self.kind.clone();
         CharacterRepeatingParser {
-            test: Rc::new(move |c: char| kind.matches(c)),
+            test: keyed_fn!(move |c: char| kind.matches(c)),
             description: self.kind.default_description(),
             message: self.message,
             min,
@@ -209,7 +209,7 @@ impl Parser<char> for CharParser {
 
 #[derive(Clone)]
 pub struct PredicateCharParser {
-    pub test: Rc<dyn Fn(char) -> bool>,
+    pub(crate) test: KeyedFn<dyn Fn(char) -> bool>,
     pub description: String,
     pub message: Option<String>,
 }
@@ -251,7 +251,7 @@ impl PredicateCharParser {
 impl Debug for PredicateCharParser {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PredicateCharParser")
-            .field("test", &"<predicate function>")
+            .field("test", &self.test)
             .field("description", &self.description)
             .field("message", &self.message)
             .finish()
@@ -265,7 +265,7 @@ impl HasChildren for PredicateCharParser {
 
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::PredicateChar {
-            test: Rc::as_ptr(&self.test) as PtrKey,
+            test: self.test.key,
             message: self.message.as_deref(),
         }
     }
@@ -277,7 +277,7 @@ impl Parser<char> for PredicateCharParser {
             return context.failure(self.message_for(None));
         }
         let c = context.buffer()[context.position()];
-        if (self.test)(c) {
+        if (self.test.f)(c) {
             context.success_with_position(c, context.position() + 1)
         } else {
             context.failure(self.message_for(Some(c)))
@@ -457,7 +457,7 @@ where
     F: Fn(char) -> bool + 'static,
 {
     PredicateCharParser {
-        test: Rc::new(test),
+        test: keyed_fn!(test),
         description: description.into(),
         message: None,
     }

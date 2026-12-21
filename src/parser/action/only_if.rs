@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::kind::{FnKey, KeyedFn, ParserKind};
+use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult, Success};
 use std::fmt::Debug;
@@ -37,13 +37,7 @@ where
     ) -> Self {
         Self {
             delegate: Rc::new(delegate),
-            predicate: {
-                let rc = Rc::new(predicate);
-                KeyedFn {
-                    key: FnKey::of(&rc),
-                    f: rc,
-                }
-            },
+            predicate: keyed_fn!(predicate),
             message,
             factory: None,
         }
@@ -53,11 +47,7 @@ where
         mut self,
         factory: impl Fn(&Context, Success<T>) -> ParseResult<T> + 'static,
     ) -> Self {
-        let rc = Rc::new(factory);
-        self.factory = Some(KeyedFn {
-            key: FnKey::of(&rc),
-            f: rc,
-        });
+        self.factory = Some(keyed_fn!(factory));
         self
     }
 

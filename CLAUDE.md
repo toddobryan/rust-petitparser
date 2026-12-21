@@ -325,7 +325,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 956 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 959 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1411,15 +1411,17 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
     (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants
-    (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`), `FnKey`s for `OnlyIf`
-    (see `only_if` in "What's Implemented"), and `*const ()` identity tokens for
-    `PredicateChar`/`Predicate`/`CharacterRepeating`. `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
+    (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`), and `FnKey`s for the
+    variants that store a function (`OnlyIf`/`PredicateChar`/`Predicate`/`CharacterRepeating`; see
+    `only_if` in "What's Implemented"). Build a `KeyedFn` with the crate-private `keyed_fn!`, which
+    takes the key before coercing to `dyn`. `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
     `is_parser_iterable_equal` in `src/reflection/equality.rs`, porting dart's `isEqualTo`. The
     cycle guard remembers `(left, right)` pointer *pairs* (upstream `97be055`/`34f2476`): an earlier
     left-only guard let a left node, once matched, equal any later right node of the same kind
     (tests in `equality.rs`'s `#[cfg(test)] mod`). `MapParser` (bare generic `f: F`) is the sole conservative-`false`
-    case; `PredicateChar`/`Predicate` get reference equality via `Rc::ptr_eq`, and `only_if`
-    compares `FnKey`s. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
+    case; `PredicateChar`/`Predicate`/`CharacterRepeating`/`only_if` compare `FnKey`s. A `char`
+    string repeater (`char('a').plus_string()`) captures its `CharKind` in a closure, so two never
+    compare equal, where dart compares the classes. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
     implementors (`TabularDefinition`): the payload is a `CustomParserKind` trait object (`Any +
     Debug`, with `impl PartialEq for dyn CustomParserKind` delegating to `eq_custom`) that lets a
     downstream parser opt into the equality-based lints by defining how two of its kind compare —
@@ -1452,10 +1454,10 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
     is its own `Undefined { message }`. Data variants: `Char { kind: CharKind, message }`,
-    `CharRepeating { test: *const (), message, min, max }`, `Choice { joiner: FailureJoiner }` (fn-ptr,
+    `CharRepeating { test: FnKey, message, min, max }`, `Choice { joiner: FailureJoiner }` (fn-ptr,
     not generic → no erasure), `ElementsAt { indexes: Vec<i32> }`, `End { message }`, `Failure { message }`,
     `Input { message }`, `Labeled { label }`, `Newline { message }`, `Not { message }`, `Pick { index: i32 }`,
-    `Predicate { predicate: *const (), length, message }`, `PredicateChar { test: *const (), message }`,
+    `Predicate { predicate: FnKey, length, message }`, `PredicateChar { test: FnKey, message }`,
     `Regex { pattern: String, message }` (via `regex.as_str()` — `Regex` isn't `PartialEq`),
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
     (`Trailing` derives `PartialEq`). `FnKey`: `OnlyIf { predicate,

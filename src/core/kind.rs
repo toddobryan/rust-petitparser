@@ -6,13 +6,22 @@ use crate::parser::{character::CharKind, repeater::separated::Trailing};
 
 pub type PtrKey = *const ();
 
+/// Identifies a stored function for parser equality, since closures can't be compared.
+///
+/// A named function or a closure that captures nothing is zero-sized, so two of the same type are
+/// the same function, and their keys are equal. Each closure expression has its own type. A
+/// capturing closure has state we can't compare, so its key also holds its `Rc`'s address, and it
+/// equals only itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FnKey {
     type_id: TypeId,
+    /// `None` when the function is zero-sized.
     ptr: Option<*const ()>,
-} // ptr is None for zero-sized F
+}
 
 impl FnKey {
+    /// The key of the function in `f`. Take it before `f` is coerced to `Rc<dyn Fn ..>`, while `F`
+    /// is the concrete type: every `dyn Fn` of one signature has the same `TypeId`.
     pub fn of<F: 'static>(f: &Rc<F>) -> Self {
         let type_id = TypeId::of::<F>();
         let ptr = if size_of::<F>() == 0 {
@@ -24,6 +33,8 @@ impl FnKey {
     }
 }
 
+/// A stored function with its [`FnKey`]. Build one with `keyed_fn!`, which takes the key before
+/// coercing to `dyn`.
 pub struct KeyedFn<F: ?Sized> {
     pub f: Rc<F>,
     pub key: FnKey,
@@ -47,6 +58,20 @@ impl<F: ?Sized> Debug for KeyedFn<F> {
     }
 }
 
+/// Builds a [`KeyedFn`] from a closure, where the target `dyn Fn ..` type is known from context
+/// (a field or a return type). A function can't do this generically: turning `Rc<F>` into
+/// `Rc<dyn ..>` for a generic target needs the unstable `Unsize`.
+macro_rules! keyed_fn {
+    ($f:expr) => {{
+        let rc = ::std::rc::Rc::new($f);
+        $crate::core::kind::KeyedFn {
+            key: $crate::core::kind::FnKey::of(&rc),
+            f: rc,
+        }
+    }};
+}
+pub(crate) use keyed_fn;
+
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParserKind<'a> {
@@ -56,7 +81,7 @@ pub enum ParserKind<'a> {
         message: Option<&'a str>,
     },
     CharacterRepeating {
-        test: PtrKey,
+        test: FnKey,
         message: Option<&'a str>,
         min: usize,
         max: Option<usize>,
@@ -123,11 +148,11 @@ pub enum ParserKind<'a> {
         max: Option<usize>,
     },
     PredicateChar {
-        test: PtrKey,
+        test: FnKey,
         message: Option<&'a str>,
     },
     Predicate {
-        predicate: PtrKey,
+        predicate: FnKey,
         length: usize,
         message: &'a str,
     },
