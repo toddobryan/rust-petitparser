@@ -322,7 +322,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 903 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 929 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -419,8 +419,17 @@ hit the compiler error cold):
   the builder's `primitive()`, `wrapper()`, `group()` and `build()`, and the group's `prefix()`,
   `postfix()`, `left()`, `right()` and `optional()`. `wrapper()` moved from the group to the builder
   (upstream `0bad1ef`); all wrappers are tried first in one choice with the primitives. We deleted
-  `ExpressionGroup::wrapper`, where upstream deprecates it. Tested by `tests/expression_tests.rs` (49 tests, ported from dart's
-  own `test/expression_test.dart`). See "What's Next" for the bugs found while porting (group()
+  `ExpressionGroup::wrapper`, where upstream deprecates it. A prefix group looser than an infix
+  group can also follow its operator (upstream `0bad1ef`): with `^` above negation, `-2^2` is
+  `-(2^2)` and `2^-2^3` is `2^(-(2^3))`. Each such infix group gets an optional tail,
+  `operator placeholder`, where the placeholder is a `SettableParser` set to the looser groups'
+  "strict" prefixes (`prefix.plus()`). The tail refers to it with `.borrow()`, since it's in a
+  cycle, so `build` returns an `ExpressionParser` that owns `loopback` and the placeholders and
+  passes every call to `loopback`. Upstream also copies the graph (`_rewire`) to remove every
+  settable and to keep repeated `build()` calls apart; we don't, as our `build` consumes the builder
+  and our settables are how recursion works. Tested by `tests/expression_tests.rs` (78 tests, ported
+  from dart's `test/expression_test.dart` and, since 2026-12-20, `test/expression/builder_test.dart`
+  at `v7.3.0`). See "What's Next" for the bugs found while porting (group()
   losing registrations, build() leaking a dangling weak ref, build_right's repetition shape,
   choice_of's failure-joiner) and "Where `T: Clone` Is Required" for the transitive `Clone`
   bound on `build()`. `ExpressionBuilder` deliberately isn't `Clone` (a `compile_fail` doctest

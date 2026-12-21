@@ -5,8 +5,9 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 903 tests pass. "Expressions" is in progress on branch `wip/expressions`: the plan is written,
-and step 1, `wrapper` on `ExpressionBuilder`, is done. Next: step 2, prefixes after infix operators.
+All 929 tests pass. "Expressions" is in progress on branch `wip/expressions`: steps 1 and 2 are
+done, with upstream's expression tests ported. Next: step 3, moving the build code into
+`src/expression/build.rs`.
 
 Replace this section at the end of each session.
 
@@ -195,7 +196,11 @@ several.
      group can't reach the builder to forward to it, and only `math.rs` and `expression_tests.rs`
      call it. Moving the per-group wrappers into one base choice changes their order, but none of our
      tests depends on it.
-  2. **Lower-precedence prefixes after infix operators** (the rest of `0bad1ef`, plus `e7c4113`).
+  2. Done: **Lower-precedence prefixes after infix operators** (the rest of `0bad1ef`, plus `e7c4113`).
+     `ExpressionGroup`'s fields are now plural and `pub(crate)`, as upstream's (`prefixes`,
+     `postfixes`, `rights`, `lefts`), and `ExpressionGroup::build` returns a `BuiltGroup` with the
+     parser and the strict prefix, as upstream's record. The infix terms are parsed with
+     `plus_with_sep`, our `plusSeparated`, and folded with `SeparatedList::fold`.
      Groups are added from tightest to loosest, so a "lower" prefix group is a later one.
      - Pass 1, last group to first: every infix group (with `right` or `left` operators) that has a
        prefix group after it gets a placeholder `SettableParser<T>`. Neighbouring infix groups with
