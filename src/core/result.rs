@@ -1,4 +1,5 @@
 use crate::core::context::{Context, HasContext};
+use std::error::Error;
 use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
@@ -79,6 +80,8 @@ impl Display for Failure {
         )
     }
 }
+
+impl Error for Failure {}
 
 impl Debug for Failure {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

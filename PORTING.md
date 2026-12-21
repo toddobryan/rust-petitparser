@@ -5,12 +5,11 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-21)
 
-All 959 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 960 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 Next: `Indent`.
-Also open: a lazy `find_all_paths` under "Our own bugs", and the two items under "Gaps found on
-2026-12-21".
+Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on 2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -375,9 +374,9 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     and a `kind()` that the analyzer treats as a sequence (`is_sequence`, `sequence_steps`).
   - Skip dart's untyped `.seq()` and `&`: they build `List<dynamic>`, and `.then` replaces them.
   - Tests: `test/parser/combinator/sequence_test.dart`, minus the untyped `.seq()` and `&` cases.
-- [ ] `impl std::error::Error for Failure`, our counterpart of dart's `ParserException`
-  - `Failure` already has `Display` (`src/core/result.rs`), so a parse result can then go through
-    `?` into a `Box<dyn Error>`.
+- [x] `impl std::error::Error for Failure`, our counterpart of dart's `ParserException`
+  - `Failure` already had `Display` (`src/core/result.rs`), so a failed parse can now go through
+    `?` into a `Box<dyn Error>`. Tested by `failure_is_an_error` in `context_tests.rs`.
 
 ## Ideas for after the port
 

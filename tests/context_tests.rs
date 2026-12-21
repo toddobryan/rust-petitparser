@@ -110,6 +110,23 @@ fn failure_with_position() {
     assert_that!(failure, displays_as(eq("Failure[2=2:1]: error")));
 }
 
+/// `Failure` is an `Error`, so `?` can return a failed parse as a `Box<dyn Error>`, as dart's
+/// `ParserException` is a `FormatException`.
+#[gtest]
+fn failure_is_an_error() {
+    fn parse_a(input: &str) -> std::result::Result<char, Box<dyn std::error::Error>> {
+        Ok(char('a').parse(input)?.value)
+    }
+
+    assert_that!(parse_a("a").unwrap(), eq('a'));
+
+    let error = parse_a("b").unwrap_err();
+    let failure = error.downcast_ref::<Failure>().expect("a Failure");
+    assert_that!(failure.position(), eq(0));
+    assert_that!(error.to_string(), eq(&failure.to_string()));
+    assert_that!(error.source().is_none(), eq(true));
+}
+
 // group location
 
 /// Checks the location of every position in `text`, including the end. `expected` lists them in
