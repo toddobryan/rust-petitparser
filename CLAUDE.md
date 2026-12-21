@@ -599,8 +599,8 @@ hit the compiler error cold):
     type arguments into the string via `$runtimeType` (e.g. `"SeparatedList<String,
     String>(...)"`) — no clean Rust equivalent, so the ported test checks our actual
     `"SeparatedList(...)"` format (sans type arguments) instead of dart's substring-only check.
-- **`map2`..`map12`** (`src/parser/ext.rs`, `impl_map_tuple!` macro, mirroring `impl_seq!`'s
-  per-arity-invocation pattern) — lets a `seqN(...)` result's tuple be mapped with an N-ary
+- **`map2`..`map12`** (`src/parser/ext.rs`, `impl_map_tuple!` macro, called once per size by
+  `impl_maps!` from one list, as `impl_seqs!` calls `impl_seq!`) — lets a `seqN(...)` result's tuple be mapped with an N-ary
   closure (`seq3(a, b, c).map3(|x, y, z| ...)`) instead of having to destructure a tuple pattern
   inside a single-argument `.map(|(x, y, z)| ...)`. Each is a trait (`MapTuple2`..`MapTuple12`)
   blanket-implemented over *any* `Parser<(T1, ..., Tn)>`, not just literal `SeqN` results, so it

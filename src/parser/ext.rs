@@ -277,6 +277,14 @@ where
         }
     }
 
+    /// Matches this parser and then `next`, and returns both values as a pair. The same as
+    /// `seq2(self, next)`.
+    ///
+    /// Calling `then` again on the result adds to the same tuple instead of nesting:
+    /// `letter().then(digit()).then(letter())` is a `Seq3` and returns `(char, char, char)`. That
+    /// works because each `SeqN` has its own `then`, up to `Seq11`. On anything whose type isn't a
+    /// `SeqN`, such as a `Seq12`, a sequence behind `impl Parser`, or a `#[grammar]` rule, `then`
+    /// is this method, so the result nests: `((a, b), c)`.
     fn then<Next: Debug + 'static, N: Parser<Next>>(self, next: N) -> Seq2<T, Next> {
         seq2(self, next)
     }
@@ -486,7 +494,7 @@ pub trait CharacterRepeatingParserExt: Parser<char> + Sized {
 impl<P: Parser<char>> CharacterRepeatingParserExt for P {}
 
 macro_rules! impl_map_tuple {
-    ($trait_name:ident, $method:ident, $(($value:ident, $field:ident)),+ $(,)?) => {
+    ($trait_name:ident $method:ident $(($value:ident, $field:ident))+) => {
         pub trait $trait_name<$($value),+>: Parser<($($value,)+)> + Sized
         where
             $($value: Debug + 'static,)+
@@ -503,116 +511,31 @@ macro_rules! impl_map_tuple {
     };
 }
 
-impl_map_tuple!(MapTuple2, map2, (T1, t1), (T2, t2));
+macro_rules! impl_maps {
+    (
+        [$($acc:tt)*]
+    ) => {};
+    (
+        [$($acc:tt)*]
+        $trait_name:ident $method:ident $part:tt
+        $($rest:tt)*
+    ) => {
+        impl_map_tuple!($trait_name $method $($acc)* $part);
+        impl_maps!([$($acc)* $part] $($rest)*);
+    };
+}
 
-impl_map_tuple!(MapTuple3, map3, (T1, t1), (T2, t2), (T3, t3));
-
-impl_map_tuple!(MapTuple4, map4, (T1, t1), (T2, t2), (T3, t3), (T4, t4));
-
-impl_map_tuple!(
-    MapTuple5,
-    map5,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5)
-);
-
-impl_map_tuple!(
-    MapTuple6,
-    map6,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6)
-);
-
-impl_map_tuple!(
-    MapTuple7,
-    map7,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7)
-);
-
-impl_map_tuple!(
-    MapTuple8,
-    map8,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7),
-    (T8, t8)
-);
-
-impl_map_tuple!(
-    MapTuple9,
-    map9,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7),
-    (T8, t8),
-    (T9, t9)
-);
-
-impl_map_tuple!(
-    MapTuple10,
-    map10,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7),
-    (T8, t8),
-    (T9, t9),
-    (T10, t10),
-);
-
-impl_map_tuple!(
-    MapTuple11,
-    map11,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7),
-    (T8, t8),
-    (T9, t9),
-    (T10, t10),
-    (T11, t11)
-);
-
-impl_map_tuple!(
-    MapTuple12,
-    map12,
-    (T1, t1),
-    (T2, t2),
-    (T3, t3),
-    (T4, t4),
-    (T5, t5),
-    (T6, t6),
-    (T7, t7),
-    (T8, t8),
-    (T9, t9),
-    (T10, t10),
-    (T11, t11),
-    (T12, t12)
+impl_maps!(
+    [(T1, t1)]
+    MapTuple2 map2 (T2, t2)
+    MapTuple3 map3 (T3, t3)
+    MapTuple4 map4 (T4, t4)
+    MapTuple5 map5 (T5, t5)
+    MapTuple6 map6 (T6, t6)
+    MapTuple7 map7 (T7, t7)
+    MapTuple8 map8 (T8, t8)
+    MapTuple9 map9 (T9, t9)
+    MapTuple10 map10 (T10, t10)
+    MapTuple11 map11 (T11, t11)
+    MapTuple12 map12 (T12, t12)
 );

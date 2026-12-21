@@ -7,7 +7,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 All 952 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
-`Indent` is next. Todd may also move `mapN` onto the `impl_seqs!` pattern.
+`Indent` is next.
 Also open: a lazy `find_all_paths` under "Our own bugs".
 
 Replace this section at the end of each session.
