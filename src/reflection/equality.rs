@@ -215,4 +215,129 @@ mod tests {
         ));
         assert!(!equal(seq2(y, z), seq2(x.clone(), x)));
     }
+
+    // Ported from upstream 9e87047 ('isEqualTo with explicit seen set').
+    #[test]
+    fn sequences_compare_part_by_part() {
+        let ab = || seq2(char('a'), char('b'));
+        assert!(equal(ab(), ab()));
+        assert!(!equal(ab(), seq2(char('a'), char('c'))));
+        assert!(!equal(ab(), seq3(char('a'), char('b'), char('c'))));
+    }
+
+    // Ported from upstream bc2ebaf ('property inequality'): two parsers that differ only in one
+    // property compare unequal.
+
+    #[test]
+    fn constant_compares_unequal_even_with_equal_values() {
+        assert!(!equal(digit().constant(42), digit().constant(43)));
+        // Dart compares the values with `==`, so two `constant(42)`s are equal there. Ours can't,
+        // since `V` needn't be `PartialEq`.
+        assert!(!equal(digit().constant(42), digit().constant(42)));
+    }
+
+    #[test]
+    fn call_cc_compares_unequal_even_with_the_same_handler() {
+        fn handler(continuation: Continuation<char>, context: &Context) -> ParseResult<char> {
+            continuation.resume(context)
+        }
+        // Dart compares the handlers by identity, so this is equal there. Ours stores a generic
+        // closure, which has no identity to compare.
+        assert!(!equal(digit().call_cc(handler), digit().call_cc(handler)));
+    }
+
+    #[test]
+    fn input_compares_its_message() {
+        assert!(!equal(
+            digit().input(),
+            digit().input_with_message("num".to_string())
+        ));
+        assert!(equal(
+            digit().input_with_message("a".to_string()),
+            digit().input_with_message("a".to_string())
+        ));
+    }
+
+    #[test]
+    fn pick_compares_its_index() {
+        let pick = |index| digit().plus().pick(index);
+        assert!(!equal(pick(-1), pick(0)));
+        assert!(equal(pick(-1), pick(-1)));
+    }
+
+    #[test]
+    fn choice_compares_its_joiner() {
+        assert!(!equal(
+            choice!(char('1'), char('2')),
+            choice!(char('1'), char('2')).with_joiner(SELECT_FIRST)
+        ));
+    }
+
+    #[test]
+    fn not_compares_its_message() {
+        assert!(!equal(
+            digit().not_with_message("a".to_string()),
+            digit().not_with_message("b".to_string())
+        ));
+    }
+
+    #[test]
+    fn opt_with_compares_unequal() {
+        assert!(!equal(char('a').opt_with('0'), char('a').opt_with('1')));
+    }
+
+    #[test]
+    fn misc_parsers_compare_their_messages() {
+        assert!(!equal(
+            eof_with_message("a".to_string()),
+            eof_with_message("b".to_string())
+        ));
+        assert!(!equal(
+            failure_with_message("a".to_string()),
+            failure_with_message("b".to_string())
+        ));
+        assert!(!equal(char('*').labeled("a"), char('*').labeled("b")));
+    }
+
+    #[test]
+    fn regex_compares_its_pattern_and_message() {
+        let with = |pattern: &str, message: &str| RegexParser {
+            message: message.to_string(),
+            ..regex(pattern)
+        };
+        assert!(!equal(with("a", "msg1"), with("a", "msg2")));
+        assert!(!equal(with("a", "msg1"), with("b", "msg1")));
+        assert!(equal(with("a", "msg1"), with("a", "msg1")));
+    }
+
+    #[test]
+    fn string_compares_its_literal_and_message() {
+        assert!(!equal(string("a"), string("b")));
+        assert!(!equal(
+            string("a").with_message("m1".to_string()),
+            string("a").with_message("m2".to_string())
+        ));
+    }
+
+    #[test]
+    fn predicate_compares_its_length_and_message() {
+        // One shared function, so that only the length or the message differs. Two closures would
+        // already differ by identity.
+        let test: Rc<dyn Fn(&str) -> bool> = Rc::new(|_| true);
+        let with = |length: usize, message: &str| PredicateParser {
+            length,
+            predicate: test.clone(),
+            message: message.to_string(),
+        };
+        assert!(!equal(with(3, "a"), with(4, "a")));
+        assert!(!equal(with(3, "a"), with(3, "b")));
+        assert!(equal(with(3, "a"), with(3, "a")));
+    }
+
+    #[test]
+    fn repeaters_compare_their_bounds() {
+        assert!(!equal(char('a').rep(2, Some(3)), char('a').rep(2, Some(4))));
+        assert!(!equal(char('a').rep(1, Some(3)), char('a').rep(2, Some(3))));
+        assert!(!equal(char('a').plus_string(), char('a').star_string()));
+    }
 }

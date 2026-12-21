@@ -314,6 +314,16 @@ fn find_path_to_unknown_target_panics() {
     a.find_path_to(&root, &other);
 }
 
+#[gtest]
+#[should_panic(expected = "indexes invalid")]
+fn parser_path_rejects_an_index_to_the_wrong_child() {
+    // Ported from upstream 319fdd9. `choice!` wraps each alternative in its own `Rc`, so `a` is
+    // taken from the choice's children rather than built beforehand.
+    let parent: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let a = parent.children()[0].clone();
+    ParserPath::new(vec![parent, a], vec![1]);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // first-set (the cases upstream a57b1ad adds; the rest of dart's group is in `linter_tests.rs`)
 // ─────────────────────────────────────────────────────────────────────────────

@@ -1572,6 +1572,13 @@ fn overlapping_choice_no_issue_when_first_sets_disjoint() {
     assert_no_issues(root, &[&OverlappingChoice]);
 }
 
+#[gtest]
+fn overlapping_choice_no_issue_when_one_first_set_is_a_subset() {
+    // Ported from upstream 319fdd9. First sets {1} and {1, 2} share the '1' but aren't equal.
+    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), choice!(char('1'), char('2'))));
+    assert_no_issues(root, &[&OverlappingChoice]);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Linter: UnusedResult
 // ─────────────────────────────────────────────────────────────────────────────

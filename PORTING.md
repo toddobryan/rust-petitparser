@@ -5,9 +5,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 929 tests pass, and "Expressions" is done, on branch `wip/expressions`, with upstream's
-expression tests ported. Next: merge that branch into `main`, then the "Finish" items and the
-"Decisions for Todd".
+All 946 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+Next: the "Decisions for Todd".
 
 Replace this section at the end of each session.
 
@@ -234,7 +233,16 @@ several.
 
 ### Finish
 
-- [ ] `0b798c8`, `9e87047`, `bc2ebaf`, `319fdd9` Port any tests we're missing
+- [x] `0b798c8`, `9e87047`, `bc2ebaf`, `319fdd9` Port any tests we're missing
+  - Ported: the line-ending location boundaries (`context_tests.rs`), equality by property and
+    the explicit-seen-set sequence cases (unit tests in `equality.rs`), parsers started at position
+    2 (`matcher_tests.rs`), `ParserPath`'s index check (`reflection_tests.rs`), and
+    `OverlappingChoice` with one first set a subset of another (`linter_tests.rs`).
+  - Ours differs: a `constant` with an equal value, or a `call_cc` with the same handler, is never
+    equal, since both are `NeverEq`. Dart compares them with `==`.
+  - Not ported: the `Indent` tests (we have no `Indent`), the `SeparatedList` constructor
+    assertion (we have no public constructor), the UTF-16 surrogate and `unicode:` cases, and
+    locations at negative positions or past the end, where `Context::new` panics.
 - [x] Move the Dart clone to `v7.3.0` and update CLAUDE.md
 
 ## Our own bugs

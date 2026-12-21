@@ -177,3 +177,16 @@ fn location_display() {
     };
     assert_that!(location, displays_as(eq("2:13")));
 }
+
+// Ported from upstream 0b798c8 ('lineAndColumnOf boundaries'). Dart's cases with a negative
+// position or one past the end are left out: `Context::new` panics on those (tested above).
+#[gtest]
+fn location_at_line_ending_boundaries() {
+    let location = |input: &str, position| Context::new(input, position).location().to_string();
+    // Between the `\r` and `\n` of a `\r\n` is still on the line it ends.
+    assert_that!(location("a\r\nb", 2), eq("1:3"));
+    assert_that!(location("a\r\nb", 3), eq("2:1"));
+    // At the end of the input, just after a line ending.
+    assert_that!(location("a\r", 2), eq("2:1"));
+    assert_that!(location("a\n", 2), eq("2:1"));
+}
