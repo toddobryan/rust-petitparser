@@ -8,8 +8,11 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 All 960 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
-Next: `Indent`.
-Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on 2026-12-21".
+`Failure` implements `Error`.
+Next: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md), starting with
+its step 1. Then `Indent`.
+Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on
+2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -318,7 +321,12 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 ## New upstream features
 
 Todd decided these on 2026-12-21: port `.then`, then `Indent`, then the synchronous part of
-streaming. One commit each.
+streaming. One commit each. The debug tools come before `Indent` (see the next item).
+
+- [ ] The debug tools (`747eccd`, `569376b`, `13205cd`, `fa0d387`), with a `rebuild` method on every
+  parser to copy a grammar, as dart's `transformParser` does
+  - Todd decided on 2026-12-21 to build them this way, not with a hook in the `Rc` blanket impl.
+    The steps, with hints, are in [DEBUG_TOOLS.md](DEBUG_TOOLS.md); tick this box with its last step.
 
 - [x] `.then` (`8e76007`): builds typed sequences by chaining, alongside `seq!`
   - `ParserExt::then(self, other)` returns a `Seq2`. `Seq2` to `Seq11` each get an inherent `then`
@@ -396,13 +404,9 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
 
 ## Not in this plan
 
-- **Blocked until we have `transformParser` and `copy`:** the debug tools (`747eccd`, `569376b`,
-  `13205cd`, `fa0d387`) and `optimize` (`7920c02`).
-  - Dart swaps children in place. Our parsers are shared through `Rc`, so we would have to rebuild
-    the grammar, with a new method on every parser type (about 30 files) and on custom parsers.
-    Removing settable parsers, as dart's `optimize` does, would leak memory in recursive rules.
-  - Look at it after the port, for the debug tools first. Measure before porting `optimize`: most of
-    its rules only help grammars the lints already complain about.
+- **`optimize` (`7920c02`).** The debug tools' `rebuild` (see "New upstream features") would make it
+  possible, but measure first: most of its rules only help grammars the lints already complain
+  about. Removing settable parsers, as dart's `optimize` does, would leak memory in recursive rules.
 - **Dart only:** the range optimizer (`6fe2a0d`, `e96a596`), `ref` and `resolve` (`3d793e2`, `999730f`,
   `5487660`), and class modifiers (`5453720`, `f848cd0`).
 - **Dart only:** `toPattern()` (`lib/src/matcher/pattern.dart`), which makes a parser a Dart `Pattern`.

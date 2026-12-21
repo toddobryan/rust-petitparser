@@ -36,7 +36,9 @@ queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progr
 ## Porting 7.0.2 → 7.3.0 (started 2026-12-16)
 The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
 at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
-the upstream commits in the order PORTING.md lists them, one Rust commit per item.
+the upstream commits in the order PORTING.md lists them, one Rust commit per item. The debug tools,
+and the `rebuild` method they need on every parser, have their own plan with tickboxes,
+[DEBUG_TOOLS.md](DEBUG_TOOLS.md).
 
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
@@ -975,6 +977,8 @@ already covered by whole-parser `Rc`; measure before revisiting). What actually 
   rewrite (see its note).
 - **Big lever:** `transformParser` + `copy()` (graph rewrite/copy), which unlocks the debug tools
   (`trace`/`progress`/`profile`) *and* `optimize`/`replace`/`resolve` + `expectParserInvariants`.
+  **In progress (2026-12-21) as a `rebuild` method on every parser; see
+  [DEBUG_TOOLS.md](DEBUG_TOOLS.md).**
 - **Separate initiatives:** the `dart-petitparser-examples` grammars (lisp/prolog interpreters,
   regexp engine — note `tests/example-grammars/prolog/` may already be in progress); a
   benchmark-driven look at failure-path perf (lazy messages, not `Rc<str>`).
@@ -982,6 +986,7 @@ already covered by whole-parser `Rc`; measure before revisiting). What actually 
 See the dedicated bullets below for each. Roughly equal priority within a size band.
 
 - **Debug tools (`trace`/`progress`/`profile`) — not ported, gated on `transformParser`+`copy`.**
+  (Now planned in [DEBUG_TOOLS.md](DEBUG_TOOLS.md), which supersedes the design notes below.)
   Dart's `lib/debug.dart` exposes three parser-instrumentation tools (`lib/src/debug/{trace,
   progress,profile}.dart`):
   - `trace(parser)` — prints an indented enter/exit tree of every parser activation and its

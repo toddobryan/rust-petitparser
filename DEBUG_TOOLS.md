@@ -1,0 +1,251 @@
+# Plan: rebuilding parser graphs, and the debug tools
+
+Started 2026-12-21. This comes before `Indent` in PORTING.md.
+
+Dart's debug tools (`trace`, `profile`, `progress`, `backtrack`, `diagnose`) all call
+`transformParser(root, handler)`. That copies the grammar, and the handler wraps each copied node,
+usually with `callCC`. We have no way to copy a grammar. Todd decided on 2026-12-21 to add one the
+way dart does it: a `rebuild` method on every parser. We considered a hook in the `Rc` blanket impl
+instead and turned it down, since a rebuild can later serve `replace` and `optimize` too.
+
+Same rules as PORTING.md: one box is one commit, Todd writes the code from the hints, Claude
+reviews it and writes the tests, and a box is done when its tests are in and `just ci` passes.
+
+## The design
+
+Each parser says only how to rebuild itself from rebuilt children. Everything else is done by
+one concrete struct, `Rebuilder`, that is passed down: asking the handler what to do with each node,
+remembering what was already rebuilt so shared nodes stay shared, and the settables. Later
+transformations change `Rebuilder`, not the 40 parsers.
+
+```rust
+// on Parser<T>, in src/core/parser.rs
+fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
+```
+
+- **`self: Rc<Self>`, not `&self`.** An `Rc<Self>` receiver can still be called on a
+  `dyn Parser<T>`. A leaf returns `self`: leaves never change, so the old and new graphs can share
+  them, and leaves don't need `Clone`.
+- **Required, with no default.** A default can't turn `Rc<Self>` into `Rc<dyn Parser<T>>`, since
+  that needs `Self: Sized`. It would also be wrong: a combinator that forgot to override it would
+  silently drop its whole subtree from every transformation, the way `Skip` was silently treated
+  as a choice by the analyzer.
+- **`Rebuilder` is a struct, not a trait.** A struct's methods can be generic over the value type,
+  which `child` needs. If `rebuild` took a generic handler instead, `Parser<T>` couldn't be used as
+  `dyn` any more.
+- **The handler sees the original node as an `Rc<dyn HasChildren>`**, so it can use `kind()` and
+  `children()`. Its pointer is the identity `Analyzer` uses, so a tool can match nodes to lints.
+- **Dart differences to document:** leaves come back as the same `Rc`, where dart's copy makes new
+  ones. A replacement is used as it is, as in dart. Each `.borrow()` of a rule is its own node, as it
+  is for the analyzer, so a rule can be wrapped once per place it is used.
+
+## Steps
+
+- [ ] 1. Store `MapParser`'s function and `ContinuationParser`'s handler in an `Rc`
+- [ ] 2. `rebuild` on every parser, with `Rebuilder`, `transform` and `Transformed`
+- [ ] 3. `Action::Hook`, `HookedParser` and `trace`
+- [ ] 4. `profile` and `progress`
+- [ ] 5. `backtrack` and `diagnose`
+- [ ] 6. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
+
+### Step 1: `Rc<F>` in `MapParser`, `Rc<H>` in `ContinuationParser`
+
+A rebuilt `MapParser` needs a second copy of its function, and we can't clone a closure without
+adding `F: Clone` to `map()`. These are the only two parsers that hold a function as a bare generic:
+`FlatMapParser.f` is a `fn` pointer, and the `KeyedFn`s in `only_if`, `char_if`, `PredicateParser`
+and the string repeaters are already `Rc`s.
+
+- `src/parser/action/map.rs:11`: `pub f: Rc<F>`. Build it with `Rc::new(f)` in `ParserExt::map`
+  (`src/parser/ext.rs`), and call it as `(self.f)(value)`, which still works through the `Rc`.
+  `F` stays a type parameter, so the call is still inlined; this is not `Rc<dyn Fn>`.
+- `src/parser/action/continuation.rs:30`: `pub handler: Rc<H>`, built in `ParserExt::call_cc`
+  (`src/parser/ext.rs:317`).
+- Look for any other place that builds these with a struct literal: `grep -rn 'MapParser {'` and
+  `'ContinuationParser {'`. The `mapN` methods go through `map`, so they need nothing.
+- The `#[derive(Clone)]` on both structs (`map.rs:8`, `continuation.rs:27`) adds `F: Clone` and
+  `H: Clone` bounds, so it was never usable with closures. Replace it with a manual `Clone`
+  (`Rc::clone` of each field, no bounds), as `SeqN` has, or delete it if nothing clones these.
+- No new tests: this changes no behavior, so the existing ones are the check.
+
+### Step 2: `rebuild`, `Rebuilder`, `transform`, `Transformed`
+
+This is one commit because the method is required: nothing compiles until every parser has it. To
+try the settable logic early, put `todo!()` in the combinators you haven't reached yet, but none may
+be left at the end.
+
+**The new file, `src/reflection/transform.rs`** (dart's `lib/src/reflection/transform.dart`).
+Export `transform`, `Rebuilder`, `Action` and `Transformed` from `src/prelude.rs`, since anyone who
+writes a custom parser needs `Rebuilder`.
+
+```rust
+pub enum Action {
+    /// Rebuild the node.
+    Keep,
+    /// Use this parser in place of the node, as it is. Holds an `Rc<dyn Parser<U>>`; build it
+    /// with `Action::replace`.
+    Replace(Box<dyn Any>),
+}
+
+impl Action {
+    pub fn replace<U: 'static>(parser: Rc<dyn Parser<U>>) -> Self;
+}
+
+pub struct Rebuilder<'a> {
+    handler: &'a dyn Fn(&Rc<dyn HasChildren>) -> Action,
+    /// Original node's address → its result, an `Rc<dyn Parser<U>>`.
+    rebuilt: HashMap<*const (), Box<dyn Any>>,
+    /// Original `RefCell`'s address → the new `SettableParser<U>`.
+    settables: HashMap<*const (), Box<dyn Any>>,
+}
+
+impl Rebuilder<'_> {
+    pub fn child<U: 'static>(&mut self, parser: &Rc<dyn Parser<U>>) -> Rc<dyn Parser<U>>;
+    pub fn settable<U: 'static>(&mut self, cell: &Rc<RefCell<Rc<dyn Parser<U>>>>) -> SettableParser<U>;
+}
+
+pub struct Transformed<T> {
+    root: Rc<dyn Parser<T>>,
+    /// The new settables. The new graph refers to most of them only through `Weak`s.
+    owners: Vec<Box<dyn Any>>,
+}
+
+pub fn transform<T: 'static>(
+    root: &Rc<dyn Parser<T>>,
+    handler: impl Fn(&Rc<dyn HasChildren>) -> Action,
+) -> Transformed<T>;
+```
+
+**`child`**, in this order:
+1. The key is `Rc::as_ptr(parser) as *const ()`. If `rebuilt` has it, return
+   `downcast_ref::<Rc<dyn Parser<U>>>()` of the entry, cloned. That's how a node shared by two
+   parents stays one node.
+2. Upcast with `let node: Rc<dyn HasChildren> = parser.clone();` and ask the handler. Copy the
+   handler reference out first (`let handler = self.handler;`), because `self` is borrowed mutably.
+3. `Keep` → `Rc::clone(parser).rebuild(self)`. `Replace(target)` → downcast `target` to
+   `Rc<dyn Parser<U>>` and use it without rebuilding. If the downcast fails, panic with a message
+   that says the replacement's value type doesn't match the node's: `Action::replace` takes care
+   of the `Rc<dyn Parser<U>>` part, but not of `U`.
+4. Store the result under the key, and return it.
+
+The originals stay alive for the whole transform, since we hold the root, so their addresses can't
+be reused. Only original nodes are keys.
+
+**`settable`** gets or creates the new settable for a cell. The owner and all its `.borrow()`s
+share the cell, so its address is their common identity:
+1. If `settables` has the cell's address, return the stored `SettableParser<U>` cloned (a clone
+   shares the new cell).
+2. Otherwise make `SettableParser::<U>::undefined()` and store a clone **before** rebuilding the
+   body. A cycle back to this rule then finds it in step 1, which is what ends the recursion.
+3. Clone the body out (`let body = cell.borrow().clone();`), so no borrow is held while rebuilding,
+   then `let body = self.child(&body);`.
+4. Put it in with `*new.delegate.borrow_mut() = body;`, not with `set`. `set` takes
+   `impl Parser<T>` and wraps it in another `Rc`, which would add a wrapper node over every rule
+   body.
+
+**`transform`** makes a `Rebuilder` with `handler: &handler`, calls `child(root)`, and returns
+`Transformed { root, owners: r.settables.into_values().collect() }`.
+
+**`Transformed<T>`** behaves like `ExpressionParser` (`src/expression/build.rs:105`): `parse_on` and
+`fast_parse_on` pass through to `root`; `children()` is `vec![self.root.clone()]`, which keeps the
+same pointer on every call, as the analyzer needs; `kind()` is `self.root.kind()`; and `rebuild` is
+`r.child(&self.root)`. Write `Debug` by hand to print only `root`. Without `owners`, every rule
+reached only through a `.borrow()` would be dropped as soon as `transform` returned, and the first
+parse would panic with "SettableParser owner dropped", the same bug `ExpressionBuilder::build` had.
+
+**The parsers.** Every combinator's child field is an `Rc<dyn Parser<_>>`, so each child goes
+through `r.child(&self.field)`, and every other field is cloned:
+
+| Kind | Parsers | `rebuild` |
+|---|---|---|
+| Leaves | `CharParser`, `PredicateCharParser` (`character.rs`), `StringParser`, `RegexParser`, `PredicateParser`, `CharacterRepeatingParser`, `EndOfInputParser`, `EpsilonParser`, `FailureParser`, `NewlineParser`, `PositionParser`, `SuccessParser`, `UndefinedParser` (`settable.rs:49`) | `self` |
+| One child | `MapParser`, `ConstantParser`, `ContinuationParser`, `FlatMapParser`, `InputParser`, `OnlyIfParser`, `PickParser`, `ElementsAtParser`, `TokenParser`, `UnitParser`, `LabeledParser`, `AndParser`, `NotParser`, `OptionalParser`, `OptionalWithParser`, `PossessiveRepeatingParser` | `Rc::new(Self { delegate: r.child(&self.delegate), ..cloned fields })` |
+| Several children | `TrimmingParser`, `SkipParser` (before, delegate, after), `LazyRepeatingParser`, `GreedyRepeatingParser` (delegate, limit), `SeparatedListRepeatingParser` (delegate, separator) | the same, once per child |
+| `ChoiceParser` | | `choices: self.choices.iter().map(\|c\| r.child(c)).collect()`, `joiner: self.joiner` |
+| `SeqN` | the `impl_seq!` macro, `sequence.rs:95` | `Rc::new($name { $($field: r.child(&self.$field)),+ })` |
+
+`OnlyIfParser`'s fields are private, so its `rebuild` goes in `only_if.rs`, like everything else;
+cloning a `KeyedFn` keeps its key, so the rebuilt parser still compares equal to the original.
+
+The special cases:
+- **`SettableParser`** (`settable.rs:159`): `Rc::new(r.settable(&self.delegate))`.
+- **`SettableParserRef`** (`settable.rs:213`): upgrade the `Weak` (with the same
+  "SettableParser owner dropped" `expect` as `parse_on`), then `Rc::new(r.settable(&cell).borrow())`.
+  The ref has to be able to create the new owner itself: in a `#[grammar]` most rules are reached
+  only through `.borrow()`s, because the owners are struct fields, not graph nodes.
+- **The `Rc<P>` blanket impl** (`src/core/parser.rs:50`): `P::rebuild(Rc::clone(&self), r)`. `self`
+  is an `Rc<Rc<P>>`; this rebuilds what the inner `Rc` points at. Its `children()` also skips past
+  the wrapper, so `seq2(a.clone(), a.clone())`, whose two parts are separate wrappers around `a`,
+  gives two rebuilt nodes, which is how the analyzer already counts it. Write the call with the
+  path, `P::rebuild(..)`; with plain method syntax it's easy to call the blanket impl on itself.
+- **`#[grammar]`** (`rust-petitparser-macros/src/grammar.rs:178`): `start` is an
+  `Rc<SettableParser<T>>`, so `r.child(&(self.start.clone() as Rc<dyn Parser<#start_type>>))`. The
+  coercion keeps the pointer, so `start` is still the node the analyzer sees. The rebuilt graph has
+  no grammar struct, just its start rule, so accessors like `g.add_expr()` don't exist on it.
+- **`ExpressionParser`** (`src/expression/build.rs:123`): `Rc::new(r.settable(&self.loopback.delegate))`.
+  The placeholders are reached through `.borrow()`s, and `owners` keeps them alive.
+- **`TabularDefinition`** (`tests/example-grammars/tabular.rs:44`): the template for a custom parser
+  with several children; rebuild its four config parsers.
+
+**Tests.** Port dart's six cases from `test/reflection/transform_test.dart` as unit tests in
+`transform.rs`, which can use the crate-private `parsers_equal`. Our versions:
+- `copy`: a settable set to `lowercase()`, transformed with `|_| Action::Keep`. The root is a new
+  `Rc` (not `Rc::ptr_eq`) and `parsers_equal` to the original. Dart checks the child is a new
+  object; ours is the same leaf, so assert `Rc::ptr_eq` and say why.
+- `root`, `single`: replace the node that is `parsers_equal` to `lowercase()` with `uppercase()`.
+  For `root` the output is the target itself.
+- `double`: build the sequence as `Seq2 { p1: source.clone(), p2: source.clone() }` (its fields are
+  public), not with `seq2`, which wraps each part in its own `Rc` and so has no shared child. The
+  output's two children must be the same `Rc`. This is the test of `rebuilt`.
+- `loop (existing)`: dart builds a strong cycle; build ours with `.borrow()`s, three settables in a
+  ring. The output is `parsers_equal` to the input, and no node of either is in the other
+  (`Analyzer::new(..).parsers`, compared by pointer).
+- `loop (new)`: replace `lowercase()` with the ring's root; the output is that root, by `Rc::ptr_eq`.
+
+And our own, in a new `tests/transform_tests.rs`:
+- Copy an example grammar (expr or JSON), **drop the original**, and parse with the copy: the same
+  results, and no "owner dropped" panic. This is the test of `owners`.
+- The same for an `ExpressionBuilder` parser and for `TabularDefinition`.
+- A replacement inside a grammar changes what it accepts, e.g. swap a rule's `digit()` for
+  `letter()`.
+- A replacement of the wrong value type panics with the message from `child`.
+- Transforming a `Transformed` works and outlives both earlier graphs.
+
+Also in this commit, CLAUDE.md: custom parsers must implement `rebuild` as well as `HasChildren`
+(the "Storage model" section and the `TabularDefinition` note).
+
+### Step 3: `Action::Hook`, `HookedParser`, `trace`
+
+To be filled in when we get here. The shape so far:
+
+- A third action, `Action::Hook(Rc<dyn Hook>)`: `child` rebuilds the node as for `Keep`, then wraps
+  it in a `HookedParser<U> { delegate, hook }`. The handler is a trait object, so it can't be
+  generic over `U`; the wrapper has to be built inside `child`, which knows `U`.
+- `trait Hook { fn enter(&self, context: &Context); fn exit(&self, context: &Context, outcome: Outcome<'_>); }`,
+  where `Outcome` is `Success { end: usize }` or `Failure(&Failure)`. It can't carry the value:
+  `Parser<T>` doesn't require `T: Debug`. So `trace` prints end positions and failure messages, not
+  values as dart does.
+- Not `ContinuationParser`: its `Parser` impl needs `T: Debug` (`continuation.rs:53`), which `child`
+  doesn't have.
+- `HookedParser` doesn't override `fast_parse_on`, so the default runs `parse_on` and the hooks see
+  every call, as with dart's `callCC`.
+- Describe a node with `{:?}` of its `kind()`, not of the parser: our `Debug` prints the whole
+  subtree, where dart's `toString` prints just the type.
+- Each node's hook holds the node and an `Rc<RefCell<..>>` of state shared by the whole tool. Don't
+  hold that borrow while calling the user's `output`.
+- Tests: `test/debug/trace_test.dart` (3).
+
+### Step 4: `profile`, `progress`
+
+To be filled in. Tests: `test/debug/profile_test.dart` (4) and `progress_test.dart` (3). A profile
+frame can be its node's hook.
+
+### Step 5: `backtrack`, `diagnose`
+
+To be filled in. Both are new in 7.3.0 (`fa0d387`, `13205cd`). Tests: `test/debug/backtrack_test.dart`
+(4) and `diagnose_test.dart` (5).
+
+### Step 6: Docs
+
+Move the "Debug tools" and "Big lever" notes in CLAUDE.md's "What's Next" into "What's
+Implemented", and tick the item in PORTING.md. `optimize` stays out, as PORTING.md says: measure
+first.
