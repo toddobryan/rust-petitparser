@@ -9,7 +9,8 @@ All 959 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 te
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 Next: `Indent`.
-Also open: a lazy `find_all_paths` under "Our own bugs".
+Also open: a lazy `find_all_paths` under "Our own bugs", and the two items under "Gaps found on
+2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -364,6 +365,20 @@ streaming. One commit each.
     on `"fo"` then `"o"` gives `"fo"` and `"o"`. Keep that and document it, as upstream does.
   - Tests: `test/stream/` (53), minus those for the skipped wrappers.
 
+## Gaps found on 2026-12-21
+
+Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21.
+
+- [ ] A sequence over a `Vec` of parsers with one value type, as dart's `toSequenceParser()`
+  - `SequenceParser<T>` holds a `Vec<Rc<dyn Parser<T>>>` and returns a `Vec<T>`, so the parts can be
+    collected at runtime, as `ChoiceParser::new` does for alternatives. It needs a `fast_parse_on`
+    and a `kind()` that the analyzer treats as a sequence (`is_sequence`, `sequence_steps`).
+  - Skip dart's untyped `.seq()` and `&`: they build `List<dynamic>`, and `.then` replaces them.
+  - Tests: `test/parser/combinator/sequence_test.dart`, minus the untyped `.seq()` and `&` cases.
+- [ ] `impl std::error::Error for Failure`, our counterpart of dart's `ParserException`
+  - `Failure` already has `Display` (`src/core/result.rs`), so a parse result can then go through
+    `?` into a `Box<dyn Error>`.
+
 ## Ideas for after the port
 
 - [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
@@ -391,4 +406,6 @@ streaming. One commit each.
     its rules only help grammars the lints already complain about.
 - **Dart only:** the range optimizer (`6fe2a0d`, `e96a596`), `ref` and `resolve` (`3d793e2`, `999730f`,
   `5487660`), and class modifiers (`5453720`, `f848cd0`).
+- **Dart only:** `toPattern()` (`lib/src/matcher/pattern.dart`), which makes a parser a Dart `Pattern`.
+  Rust's `std::str::pattern::Pattern` is unstable, and `all_matches` already covers the use.
 - **Nothing to port:** the docs, CI and test-layout commits.
