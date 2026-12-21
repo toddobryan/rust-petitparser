@@ -289,15 +289,15 @@ hit the compiler error cold):
 - `.opt_with(value)` — `OptionalWithParser<T>` (`src/parser/combinator/optional.rs`), for the same
   reason as `success`. `.opt()` has its own struct, `OptionalParser<T>`, so it doesn't need `Clone`;
   dart uses one class for both, with `null` as the value.
-- `ExpressionGroup::build_optional`/`build` and `ExpressionBuilder::build` (implemented,
-  `src/expression/`) — **transitively and unconditionally** need `T: Clone`, because `build()`'s
+- `build_optional`/`build_group`/`build_expression` (`src/expression/build.rs`) and so
+  `ExpressionBuilder::build` — **transitively and unconditionally** need `T: Clone`, because `build()`'s
   pipeline always calls `build_optional` as its last step
   (mirroring dart's `_buildOptional(_buildLeft(...))`, which *also* always calls it)
   regardless of whether any individual group ever calls `.optional(...)`. This means anyone
   who calls `ExpressionBuilder::build()` to finish *any* grammar needs `T: Clone`, even if
   they never use `.optional()` — worth calling out explicitly since it's a non-obvious
   transitive consequence, not something visible from `ExpressionBuilder`'s own public API
-  surface. Scope the bound to `build`/`build_optional` specifically (not the whole
+  surface. Scope the bound to the build functions specifically (not the whole
   `impl<T: Debug + 'static> ExpressionGroup<T>` block) so the registration methods
   (`prefix`/`postfix`/`left`/`right`/`optional`) stay `Clone`-free.
 - Dart's `Parser.copy()` is **not** related to this — it copies the parser *graph* (used by
@@ -1135,7 +1135,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
        0 (not the seemingly-more-obvious position 1, where the paren-wrapper's own recursive
        attempt actually bottoms out) and verifying against the real dart SDK. Our `choice!`
        defaults to `SELECT_FARTHEST` instead — a deliberate, pre-existing, unrelated choice for the
-       rest of the library, not something to change globally. Fixed narrowly: `group.rs`'s internal
+       rest of the library, not something to change globally. Fixed narrowly: the internal
        `choice_of` (used only by `ExpressionBuilder`/`ExpressionGroup` to build dart's
        `buildChoice`-equivalent) sets the joiner to `SELECT_LAST`, which always keeps the later
        failure and so matches `selectLast`.

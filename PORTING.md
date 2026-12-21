@@ -5,9 +5,9 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-20)
 
-All 929 tests pass. "Expressions" is in progress on branch `wip/expressions`: steps 1 and 2 are
-done, with upstream's expression tests ported. Next: step 3, moving the build code into
-`src/expression/build.rs`.
+All 929 tests pass, and "Expressions" is done, on branch `wip/expressions`, with upstream's
+expression tests ported. Next: merge that branch into `main`, then the "Finish" items and the
+"Decisions for Todd".
 
 Replace this section at the end of each session.
 
@@ -179,7 +179,7 @@ several.
 
 ### Expressions
 
-- [ ] `0bad1ef`, `3f1f8ab`, `e7c4113` Prefix operators after infix ones
+- [x] `0bad1ef`, `3f1f8ab`, `e7c4113` Prefix operators after infix ones
   - Moved after the lints, out of upstream order (2026-12-19). Nothing in between depends on it.
   - The largest item, likely several commits. Reproduced: `2^-2` stops after the `2` when minus is in a
     lower-precedence group. Also moves `wrapper` to `ExpressionBuilder`.
@@ -218,8 +218,10 @@ several.
        `Parser` and `HasChildren` to `loopback`. Callers still see `impl Parser<T>`.
      - Build the operator choice once and share it between the terms and the tail. Write the folds
        once each as named functions, with the tail as an `Option`, which is `e7c4113`.
-  3. **Move the build code into `src/expression/build.rs`**, a private module like upstream's
-     `internal/build.dart` (`3f1f8ab`), so `group.rs` only registers operators.
+  3. Done: **Move the build code into `src/expression/build.rs`**, a private module like upstream's
+     `internal/build.dart` (`3f1f8ab`), so `group.rs` only registers operators. `build_expression`
+     is upstream's `buildExpression` and `build_group` its `_buildGroup`; `ExpressionParser` moved
+     there too. `UnaryOp` and `BinaryOp` stay in `group.rs`, which makes them.
 
   Not ported: upstream's `_rewire`. It copies the graph so that no `SettableParser` is left and
   repeated `build()` calls don't share anything. We have no `copy()`, our `build` consumes the
