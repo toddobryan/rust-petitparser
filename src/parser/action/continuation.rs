@@ -24,11 +24,20 @@ impl<T> Debug for Continuation<T> {
     }
 }
 
-#[derive(Clone)]
 pub struct ContinuationParser<T, T2, H> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub handler: H,
+    pub handler: Rc<H>,
     pub result_type: PhantomData<T2>,
+}
+
+impl<T, T2, H> Clone for ContinuationParser<T, T2, H> {
+    fn clone(&self) -> Self {
+        Self {
+            delegate: Rc::clone(&self.delegate),
+            handler: Rc::clone(&self.handler),
+            result_type: PhantomData,
+        }
+    }
 }
 
 impl<T, T2, H> Debug for ContinuationParser<T, T2, H> {

@@ -54,7 +54,7 @@ where
     fn map<U, F: Fn(T) -> U + 'static>(self, f: F) -> MapParser<T, F> {
         MapParser {
             delegate: Rc::new(self),
-            f,
+            f: Rc::new(f),
         }
     }
 
@@ -322,7 +322,7 @@ where
     {
         ContinuationParser {
             delegate: Rc::new(self),
-            handler,
+            handler: Rc::new(handler),
             result_type: PhantomData,
         }
     }

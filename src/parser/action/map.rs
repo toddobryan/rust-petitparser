@@ -5,10 +5,18 @@ use crate::core::result::{ParseResult, Success};
 use std::fmt::{Debug, Formatter};
 use std::rc::Rc;
 
-#[derive(Clone)]
 pub struct MapParser<T, F> {
     pub delegate: Rc<dyn Parser<T>>,
-    pub f: F,
+    pub f: Rc<F>,
+}
+
+impl<T, F> Clone for MapParser<T, F> {
+    fn clone(&self) -> Self {
+        Self {
+            delegate: Rc::clone(&self.delegate),
+            f: Rc::clone(&self.f),
+        }
+    }
 }
 
 impl<T: 'static, F> Debug for MapParser<T, F> {
