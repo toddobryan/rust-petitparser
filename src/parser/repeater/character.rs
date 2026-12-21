@@ -7,6 +7,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::ParseResult,
 };
+use crate::reflection::transform::Rebuilder;
 
 #[derive(Clone)]
 pub struct CharacterRepeatingParser {
@@ -96,5 +97,9 @@ impl Parser<String> for CharacterRepeatingParser {
         } else {
             None
         }
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<String>> {
+        self
     }
 }

@@ -45,6 +45,15 @@ impl Parser<Vec<Vec<String>>> for TabularDefinition {
     fn parse_on(&self, context: &Context) -> ParseResult<Vec<Vec<String>>> {
         self.start().parse_on(context)
     }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Vec<Vec<String>>>> {
+        Rc::new(TabularDefinition {
+            quote: r.transformed(&self.quote),
+            escape: r.transformed(&self.escape),
+            delimiter: r.transformed(&self.delimiter),
+            newline: r.transformed(&self.newline),
+        })
+    }
 }
 
 impl TabularDefinition {
@@ -137,6 +146,21 @@ fn csv_basic_string() {
     assert_success!(p, "a", &vec![row(&["a"])], 1);
     assert_success!(p, "ab", &vec![row(&["ab"])], 2);
     assert_success!(p, "abc", &vec![row(&["abc"])], 3);
+}
+
+/// `TabularDefinition` is a custom parser, so its `rebuild` is ours to write; the copy must parse
+/// the same.
+#[gtest]
+fn csv_copy_parses_like_the_original() {
+    let original: Rc<dyn Parser<Vec<Vec<String>>>> = Rc::new(TabularDefinition::csv());
+    let copy = transform(&original, |_| Action::Keep);
+    drop(original);
+    assert_success!(
+        copy,
+        "a,\"b,c\"\nd",
+        &vec![row(&["a", "b,c"]), row(&["d"])],
+        9
+    );
 }
 
 #[gtest]

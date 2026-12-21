@@ -38,11 +38,14 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 - **Dart differences to document:** leaves come back as the same `Rc`, where dart's copy makes new
   ones. A replacement is used as it is, as in dart. Each `.borrow()` of a rule is its own node, as it
   is for the analyzer, so a rule can be wrapped once per place it is used.
+- **What `transform` can't reach:** the parser `flat_map`'s function returns is built during each
+  parse, so it isn't a child, and nothing inside it is rebuilt, replaced or, from step 3, hooked.
+  The analyzer has the same blind spot. Dart has no `flatMap`.
 
 ## Steps
 
 - [x] 1. Store `MapParser`'s function and `ContinuationParser`'s handler in an `Rc`
-- [ ] 2. `rebuild` on every parser, with `Rebuilder`, `transform` and `Transformed`
+- [x] 2. `rebuild` on every parser, with `Rebuilder`, `transform` and `Transformed`
 - [ ] 3. `Action::Hook`, `HookedParser` and `trace`
 - [ ] 4. `profile` and `progress`
 - [ ] 5. `backtrack` and `diagnose`

@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult};
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -92,5 +93,9 @@ impl Parser<String> for PredicateParser {
             }
         }
         None
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<String>> {
+        self
     }
 }

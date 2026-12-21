@@ -5,8 +5,12 @@ use std::{fmt::Debug, rc::Rc};
 use rust_petitparser_macros::seq;
 
 use crate::{
-    core::parser::Parser,
-    core::{context::Context, kind::ParserKind, parser::HasChildren, result::ParseResult},
+    core::{
+        context::Context,
+        kind::ParserKind,
+        parser::{HasChildren, Parser},
+        result::ParseResult,
+    },
     expression::group::{BinaryOp, ExpressionGroup, UnaryOp},
     parser::{
         combinator::{
@@ -17,6 +21,7 @@ use crate::{
         ext::{MapTuple2, ParserExt},
         repeater::separated::{SeparatedList, Trailing},
     },
+    reflection::transform::Rebuilder,
 };
 
 /// Builds the parser for an `ExpressionBuilder`, as upstream's `buildExpression`: from the wrappers
@@ -127,6 +132,10 @@ impl<T: Debug + 'static> Parser<T> for ExpressionParser<T> {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.loopback.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(r.transformed_settable(&self.loopback.delegate))
     }
 }
 

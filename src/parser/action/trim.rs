@@ -6,6 +6,7 @@ use crate::core::{
     kind::ParserKind,
     parser::{HasChildren, Parser},
 };
+use crate::reflection::transform::Rebuilder;
 
 #[derive(Clone, Debug)]
 pub struct TrimmingParser<T, Bef, Aft> {
@@ -54,6 +55,14 @@ where
             self.after.as_ref(),
             &context.with_position(pos_after_delegate),
         ))
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(TrimmingParser {
+            delegate: r.transformed(&self.delegate),
+            before: r.transformed(&self.before),
+            after: r.transformed(&self.after),
+        })
     }
 }
 

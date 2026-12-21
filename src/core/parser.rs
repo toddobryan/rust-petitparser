@@ -1,6 +1,7 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -14,6 +15,8 @@ pub trait Parser<T: 'static>: Debug + HasChildren + 'static {
     fn parse(&self, input: &str) -> ParseResult<T> {
         self.parse_on(&Context::new(input, 0))
     }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 }
 
 /// Value-type-erased view of a parser's immediate sub-parsers, used for reflection / the
@@ -54,6 +57,10 @@ impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P> {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         (**self).fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        P::rebuild(Rc::clone(&self), r)
     }
 }
 

@@ -7,6 +7,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::{ParseResult, Success},
 };
+use crate::reflection::transform::Rebuilder;
 
 /// Matches what its delegate does, but discards the value and returns `()`.
 ///
@@ -37,5 +38,11 @@ impl<T: Debug + 'static> Parser<()> for UnitParser<T> {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<()>> {
+        Rc::new(UnitParser {
+            delegate: r.transformed(&self.delegate),
+        })
     }
 }

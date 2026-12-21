@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -20,6 +21,10 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         Some(context.position())
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        self
     }
 }
 

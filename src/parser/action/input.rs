@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -61,5 +62,12 @@ impl<T: Debug + 'static> Parser<String> for InputParser<T> {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<String>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            message: self.message.clone(),
+        })
     }
 }

@@ -1,0 +1,103 @@
+use googletest::prelude::*;
+use rust_petitparser::prelude::*;
+use std::rc::Rc;
+
+fn keep(_: &Rc<dyn HasChildren>) -> Action {
+    Action::Keep
+}
+
+fn value<T>(result: ParseResult<T>) -> Option<T> {
+    result.ok().map(|success| success.value)
+}
+
+#[grammar]
+mod nested_grammar {
+    pub fn start() -> impl Parser<char> {
+        value().end()
+    }
+
+    fn value() -> impl Parser<char> {
+        choice!(value().skip(char('('), char(')')), lowercase())
+    }
+}
+
+fn nested() -> Rc<dyn Parser<char>> {
+    Rc::new(NestedGrammar::new())
+}
+
+/// The copy has its own rules: most of them are reachable only through `.borrow()`s, so without
+/// `Transformed` holding them, parsing would panic with "SettableParser owner dropped".
+#[gtest]
+fn copied_grammar_parses_after_the_original_is_dropped() {
+    let grammar = nested();
+    let copy = transform(&grammar, keep);
+    drop(grammar);
+
+    assert_that!(value(copy.parse("((a))")), some(eq('a')));
+    assert_that!(copy.parse("((a)").is_err(), eq(true));
+}
+
+/// A replacement deep inside a recursive rule changes what the copy accepts, and leaves the
+/// original alone.
+#[gtest]
+fn replacing_a_leaf_inside_a_grammar() {
+    let grammar = nested();
+    let digit: Rc<dyn Parser<char>> = Rc::new(digit());
+    let copy = transform(&grammar, |node| {
+        if node.kind() == lowercase().kind() {
+            Action::replace(digit.clone())
+        } else {
+            Action::Keep
+        }
+    });
+
+    assert_that!(value(copy.parse("((7))")), some(eq('7')));
+    assert_that!(copy.parse("((a))").is_err(), eq(true));
+    assert_that!(value(grammar.parse("((a))")), some(eq('a')));
+    assert_that!(grammar.parse("((7))").is_err(), eq(true));
+}
+
+fn calculator() -> Rc<dyn Parser<f64>> {
+    let mut builder: ExpressionBuilder<f64> = ExpressionBuilder::new();
+    builder.primitive(
+        digit()
+            .plus()
+            .input()
+            .trim()
+            .map(|s: String| s.parse::<f64>().unwrap()),
+    );
+    builder.wrapper(char('(').trim(), char(')').trim(), |_, v, _| v);
+    builder
+        .group()
+        .right(char('^').trim(), |a, _, b| a.powf(*b));
+    // Negation is looser than `^`, so `2 ^ -1` goes through a placeholder.
+    builder.group().prefix(char('-').trim(), |_, a| -a);
+    builder.group().left(char('*').trim(), |a, _, b| a * b);
+    builder.group().left(char('+').trim(), |a, _, b| a + b);
+    Rc::new(builder.build().end())
+}
+
+/// An `ExpressionBuilder` parser refers to its placeholders only through `.borrow()`s.
+#[gtest]
+fn copied_expression_parser_parses_after_the_original_is_dropped() {
+    let calculator = calculator();
+    let copy = transform(&calculator, keep);
+    drop(calculator);
+
+    assert_that!(value(copy.parse("2 * (3 + 4)")), some(eq(14.0)));
+    assert_that!(value(copy.parse("2 * 3 + 4")), some(eq(10.0)));
+    assert_that!(value(copy.parse("-2 ^ 2")), some(eq(-4.0)));
+    assert_that!(value(copy.parse("2 ^ -1")), some(eq(0.5)));
+}
+
+/// `Transformed` is a parser too, and its copy keeps the rules alive after both earlier graphs
+/// are dropped.
+#[gtest]
+fn transforming_a_transformed_parser() {
+    let grammar = nested();
+    let first: Rc<dyn Parser<char>> = Rc::new(transform(&grammar, keep));
+    let second = transform(&first, keep);
+    drop((grammar, first));
+
+    assert_that!(value(second.parse("(a)")), some(eq('a')));
+}

@@ -2,11 +2,14 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-use crate::core::{
-    context::Context,
-    kind::ParserKind,
-    parser::{HasChildren, Parser},
-    result::{ParseResult, Success},
+use crate::{
+    core::{
+        context::Context,
+        kind::ParserKind,
+        parser::{HasChildren, Parser},
+        result::{ParseResult, Success},
+    },
+    reflection::transform::Rebuilder,
 };
 
 #[derive(Clone, Debug)]
@@ -53,5 +56,13 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Vec<T>>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            indexes: self.indexes.clone(),
+            item_type: PhantomData,
+        })
     }
 }

@@ -7,6 +7,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::ParseResult,
 };
+use crate::reflection::transform::Rebuilder;
 
 #[derive(Clone, Debug)]
 pub struct GreedyRepeatingParser<T, L> {
@@ -123,5 +124,14 @@ where
                 Some(_) => return positions.pop(),
             }
         }
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Vec<T>>> {
+        Rc::new(GreedyRepeatingParser {
+            delegate: r.transformed(&self.delegate),
+            limit: r.transformed(&self.limit),
+            min: self.min,
+            max: self.max,
+        })
     }
 }

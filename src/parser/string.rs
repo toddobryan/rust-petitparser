@@ -1,5 +1,6 @@
 use std::{iter::zip, rc::Rc};
 
+use crate::reflection::transform::Rebuilder;
 use crate::{
     core::{
         context::{Context, HasContext},
@@ -76,6 +77,10 @@ impl Parser<String> for StringParser {
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.match_len(context)
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<String>> {
+        self
     }
 }
 

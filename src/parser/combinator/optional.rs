@@ -7,6 +7,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::ParseResult,
 };
+use crate::reflection::transform::Rebuilder;
 
 /// Runs `delegate` once and returns `Some` of its value, or `None` without consuming anything if it
 /// fails. Built by `opt()`.
@@ -31,6 +32,12 @@ impl<T: Debug + 'static> Parser<Option<T>> for OptionalParser<T> {
         self.delegate
             .fast_parse_on(context)
             .or(Some(context.position()))
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Option<T>>> {
+        Rc::new(OptionalParser {
+            delegate: r.transformed(&self.delegate),
+        })
     }
 }
 
@@ -64,6 +71,13 @@ impl<T: Clone + Debug + 'static> Parser<T> for OptionalWithParser<T> {
         self.delegate
             .fast_parse_on(context)
             .or(Some(context.position()))
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(OptionalWithParser {
+            delegate: r.transformed(&self.delegate),
+            otherwise: self.otherwise.clone(),
+        })
     }
 }
 

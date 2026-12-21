@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -17,6 +18,10 @@ impl Parser<()> for FailureParser {
                 .clone()
                 .unwrap_or("unable to parse".to_string()),
         )
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<()>> {
+        self
     }
 }
 

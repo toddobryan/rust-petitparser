@@ -5,12 +5,13 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-21)
 
-All 960 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 972 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
-Next: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md), starting with
-its step 1. Then `Indent`.
+Now: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md). Steps 1 and 2
+are done (every parser has `rebuild`, and `transform` copies a grammar); next is its step 3, the
+hook and `trace`. Then `Indent`.
 Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on
 2026-12-21".
 
@@ -387,6 +388,11 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     `?` into a `Box<dyn Error>`. Tested by `failure_is_an_error` in `context_tests.rs`.
 
 ## Ideas for after the port
+
+- [ ] Let `flat_map` take closures, as `only_if` does
+  - `FlatMapParser.f` is a `fn(&T) -> P2`, so it can't capture anything. Todd raised it on
+    2026-12-21 while writing `rebuild`. It would store a `KeyedFn` (so `rebuild` clones an `Rc`),
+    and `ParserKind::FlatMap` could then compare its `FnKey` instead of being `NeverEq`.
 
 - [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
   `follow_steps`

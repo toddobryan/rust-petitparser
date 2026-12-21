@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -100,5 +101,14 @@ where
                 }
             }
         }
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Vec<T>>> {
+        Rc::new(LazyRepeatingParser {
+            delegate: r.transformed(&self.delegate),
+            limit: r.transformed(&self.limit),
+            min: self.min,
+            max: self.max,
+        })
     }
 }

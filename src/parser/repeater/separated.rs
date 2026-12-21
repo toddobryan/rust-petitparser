@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
+use crate::reflection::transform::Rebuilder;
 use std::fmt::{Debug, Display};
 use std::rc::Rc;
 
@@ -291,5 +292,15 @@ where
             Trailing::Disallowed => (),
         }
         Some(current)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<SeparatedList<T, Sep>>> {
+        Rc::new(SeparatedListRepeatingParser {
+            delegate: r.transformed(&self.delegate),
+            separator: r.transformed(&self.separator),
+            min: self.min,
+            max: self.max,
+            trailing: self.trailing,
+        })
     }
 }

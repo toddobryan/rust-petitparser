@@ -2,6 +2,7 @@ use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
+use crate::reflection::transform::Rebuilder;
 use std::fmt::{Debug, Formatter};
 use std::rc::Rc;
 
@@ -55,5 +56,12 @@ where
     // mapping function `f` never needs to run on this path.
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<U>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            f: Rc::clone(&self.f),
+        })
     }
 }

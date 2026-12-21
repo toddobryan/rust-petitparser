@@ -8,6 +8,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::{ParseResult, Success},
 };
+use crate::reflection::transform::Rebuilder;
 
 #[derive(Clone, Debug)]
 pub struct PickParser<I, T> {
@@ -47,5 +48,13 @@ where
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(PickParser {
+            delegate: r.transformed(&self.delegate),
+            index: self.index,
+            item_type: PhantomData,
+        })
     }
 }

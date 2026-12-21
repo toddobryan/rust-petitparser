@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::cell::RefCell;
 use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
@@ -49,6 +50,10 @@ impl<T> HasChildren for UndefinedParser<T> {
 impl<T: 'static> Parser<T> for UndefinedParser<T> {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         context.failure(self.message.clone())
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        self
     }
 }
 
@@ -164,6 +169,10 @@ impl<T: 'static> Parser<T> for SettableParser<T> {
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.borrow().fast_parse_on(context)
     }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(r.transformed_settable(&self.delegate))
+    }
 }
 
 /// A weak reference to a `SettableParser`, used when embedding a recursive parser
@@ -225,6 +234,14 @@ impl<T: 'static> Parser<T> for SettableParserRef<T> {
             .expect("SettableParser owner dropped")
             .borrow()
             .fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        let cell = self
+            .delegate
+            .upgrade()
+            .expect("SettableParser owner dropped");
+        Rc::new(r.transformed_settable(&cell).borrow())
     }
 }
 

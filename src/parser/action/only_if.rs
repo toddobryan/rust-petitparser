@@ -2,6 +2,7 @@ use crate::core::context::Context;
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult, Success};
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -90,5 +91,14 @@ where
         } else {
             Ok(result)
         }
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            predicate: self.predicate.clone(),
+            message: self.message.clone(),
+            factory: self.factory.clone(),
+        })
     }
 }

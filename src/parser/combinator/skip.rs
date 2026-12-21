@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -50,5 +51,13 @@ where
             .delegate
             .fast_parse_on(&context.with_position(before))?;
         self.after.fast_parse_on(&context.with_position(result))
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(SkipParser {
+            delegate: r.transformed(&self.delegate),
+            before: r.transformed(&self.before),
+            after: r.transformed(&self.after),
+        })
     }
 }

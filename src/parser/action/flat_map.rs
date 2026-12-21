@@ -2,6 +2,7 @@ use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -35,5 +36,13 @@ where
         let result = self.delegate.parse_on(context)?;
         let mapped_result = (self.f)(&result.value).parse_on(&result.context)?;
         Ok(mapped_result)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T2>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            f: self.f,
+            result_type: PhantomData,
+        })
     }
 }

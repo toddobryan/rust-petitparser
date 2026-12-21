@@ -2,6 +2,7 @@ use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
+use crate::reflection::transform::Rebuilder;
 use std::any::TypeId;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -41,5 +42,12 @@ where
     // needs to clone `self.value` — it only needs to know where the delegate stopped.
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.delegate.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<V>> {
+        Rc::new(Self {
+            delegate: r.transformed(&self.delegate),
+            value: self.value.clone(),
+        })
     }
 }

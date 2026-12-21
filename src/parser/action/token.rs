@@ -3,6 +3,7 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
 use crate::core::token::Token;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -39,5 +40,11 @@ where
     // where the delegate stopped.
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
         self.parser.fast_parse_on(context)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Token<T>>> {
+        Rc::new(TokenParser {
+            parser: r.transformed(&self.parser),
+        })
     }
 }

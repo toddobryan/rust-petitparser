@@ -6,6 +6,7 @@ use crate::core::{
     parser::{HasChildren, Parser},
     result::{Failure, ParseResult, Success},
 };
+use crate::reflection::transform::Rebuilder;
 use std::rc::Rc;
 
 pub fn regex(pattern: &str) -> RegexParser {
@@ -96,5 +97,9 @@ impl Parser<RegexMatch> for RegexParser {
         } else {
             None
         }
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<RegexMatch>> {
+        self
     }
 }

@@ -2,6 +2,7 @@ use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
@@ -58,6 +59,10 @@ impl Parser<String> for NewlineParser {
             }
         }
         None
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<String>> {
+        self
     }
 }
 

@@ -3,6 +3,7 @@ use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
 use crate::core::result::Success;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -112,6 +113,10 @@ macro_rules! impl_seq {
                 $(position = self.$field.fast_parse_on(&context.with_position(position))?;)+
 
                 Some(position)
+            }
+
+            fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<($($value,)+)>> {
+                Rc::new($name { $($field: r.transformed(&self.$field),)+ })
             }
         }
 

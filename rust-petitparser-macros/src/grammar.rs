@@ -182,6 +182,15 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
             fn fast_parse_on(&self, context: &Context) -> Option<usize> {
                 self.start.fast_parse_on(context)
             }
+            // The rebuilt graph has no grammar struct, just its start rule. The coercion keeps
+            // `start`'s address, so it is the same node the analyzer sees.
+            fn rebuild(
+                self: std::rc::Rc<Self>,
+                r: &mut Rebuilder<'_>,
+            ) -> std::rc::Rc<dyn Parser<#start_type>> {
+                let start: std::rc::Rc<dyn Parser<#start_type>> = self.start.clone();
+                r.transformed(&start)
+            }
         }
     };
 

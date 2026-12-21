@@ -3,6 +3,7 @@ use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::ParseResult;
 use crate::parser::repeater::character::CharacterRepeatingParser;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::range::RangeInclusive;
 use std::rc::Rc;
@@ -205,6 +206,10 @@ impl Parser<char> for CharParser {
             context.failure_with_position(self.message_for(Some(c)), pos)
         }
     }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<char>> {
+        self
+    }
 }
 
 #[derive(Clone)]
@@ -282,6 +287,10 @@ impl Parser<char> for PredicateCharParser {
         } else {
             context.failure(self.message_for(Some(c)))
         }
+    }
+
+    fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<char>> {
+        self
     }
 }
 

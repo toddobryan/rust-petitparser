@@ -3,6 +3,7 @@ use crate::core::kind::{ParserKind, PtrKey};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::Failure;
 use crate::core::result::ParseResult;
+use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -87,6 +88,13 @@ impl<T: Debug + 'static> Parser<T> for ChoiceParser<T> {
             }
         }
         None
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>> {
+        Rc::new(ChoiceParser {
+            choices: self.choices.iter().map(|c| r.transformed(c)).collect(),
+            joiner: self.joiner,
+        })
     }
 }
 
