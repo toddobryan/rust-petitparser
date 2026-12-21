@@ -6,7 +6,8 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 ## Where we left off (2026-12-20)
 
 All 946 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
-Next: the "Decisions for Todd".
+Todd decided the three new upstream features (see "New upstream features") and is writing `.then`.
+Also open: a lazy `find_all_paths` under "Our own bugs".
 
 Replace this section at the end of each session.
 
@@ -247,7 +248,12 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. All were reproduced, and all are fixed.
+These are not upstream bugs. All but the first were reproduced, and are fixed.
+
+- [ ] Make `find_all_paths` lazy, as dart's `depthFirstSearch` (a `sync*` generator) is
+  - `depth_first_search` in `src/reflection/internal/path.rs` collects every path into a `Vec`
+    before returning, and there can be exponentially many. Return an `Iterator` that finds the
+    next path only when asked. Todd raised it on 2026-12-21.
 
 - [x] Give `Seq`, `And` and `Not` their own `fast_parse_on`, as dart does
   - They used the default, which calls `parse_on`, so everything below them built its value, even under
@@ -307,15 +313,40 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
   We expect grammar authors to split a long sequence into rules themselves when a closure would
   have too many arguments.
 
-## Decisions for Todd
+## New upstream features
 
-Three new upstream features need a yes or no. None of them blocks the work above.
+Todd decided these on 2026-12-21: port `.then`, then `Indent`, then the synchronous part of
+streaming. One commit each.
 
 - [ ] `.then` (`8e76007`): builds typed sequences by chaining, alongside `seq!`
-- [ ] `Indent` (`30c1f12`, `71cb183`): parses indentation-based syntax. We never ported it, and it is
-  now stable upstream.
-- [ ] Streaming (`8c807d8` through `4c70d2f`): parses input that arrives in chunks. Upstream reworked
-  it several times, so port the final 7.3.0 form.
+  - `ParserExt::then(self, other)` returns a `Seq2`. `Seq2` to `Seq11` each get an inherent `then`
+    that returns the next size up, generated in `impl_seq!`. The inherent method wins over the
+    trait's, as with `star_string`.
+  - It only flattens when the receiver's type is a `SeqN`. A sequence behind `impl Parser`, a
+    `#[grammar]` rule's `SettableParserRef`, or a `Seq12` nests: `((a, b), c)`. Dart has the same
+    limit, but our rules are all `SettableParserRef`s, so say so in the doc comment.
+  - Tests: upstream's "`then()` equals `seqN`" cases in `test/generated/sequence_test.dart`.
+- [ ] `Indent` (`30c1f12`, `71cb183`): parses indentation-based syntax
+  - Port `same` and `during` only. `increase` and `decrease` are deprecated upstream, so leave
+    them and their tests out.
+  - The stack and current indentation change during a parse, but `parse_on` takes `&self`, so
+    `Indent` holds an `Rc<RefCell<..>>` that its `only_if` closures share. `only_if` has no fast
+    path, so the state still updates under `fast_parse_on`.
+  - Document that one `Indent` can't serve two parses at once, and that a parse that panics
+    leaves its state dirty, as in dart.
+  - Tests: `test/indent/indent_test.dart` (24), minus the deprecated ones.
+- [ ] Streaming (`8c807d8` through `4c70d2f`, final form at `v7.3.0`): parses input that arrives
+  in chunks
+  - Port `parseIterable` as an `Iterator` of results that must follow each other with no gap, with
+    the `onMatch`, `onError` and `onClose` callbacks. Unlike `all_matches`, it reports a gap rather
+    than skipping it.
+  - Port `ParseDecoderSink` as a plain struct with `push(&str) -> Vec<T>` and `finish()`, which
+    carries an unfinished match into the next chunk.
+  - Skip `parseStream`, `parseStreamChunks`, `toConverter` and `Stream.parseWith`: they are glue for
+    Dart's `Stream` and `Converter`, and we have no async.
+  - Upstream returns a match that succeeds at the end of a chunk right away, so `letter().plus()`
+    on `"fo"` then `"o"` gives `"fo"` and `"o"`. Keep that and document it, as upstream does.
+  - Tests: `test/stream/` (53), minus those for the skipped wrappers.
 
 ## Ideas for after the port
 
