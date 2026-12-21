@@ -158,6 +158,45 @@ mod tests {
         assert!(!equal(plain(), digit().only_if(is_odd)));
     }
 
+    // A function that captures nothing is zero-sized, so two of the same type are the same
+    // function. Each closure expression has its own type, wherever it is evaluated.
+    #[test]
+    fn only_if_compares_non_capturing_closures_by_type() {
+        let even = || digit().only_if(|c: &char| c.to_digit(10).unwrap().is_multiple_of(2));
+        assert!(equal(even(), even()));
+        // The same body, written twice, is two closure types.
+        assert!(!equal(
+            digit().only_if(|c: &char| c.to_digit(10).unwrap().is_multiple_of(2)),
+            digit().only_if(|c: &char| c.to_digit(10).unwrap().is_multiple_of(2))
+        ));
+    }
+
+    // A capturing closure has state we can't compare, so it equals only itself: the same `Rc`,
+    // which a clone of the parser shares. Dart compares closures by identity too, but a Dart
+    // closure passed twice is still one closure, where each `only_if` here makes its own `Rc`.
+    #[test]
+    fn only_if_compares_capturing_closures_by_identity() {
+        let below = |limit: u32| digit().only_if(move |c: &char| c.to_digit(10).unwrap() < limit);
+        assert!(!equal(below(5), below(5)));
+        let p = below(5);
+        assert!(equal(p.clone(), p));
+    }
+
+    #[test]
+    fn only_if_compares_capturing_factories_by_identity() {
+        fn is_even(c: &char) -> bool {
+            c.to_digit(10).unwrap().is_multiple_of(2)
+        }
+        let with_factory = |message: &'static str| {
+            digit().only_if_with_factory(is_even, move |context: &Context, _: Success<char>| {
+                context.failure(message)
+            })
+        };
+        assert!(!equal(with_factory("odd"), with_factory("odd")));
+        let p = with_factory("odd");
+        assert!(equal(p.clone(), p));
+    }
+
     #[test]
     fn opt_compares_its_delegate() {
         assert!(equal(char('a').opt(), char('a').opt()));

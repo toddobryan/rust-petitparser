@@ -1,10 +1,51 @@
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::fmt::Debug;
 use std::rc::Rc;
 
 use crate::parser::{character::CharKind, repeater::separated::Trailing};
 
 pub type PtrKey = *const ();
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FnKey {
+    type_id: TypeId,
+    ptr: Option<*const ()>,
+} // ptr is None for zero-sized F
+
+impl FnKey {
+    pub fn of<F: 'static>(f: &Rc<F>) -> Self {
+        let type_id = TypeId::of::<F>();
+        let ptr = if size_of::<F>() == 0 {
+            None
+        } else {
+            Some(Rc::as_ptr(f) as *const ())
+        };
+        Self { type_id, ptr }
+    }
+}
+
+pub struct KeyedFn<F: ?Sized> {
+    pub f: Rc<F>,
+    pub key: FnKey,
+}
+
+impl<F: ?Sized> Clone for KeyedFn<F> {
+    fn clone(&self) -> Self {
+        Self {
+            f: Rc::clone(&self.f),
+            key: self.key,
+        }
+    }
+}
+
+impl<F: ?Sized> Debug for KeyedFn<F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeyedFn")
+            .field("f", &"<function>")
+            .field("key", &self.key)
+            .finish()
+    }
+}
 
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -64,8 +105,8 @@ pub enum ParserKind<'a> {
         message: &'a str,
     },
     OnlyIf {
-        predicate: PtrKey,
-        factory: Option<PtrKey>,
+        predicate: FnKey,
+        factory: Option<FnKey>,
         message: Option<&'a str>,
     },
     /// `opt()` has no `otherwise`, so two with equal delegates compare equal. `opt_with()` has a

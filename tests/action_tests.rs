@@ -496,6 +496,25 @@ fn only_if_with_factory() {
 }
 
 #[gtest]
+fn only_if_takes_capturing_closures() {
+    // The predicate and the factory can both capture, which a `fn` pointer couldn't.
+    let limit = 100;
+    let noun = String::from("number");
+    let p = digit()
+        .plus()
+        .input()
+        .map(|s| s.parse::<u32>().unwrap())
+        .only_if_with_factory(
+            move |n| *n < limit,
+            move |context: &Context, value: Success<u32>| {
+                context.failure(format!("{} {} is too big", noun, value.value))
+            },
+        );
+    assert_success!(p, "99", 99u32, 2);
+    assert_failure!(p, "123", "number 123 is too big", 0);
+}
+
+#[gtest]
 fn flat_map() {
     let p = digit().flat_map::<_, Vec<char>>(|n| letter().times(n.to_digit(10).unwrap() as usize));
     assert_success!(p, "3abc", &vec!['a', 'b', 'c'], 4);

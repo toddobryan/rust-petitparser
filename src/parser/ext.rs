@@ -357,35 +357,24 @@ where
         self.input_with_message(message)
     }
 
-    fn only_if(self, pred: fn(&T) -> bool) -> OnlyIfParser<T> {
-        OnlyIfParser {
-            delegate: Rc::new(self),
-            predicate: pred,
-            factory: None,
-            message: None,
-        }
+    fn only_if(self, pred: impl Fn(&T) -> bool + 'static) -> OnlyIfParser<T> {
+        OnlyIfParser::new(self, pred, None)
     }
 
-    fn only_if_with_message(self, pred: fn(&T) -> bool, message: String) -> OnlyIfParser<T> {
-        OnlyIfParser {
-            delegate: Rc::new(self),
-            predicate: pred,
-            factory: None,
-            message: Some(message),
-        }
+    fn only_if_with_message(
+        self,
+        pred: impl Fn(&T) -> bool + 'static,
+        message: String,
+    ) -> OnlyIfParser<T> {
+        OnlyIfParser::new(self, pred, Some(message))
     }
 
     fn only_if_with_factory(
         self,
-        pred: fn(&T) -> bool,
-        factory: fn(&Context, Success<T>) -> ParseResult<T>,
+        pred: impl Fn(&T) -> bool + 'static,
+        factory: impl Fn(&Context, Success<T>) -> ParseResult<T> + 'static,
     ) -> OnlyIfParser<T> {
-        OnlyIfParser {
-            delegate: Rc::new(self),
-            predicate: pred,
-            factory: Some(factory),
-            message: None,
-        }
+        OnlyIfParser::new(self, pred, None).with_factory(factory)
     }
 
     fn labeled(self, label: impl Into<String>) -> LabeledParser<T> {

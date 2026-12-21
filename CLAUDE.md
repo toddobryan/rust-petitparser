@@ -325,7 +325,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 952 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 956 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -377,7 +377,18 @@ hit the compiler error cold):
   runs `Trim` as steps with optional trimmers (`sequence_steps` and `follow_steps` in
   `src/reflection/utilities.rs`, from upstream `a57b1ad`). Don't add it to `is_sequence`, which
   would make the trimmers required.
-- `only_if`, `only_if_with_message`, `only_if_with_factory`
+- `only_if`, `only_if_with_message`, `only_if_with_factory`. The predicate and factory are any
+  `'static` closure, as with dart's `where`, stored as a `KeyedFn` (`src/core/kind.rs`): an
+  `Rc<dyn Fn ..>` plus an `FnKey`, taken while the closure's concrete type is still known (before
+  coercing to `dyn`, or every closure would have the same `TypeId`). `FnKey` is the closure's
+  `TypeId`, plus the `Rc`'s address when the type isn't zero-sized. A named function or a closure
+  that captures nothing is zero-sized, so two of the same type are the same function and compare
+  equal; each closure expression has its own type. A capturing closure has state we can't compare,
+  so it equals only itself. Each `only_if` call wraps its closure in a new `Rc`, so passing the same
+  capturing closure twice gives unequal parsers, where dart's would be equal; only a clone of the
+  parser shares the `Rc`. That's the safe direction for the lints (a missed duplicate, never a false
+  one). If a grammar ever needs it, add an `only_if_shared(Rc<F>)`: one trait for both `F: Fn` and
+  `Rc<F>` fails coherence, and an `impl Into<..>` parameter breaks closure inference.
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
 - `rep_lazy`, `star_lazy`, `plus_lazy` (lazy repeaters with limit parser)
@@ -1400,15 +1411,15 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
     (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants
-    (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`) and `*const ()`/fn-ptr
-    identity tokens for reference-equality variants (`PredicateChar`/`Predicate`/`OnlyIf`/
-    `CharacterRepeating`). `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
+    (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`), `FnKey`s for `OnlyIf`
+    (see `only_if` in "What's Implemented"), and `*const ()` identity tokens for
+    `PredicateChar`/`Predicate`/`CharacterRepeating`. `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
     `is_parser_iterable_equal` in `src/reflection/equality.rs`, porting dart's `isEqualTo`. The
     cycle guard remembers `(left, right)` pointer *pairs* (upstream `97be055`/`34f2476`): an earlier
     left-only guard let a left node, once matched, equal any later right node of the same kind
     (tests in `equality.rs`'s `#[cfg(test)] mod`). `MapParser` (bare generic `f: F`) is the sole conservative-`false`
-    case; `PredicateChar`/`Predicate`/`only_if` get faithful reference equality via `Rc::ptr_eq`/
-    fn-ptr. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
+    case; `PredicateChar`/`Predicate` get reference equality via `Rc::ptr_eq`, and `only_if`
+    compares `FnKey`s. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
     implementors (`TabularDefinition`): the payload is a `CustomParserKind` trait object (`Any +
     Debug`, with `impl PartialEq for dyn CustomParserKind` delegating to `eq_custom`) that lets a
     downstream parser opt into the equality-based lints by defining how two of its kind compare —
@@ -1447,7 +1458,7 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `Predicate { predicate: *const (), length, message }`, `PredicateChar { test: *const (), message }`,
     `Regex { pattern: String, message }` (via `regex.as_str()` — `Regex` isn't `PartialEq`),
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
-    (`Trailing` derives `PartialEq`). Reference (fn-ptr erased to `*const ()`): `OnlyIf { predicate,
+    (`Trailing` derives `PartialEq`). `FnKey`: `OnlyIf { predicate,
     factory, message }` (its message compares by text). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
     `Epsilon`, `FlatMap`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
     `opt()` (`None`, so equal when the delegates are) and `opt_with()` (`Some`, never equal). Unit: `And`, `Position`, `Sequence`, `Skip`,

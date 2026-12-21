@@ -1,27 +1,69 @@
 use crate::core::context::Context;
-use crate::core::kind::{ParserKind, PtrKey};
+use crate::core::kind::{FnKey, KeyedFn, ParserKind};
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{Failure, ParseResult, Success};
 use std::fmt::Debug;
 use std::rc::Rc;
 
-type FactoryFn<T> = fn(&Context, Success<T>) -> ParseResult<T>;
+pub type FactoryFn<T> = dyn Fn(&Context, Success<T>) -> ParseResult<T>;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct OnlyIfParser<T> {
-    pub delegate: Rc<dyn Parser<T>>,
-    pub predicate: fn(&T) -> bool,
-    pub message: Option<String>,
-    pub factory: Option<FactoryFn<T>>,
+    delegate: Rc<dyn Parser<T>>,
+    predicate: KeyedFn<dyn Fn(&T) -> bool>,
+    message: Option<String>,
+    factory: Option<KeyedFn<FactoryFn<T>>>,
+}
+
+impl<T> Debug for OnlyIfParser<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OnlyIfParser")
+            .field("delegate", &self.delegate)
+            .field("predicate", &self.predicate)
+            .field("message", &self.message)
+            .field("factory", &self.factory)
+            .finish()
+    }
 }
 
 impl<T> OnlyIfParser<T>
 where
     T: Debug + 'static,
 {
+    pub fn new(
+        delegate: impl Parser<T>,
+        predicate: impl Fn(&T) -> bool + 'static,
+        message: Option<String>,
+    ) -> Self {
+        Self {
+            delegate: Rc::new(delegate),
+            predicate: {
+                let rc = Rc::new(predicate);
+                KeyedFn {
+                    key: FnKey::of(&rc),
+                    f: rc,
+                }
+            },
+            message,
+            factory: None,
+        }
+    }
+
+    pub fn with_factory(
+        mut self,
+        factory: impl Fn(&Context, Success<T>) -> ParseResult<T> + 'static,
+    ) -> Self {
+        let rc = Rc::new(factory);
+        self.factory = Some(KeyedFn {
+            key: FnKey::of(&rc),
+            f: rc,
+        });
+        self
+    }
+
     fn make_factory(&self, context: &Context, result: Success<T>) -> ParseResult<T> {
-        match self.factory {
-            Some(factory) => factory(context, result),
+        match &self.factory {
+            Some(factory) => (factory.f)(context, result),
             None => Err(Failure {
                 context: context.clone(),
                 message: self
@@ -40,8 +82,8 @@ impl<T: Debug + 'static> HasChildren for OnlyIfParser<T> {
 
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::OnlyIf {
-            predicate: self.predicate as PtrKey,
-            factory: self.factory.map(|f| f as PtrKey),
+            predicate: self.predicate.key,
+            factory: self.factory.as_ref().map(|f| f.key),
             message: self.message.as_deref(),
         }
     }
@@ -53,7 +95,7 @@ where
 {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         let result = self.delegate.parse_on(context)?;
-        if !(self.predicate)(&result.value) {
+        if !(self.predicate.f)(&result.value) {
             self.make_factory(context, result)
         } else {
             Ok(result)
