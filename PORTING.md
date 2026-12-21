@@ -3,10 +3,11 @@
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
 upstream fixes and features go in, in upstream order unless an item says otherwise.
 
-## Where we left off (2026-12-20)
+## Where we left off (2026-12-21)
 
-All 946 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
-Todd decided the three new upstream features (see "New upstream features") and is writing `.then`.
+All 952 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
+`Indent` is next. Todd may also move `mapN` onto the `impl_seqs!` pattern.
 Also open: a lazy `find_all_paths` under "Our own bugs".
 
 Replace this section at the end of each session.
@@ -318,7 +319,7 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 Todd decided these on 2026-12-21: port `.then`, then `Indent`, then the synchronous part of
 streaming. One commit each.
 
-- [ ] `.then` (`8e76007`): builds typed sequences by chaining, alongside `seq!`
+- [x] `.then` (`8e76007`): builds typed sequences by chaining, alongside `seq!`
   - `ParserExt::then(self, other)` returns a `Seq2`. `Seq2` to `Seq11` each get an inherent `then`
     that returns the next size up, generated in `impl_seq!`. The inherent method wins over the
     trait's, as with `star_string`.

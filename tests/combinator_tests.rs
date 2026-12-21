@@ -69,6 +69,73 @@ fn seq12_test() {
 }
 
 #[gtest]
+fn then_on_a_parser_builds_a_pair() {
+    let p = char('a').then(char('b'));
+    assert_success!(p, "ab*", ('a', 'b'), 2);
+    assert_failure!(p, "*", "expected 'a', but found '*'", 0);
+    assert_failure!(p, "a*", "expected 'b', but found '*'", 1);
+}
+
+#[gtest]
+fn then_on_a_sequence_flattens() {
+    let p = char('a').then(char('b')).then(char('c')).then(char('d'));
+    assert_success!(p, "abcd*", ('a', 'b', 'c', 'd'), 4);
+    assert_failure!(p, "abc*", "expected 'd', but found '*'", 3);
+}
+
+#[gtest]
+fn then_flattens_up_to_twelve_parsers() {
+    let p = char('a')
+        .then(char('b'))
+        .then(char('c'))
+        .then(char('d'))
+        .then(char('e'))
+        .then(char('f'))
+        .then(char('g'))
+        .then(char('h'))
+        .then(char('i'))
+        .then(char('j'))
+        .then(char('k'))
+        .then(char('l'));
+    let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l');
+    assert_success!(p, "abcdefghijkl*", record, 12);
+    assert_failure!(p, "abcdefghijk*", "expected 'l', but found '*'", 11);
+}
+
+#[gtest]
+fn then_on_twelve_parsers_nests() {
+    // There is no `Seq13`, so `Seq12` has no `then` of its own and gets `ParserExt::then`'s pair.
+    let twelve = seq12(
+        char('a'),
+        char('b'),
+        char('c'),
+        char('d'),
+        char('e'),
+        char('f'),
+        char('g'),
+        char('h'),
+        char('i'),
+        char('j'),
+        char('k'),
+        char('l'),
+    );
+    let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l');
+    let p = twelve.then(char('m'));
+    assert_success!(p, "abcdefghijklm", (record, 'm'), 13);
+}
+
+#[gtest]
+fn then_nests_when_the_sequence_type_is_hidden() {
+    // Only a receiver whose type is a `SeqN` flattens. Behind `impl Parser`, as a `#[grammar]`
+    // rule's `SettableParserRef` would be too, `then` makes a pair.
+    fn pair() -> impl Parser<(char, char)> {
+        seq2(char('a'), char('b'))
+    }
+    let p = pair().then(char('c'));
+    assert_success!(p, "abc", (('a', 'b'), 'c'), 3);
+}
+
+#[gtest]
 fn choice_test() {
     let p = choice!(char('a'), char('b'));
     assert_success!(p, "ac", 'a', 1);

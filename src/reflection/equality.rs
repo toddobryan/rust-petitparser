@@ -225,6 +225,44 @@ mod tests {
         assert!(!equal(ab(), seq3(char('a'), char('b'), char('c'))));
     }
 
+    // Ported from upstream 8e76007: `then` builds the same parser as `seqN`.
+    #[test]
+    fn then_equals_seq() {
+        assert!(equal(char('a').then(char('b')), seq2(char('a'), char('b'))));
+        assert!(equal(
+            char('a').then(char('b')).then(char('c')),
+            seq3(char('a'), char('b'), char('c'))
+        ));
+        assert!(equal(
+            char('a')
+                .then(char('b'))
+                .then(char('c'))
+                .then(char('d'))
+                .then(char('e'))
+                .then(char('f'))
+                .then(char('g'))
+                .then(char('h'))
+                .then(char('i'))
+                .then(char('j'))
+                .then(char('k'))
+                .then(char('l')),
+            seq12(
+                char('a'),
+                char('b'),
+                char('c'),
+                char('d'),
+                char('e'),
+                char('f'),
+                char('g'),
+                char('h'),
+                char('i'),
+                char('j'),
+                char('k'),
+                char('l')
+            )
+        ));
+    }
+
     // Ported from upstream bc2ebaf ('property inequality'): two parsers that differ only in one
     // property compare unequal.
 

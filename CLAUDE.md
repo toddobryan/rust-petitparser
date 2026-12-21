@@ -81,7 +81,7 @@ src/
     character.rs  - CharParser, PredicateCharParser, any(), char(), letter(), digit(), one_of(), etc.
     combinator/
       choice.rs     - ChoiceParser<T> { choices: Vec<Rc<dyn Parser<T>>>, joiner } (built by choice!)
-      sequence.rs   - Seq2-12 via impl_seq! macro (generic over value types T1..Tn only)
+      sequence.rs   - Seq2-12 via impl_seqs! macro (generic over value types T1..Tn only)
       settable.rs   - SettableParser<T> / SettableParserRef<T> for recursive grammars
       lookahead.rs  - AndParser<T>, NotParser<T>
       optional.rs   - OptionalParser<T> (opt), OptionalWithParser<T> (opt_with)
@@ -106,7 +106,7 @@ src/
     ext.rs        - ParserExt<T> extension trait: map, flat_map, rep, times, star, plus, opt,
                     token, trim, input, input_with_message, only_if, only_if_with_message,
                     only_if_with_factory, all_matches, and, not, labeled, skip,
-                    skip_left, skip_right, end, constant, unit,
+                    skip_left, skip_right, end, constant, unit, then,
                     rep_sep, star_sep, plus_sep,
                     rep_lazy, star_lazy, plus_lazy
     misc/
@@ -210,7 +210,10 @@ landed on `main` — this paragraph is the only remaining record of the alternat
   a `Context` instead, so it can search a buffer the caller already holds, from any position.
 - Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: HasChildren + ?Sized> HasChildren for Rc<P>` delegates `children()`.
 - `ChoiceParser::parse_on` keeps the failures so far in an `Option<Failure>` (avoids needing to separate "first" from "rest").
-- `impl_seq!` macro uses `?` operator with sequential context threading.
+- `impl_seq!` macro uses `?` operator with sequential context threading. `impl_seqs!` calls it once
+  per size, from a list that names only each size's new part, `Seq4 seq4 (P4, T4, p4)`, carrying
+  the earlier parts along; `macro_rules!` can't compute `n + 1` or build `Seq4` from `4`. The
+  next entry in the list is what each size's `then()` returns.
 - `MatchesIterable` implements `IntoIterator` → `MatchesIterator`; supports `overlapping` flag.
 - Repeaters guard against infinite loops by **panicking**, not breaking, when the delegate succeeds
   without consuming input, as dart asserts. Possessive (`star`/`plus`/`rep`), greedy and lazy
@@ -322,7 +325,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 946 tests passing (2026-12-20) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 952 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -349,6 +352,10 @@ hit the compiler error cold):
 - `Seq2`–`Seq12`. The numbers are needed, since each part has its own type and the result is a tuple.
   12 is the most there can be: the standard library implements `Debug` for tuples of up to 12, and
   `ParserExt` (and so `mapN`) needs `T: Debug`. Raised from 9 on 2026-12-20.
+- `.then(p)` (upstream `8e76007`): `ParserExt::then` makes a `Seq2`, and `Seq2` to `Seq11` each
+  have an inherent `then` that returns the next size up, so `a.then(b).then(c)` is a `Seq3` with
+  a flat tuple. The inherent method wins over the trait's. It only flattens when the receiver's
+  type is a `SeqN`: on `Seq12`, behind `impl Parser`, or on a `#[grammar]` rule it nests.
 - `ChoiceParser<T>`, normally built with `choice!(a, b, c)`, for 2 or more alternatives. If they all
   fail, the default joiner, `SELECT_FARTHEST`, picks the failure that got farthest;
   `choice!(..).with_joiner(SELECT_FIRST)` picks another way (also `SELECT_LAST`, dart's

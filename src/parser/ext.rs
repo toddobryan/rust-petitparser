@@ -16,6 +16,7 @@ use crate::parser::action::unit::UnitParser;
 use crate::parser::character::whitespace;
 use crate::parser::combinator::lookahead::{AndParser, NotParser};
 use crate::parser::combinator::optional::{OptionalParser, OptionalWithParser};
+use crate::parser::combinator::sequence::{Seq2, seq2};
 use crate::parser::combinator::skip::SkipParser;
 use crate::parser::misc::end::eof;
 use crate::parser::misc::epsilon::epsilon;
@@ -274,6 +275,10 @@ where
             before: Rc::new(before),
             after: Rc::new(after),
         }
+    }
+
+    fn then<Next: Debug + 'static, N: Parser<Next>>(self, next: N) -> Seq2<T, Next> {
+        seq2(self, next)
     }
 
     fn and(self) -> impl Parser<T> {
