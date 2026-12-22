@@ -125,6 +125,21 @@ pub struct Transformed<T> {
     owners: Vec<Box<dyn Any>>,
 }
 
+impl<T: Debug + 'static> Transformed<T> {
+    /// Wraps the root in `hook`, and keeps the settables. For a tool that reports around a whole
+    /// parse, as `profile` does: the hook is outside the graph, so a recursive root still calls it
+    /// once per parse.
+    pub(crate) fn hooked(self, hook: Rc<dyn Hook>) -> Self {
+        Transformed {
+            root: Rc::new(HookedParser {
+                delegate: self.root,
+                hook,
+            }),
+            owners: self.owners,
+        }
+    }
+}
+
 // By hand, because `owners` holds `Box<dyn Any>`s, whose `Debug` prints only `Any { .. }`, and the
 // settables in it are already reachable from `root`.
 impl<T: 'static> Debug for Transformed<T> {

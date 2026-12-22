@@ -3,10 +3,10 @@ use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::kind::ParserKind;
 use crate::core::parser::{HasChildren, Parser};
 use crate::core::result::{ParseResult, Success};
 use crate::debug::hook::{Hook, Outcome};
+use crate::debug::skips_settables;
 use crate::reflection::transform::{Action, Transformed, transform};
 
 /// A node being entered, or returning its result, during a parse with a parser made by [`trace`]
@@ -132,11 +132,7 @@ impl Hook for TraceHook {
 /// Success[2=1:3]: ('f', ['1'])
 /// ```
 pub fn trace<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> {
-    trace_with(
-        root,
-        |event| println!("{event}"),
-        |node| !matches!(node.kind(), ParserKind::Settable | ParserKind::SettableRef),
-    )
+    trace_with(root, |event| println!("{event}"), skips_settables)
 }
 
 /// Like [`trace`], but each event goes to `output`, and only the nodes `predicate` accepts are

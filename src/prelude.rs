@@ -5,6 +5,8 @@ pub use crate::core::parser::{HasChildren, Parser};
 pub use crate::core::result::{Failure, ParseResult, Success};
 pub use crate::core::token::Token;
 pub use crate::debug::hook::{Hook, Outcome};
+pub use crate::debug::profile::{ProfileFrame, profile, profile_with};
+pub use crate::debug::progress::{ProgressFrame, progress, progress_with};
 pub use crate::debug::trace::{TraceEvent, trace, trace_with};
 pub use crate::expression::builder::ExpressionBuilder;
 pub use crate::expression::group::ExpressionGroup;
