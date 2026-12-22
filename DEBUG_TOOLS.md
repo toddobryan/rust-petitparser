@@ -470,13 +470,15 @@ Both skip settables by default, with `skips_settables`.
 **`backtrack`** finds nodes called more than once at the same position: work a reordered or
 factored choice could save.
 - **Each node's frame is its hook**, as in `profile`: a `FrameState` with `count: Cell<usize>` and
-  `hits: RefCell<HashMap<usize, usize>>`, position → calls there. `enter` adds 1 to both;
+  `hits`, position → calls there (see the next point for its type). `enter` adds 1 to both;
   `exit` does nothing.
 - **The worst position, and ties.** Dart's `finalize` picks the position with the most hits, and on
-  a tie the one *first visited*, because a dart `Map` keeps insertion order. A `HashMap` doesn't, so
-  keep a `RefCell<Vec<usize>>` of positions in the order first visited too (push when `hits` has no
-  entry yet), and walk that when finishing, taking a position only when it beats the best so far.
-  A `BTreeMap` would be simpler, but would pick the *lowest* position on a tie.
+  a tie the one *first visited*, because a dart `Map` keeps insertion order. Todd decided on
+  2026-12-21 to match it with `indexmap::IndexMap`, which does too: `hits` is
+  `RefCell<IndexMap<usize, usize>>`, `*hits.entry(position).or_insert(0) += 1` in `enter`, and
+  finishing walks `hits.iter()` in that order, taking a position only when it beats the best so far.
+  `indexmap` is already in `Cargo.lock` (2.15.0, through a dev-dependency); `cargo add indexmap`
+  makes it one of ours, under `[dependencies]`, since the library uses it.
 - **The report hook**'s `enter` clears every frame; its `exit` makes a `BacktrackFrame` for each
   frame with `duplicate_count() > 0`, sorts them by `duplicate_count` then `max_hits`, both highest
   first (`sort_by(|a, b| b.duplicate_count().cmp(&a.duplicate_count()).then(b.max_hits.cmp(&a.max_hits)))`;
