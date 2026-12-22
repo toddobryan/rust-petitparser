@@ -112,6 +112,7 @@ pub enum ParserKind<'a> {
         min: usize,
         max: Option<usize>,
     },
+    Hooked,
     Input {
         message: Option<&'a str>,
     },

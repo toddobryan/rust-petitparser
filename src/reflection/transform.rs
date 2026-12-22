@@ -2,6 +2,7 @@ use std::fmt::Debug;
 use std::{any::Any, cell::RefCell, collections::HashMap, rc::Rc};
 
 use crate::core::kind::ParserKind;
+use crate::debug::hook::{Hook, HookedParser};
 use crate::{
     core::{
         context::Context,
@@ -17,6 +18,8 @@ pub enum Action {
     /// Use this parser in place of the node, as it is. Holds an `Rc<dyn Parser<U>>`; build it
     /// with `Action::replace`.
     Replace(Box<dyn Any>),
+    /// Rebuild the node, as for `Keep`, then wrap it so `hook` sees every call to it.
+    Hook(Rc<dyn Hook>),
 }
 
 impl Action {
@@ -65,6 +68,11 @@ impl Rebuilder<'_> {
                     )
                 })
                 .clone(),
+            // 3c. Rebuild it, and wrap it in the hook.
+            Action::Hook(hook) => Rc::new(HookedParser {
+                delegate: Rc::clone(parser).rebuild(self),
+                hook,
+            }),
         };
 
         // 4. Remember it for the next parent that reaches the same node.

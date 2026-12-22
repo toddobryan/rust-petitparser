@@ -4,6 +4,8 @@ pub use crate::core::location::TextLocation;
 pub use crate::core::parser::{HasChildren, Parser};
 pub use crate::core::result::{Failure, ParseResult, Success};
 pub use crate::core::token::Token;
+pub use crate::debug::hook::{Hook, Outcome};
+pub use crate::debug::trace::{TraceEvent, trace, trace_with};
 pub use crate::expression::builder::ExpressionBuilder;
 pub use crate::expression::group::ExpressionGroup;
 pub use crate::parser::action::continuation::Continuation;

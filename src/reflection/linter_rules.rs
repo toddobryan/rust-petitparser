@@ -542,6 +542,7 @@ fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
             | ParserKind::Constant { .. }
             | ParserKind::Input { .. }
             | ParserKind::Token
+            | ParserKind::Hooked
             | ParserKind::Labeled { .. }
             | ParserKind::Unit
     ) {

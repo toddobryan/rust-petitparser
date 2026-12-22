@@ -9,9 +9,10 @@ All 972 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 te
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
-Now: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md). Steps 1 to 3
-are done (every parser has `rebuild`, `transform` copies a grammar, and `Parser<T>` requires
-`T: Debug` so `trace` can print values); next is its step 4, the hook and `trace`. Then `Indent`.
+Now: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md). Steps 1 to 4
+are done (every parser has `rebuild`, `transform` copies a grammar, `Parser<T>` requires `T: Debug`,
+and `trace` prints every call through `Action::Hook`); next is its step 5, `profile` and
+`progress`. Then `Indent`.
 Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on
 2026-12-21".
 

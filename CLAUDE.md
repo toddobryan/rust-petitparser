@@ -121,6 +121,9 @@ src/
       position.rs - PositionParser, position()
   matcher/
     matches.rs    - MatchesIterator<T,P>, MatchesIterable<T,P> (IntoIterator)
+  debug/
+    hook.rs       - Hook trait, Outcome, HookedParser<T> (what Action::Hook wraps a node in)
+    trace.rs      - trace, trace_with, TraceEvent (see DEBUG_TOOLS.md)
 
 rust-petitparser-macros/src/
   lib.rs        - #[grammar] proc-macro attribute
@@ -338,7 +341,7 @@ hit the compiler error cold):
 - Uses `googletest` crate: `#[gtest]`, `assert_that!`, `eq`, `not`
 - Tests split across multiple files: `character_tests.rs`, `combinator_tests.rs`, `repeater_tests.rs`,
   `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `has_children_tests.rs` (the `HasChildren`
-  tree-walk tests — see "Storage model")
+  tree-walk tests — see "Storage model"), `transform_tests.rs` and `trace_tests.rs` (the debug tools)
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
@@ -346,7 +349,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 972 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 979 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
