@@ -41,14 +41,19 @@ pub(crate) fn is_parser_iterable_equal(
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Debug;
+
     use super::*;
     use crate::prelude::*;
 
-    fn rc<T: 'static>(p: impl Parser<T>) -> Rc<dyn HasChildren> {
+    fn rc<T: Debug + 'static>(p: impl Parser<T>) -> Rc<dyn HasChildren> {
         Rc::new(p)
     }
 
-    fn equal<T: 'static, U: 'static>(p1: impl Parser<T>, p2: impl Parser<U>) -> bool {
+    fn equal<T: Debug + 'static, U: Debug + 'static>(
+        p1: impl Parser<T>,
+        p2: impl Parser<U>,
+    ) -> bool {
         parsers_equal(&rc(p1), &rc(p2))
     }
 

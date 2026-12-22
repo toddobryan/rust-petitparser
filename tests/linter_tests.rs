@@ -10,6 +10,7 @@
 
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
+use std::fmt::Debug;
 use std::rc::Rc;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -317,13 +318,13 @@ fn is_nullable_sequence_stops_propagating_at_nonnullable_child() {
 // always_succeeds
 // ─────────────────────────────────────────────────────────────────────────────
 
-fn always_succeeds<T: 'static>(p: impl Parser<T>) -> bool {
+fn always_succeeds<T: Debug + 'static>(p: impl Parser<T>) -> bool {
     let p: Rc<dyn HasChildren> = Rc::new(p);
     Analyzer::new(p.clone()).always_succeeds(&p)
 }
 
 /// Checks the analysis, and that `p` really does succeed on a few inputs.
-fn expect_always_succeeds<T: 'static>(p: impl Parser<T>) {
+fn expect_always_succeeds<T: Debug + 'static>(p: impl Parser<T>) {
     for input in ["", "a", "ab", "1", "1,", "1,2", ";", " "] {
         expect_true!(p.parse(input).is_ok(), "{p:?} fails on {input:?}");
     }
@@ -332,7 +333,7 @@ fn expect_always_succeeds<T: 'static>(p: impl Parser<T>) {
 }
 
 /// Checks the analysis, and that `p` really does fail on `input`.
-fn expect_can_fail<T: 'static>(p: impl Parser<T>, input: &str) {
+fn expect_can_fail<T: Debug + 'static>(p: impl Parser<T>, input: &str) {
     expect_true!(p.parse(input).is_err(), "{p:?} succeeds on {input:?}");
     let name = format!("{p:?}");
     expect_false!(always_succeeds(p), "{name}");
@@ -376,7 +377,7 @@ fn always_succeeds_for_limited_repeaters_depends_on_the_limit() {
 
 #[gtest]
 fn always_succeeds_is_false_for_nullable_parsers_that_can_fail() {
-    fn expect_nullable_but_can_fail<T: 'static>(p: impl Parser<T>, input: &str) {
+    fn expect_nullable_but_can_fail<T: Debug + 'static>(p: impl Parser<T>, input: &str) {
         let p = Rc::new(p);
         let node: Rc<dyn HasChildren> = p.clone();
         expect_true!(Analyzer::new(node.clone()).is_nullable(&node), "{p:?}");
@@ -692,7 +693,11 @@ fn unresolved_settable_no_issue_for_choice() {
 
 /// Checks that `rule` reports `p`, and nothing else, as a warning called `title`. Returns the
 /// description.
-fn warning_for<T: 'static>(p: impl Parser<T>, rule: &dyn LinterRule, title: &str) -> String {
+fn warning_for<T: Debug + 'static>(
+    p: impl Parser<T>,
+    rule: &dyn LinterRule,
+    title: &str,
+) -> String {
     let root: Rc<dyn HasChildren> = Rc::new(p);
     let mut issues = linter(root.clone(), &[rule]);
     assert_eq!(issues.len(), 1, "{root:?}");

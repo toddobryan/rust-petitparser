@@ -1,5 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::parser::Parser;
+use std::fmt::Debug;
 use std::marker::PhantomData;
 
 pub struct MatchesIterator<T, P> {
@@ -13,7 +14,7 @@ pub struct MatchesIterator<T, P> {
 impl<T, P> Iterator for MatchesIterator<T, P>
 where
     P: Parser<T>,
-    T: 'static,
+    T: Debug + 'static,
 {
     type Item = T;
 
@@ -48,7 +49,7 @@ pub struct MatchesIterable<T, P> {
 impl<T, P> IntoIterator for MatchesIterable<T, P>
 where
     P: Parser<T>,
-    T: 'static,
+    T: Debug + 'static,
 {
     type Item = T;
     type IntoIter = MatchesIterator<Self::Item, P>;

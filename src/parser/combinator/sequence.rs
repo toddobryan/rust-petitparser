@@ -123,7 +123,7 @@ macro_rules! impl_seq {
         #[allow(clippy::too_many_arguments)]
         pub fn $func<$($parser),+, $($value),+>($($field: $parser,)+) -> $name<$($value),+>
         where
-            $($value: 'static,)+
+            $($value: Debug + 'static,)+
             $($parser: Parser<$value> + 'static,)+
         {
             $name { $($field: Rc::new($field),)+ }

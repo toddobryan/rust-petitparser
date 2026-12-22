@@ -20,7 +20,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub fn replace<U: 'static>(parser: Rc<dyn Parser<U>>) -> Self {
+    pub fn replace<U: Debug + 'static>(parser: Rc<dyn Parser<U>>) -> Self {
         Action::Replace(Box::new(parser))
     }
 }
@@ -36,7 +36,10 @@ pub struct Rebuilder<'a> {
 impl Rebuilder<'_> {
     /// Returns the new version of `parser`, a node of the original graph. Parsers call this on each
     /// of their children from `rebuild`; `transform` calls it on the root.
-    pub fn transformed<U: 'static>(&mut self, parser: &Rc<dyn Parser<U>>) -> Rc<dyn Parser<U>> {
+    pub fn transformed<U: Debug + 'static>(
+        &mut self,
+        parser: &Rc<dyn Parser<U>>,
+    ) -> Rc<dyn Parser<U>> {
         // 1. Already done? A node shared by two parents must become one new node, not two.
         let key = Rc::as_ptr(parser) as *const ();
         if let Some(done) = self.rebuilt.get(&key) {
@@ -69,7 +72,7 @@ impl Rebuilder<'_> {
         result
     }
 
-    pub fn transformed_settable<U: 'static>(
+    pub fn transformed_settable<U: Debug + 'static>(
         &mut self,
         cell: &Rc<RefCell<Rc<dyn Parser<U>>>>,
     ) -> SettableParser<U> {
@@ -91,7 +94,7 @@ impl Rebuilder<'_> {
     }
 }
 
-pub fn transform<T: 'static>(
+pub fn transform<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     handler: impl Fn(&Rc<dyn HasChildren>) -> Action,
 ) -> Transformed<T> {
@@ -134,7 +137,7 @@ impl<T: 'static> HasChildren for Transformed<T> {
     }
 }
 
-impl<T: 'static> Parser<T> for Transformed<T> {
+impl<T: Debug + 'static> Parser<T> for Transformed<T> {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         self.root.parse_on(context)
     }
@@ -220,7 +223,7 @@ mod tests {
 
     /// A handler that replaces every node structurally equal to `source` with `target`, as
     /// upstream's tests do with `isEqualTo`.
-    fn replacing<U: 'static>(
+    fn replacing<U: Debug + 'static>(
         source: &Rc<dyn Parser<U>>,
         target: &Rc<dyn Parser<U>>,
     ) -> impl Fn(&Rc<dyn HasChildren>) -> Action {
@@ -236,7 +239,7 @@ mod tests {
     }
 
     /// A settable whose body is `body` itself, not `body` wrapped in another `Rc` as `set` would.
-    fn settable_of<U: 'static>(body: &Rc<dyn Parser<U>>) -> SettableParser<U> {
+    fn settable_of<U: Debug + 'static>(body: &Rc<dyn Parser<U>>) -> SettableParser<U> {
         let settable = SettableParser::undefined();
         *settable.delegate.borrow_mut() = body.clone();
         settable
@@ -326,7 +329,7 @@ mod tests {
         let _ = transform(&input, move |_| Action::replace(target.clone()));
     }
 
-    fn rc_erased<T: 'static>(parser: impl Parser<T>) -> Rc<dyn HasChildren> {
+    fn rc_erased<T: Debug + 'static>(parser: impl Parser<T>) -> Rc<dyn HasChildren> {
         Rc::new(parser)
     }
 }

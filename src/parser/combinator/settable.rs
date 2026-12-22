@@ -47,7 +47,7 @@ impl<T> HasChildren for UndefinedParser<T> {
     }
 }
 
-impl<T: 'static> Parser<T> for UndefinedParser<T> {
+impl<T: Debug + 'static> Parser<T> for UndefinedParser<T> {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         context.failure(self.message.clone())
     }
@@ -118,7 +118,7 @@ impl<T> Debug for SettableParser<T> {
     }
 }
 
-impl<T: 'static> SettableParser<T> {
+impl<T: Debug + 'static> SettableParser<T> {
     pub fn undefined() -> Self {
         Self::undefined_with_message("undefined parser".to_string())
     }
@@ -161,7 +161,7 @@ impl<T: 'static> HasChildren for SettableParser<T> {
     }
 }
 
-impl<T: 'static> Parser<T> for SettableParser<T> {
+impl<T: Debug + 'static> Parser<T> for SettableParser<T> {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         self.delegate.borrow().parse_on(context)
     }
@@ -219,7 +219,7 @@ impl<T: 'static> HasChildren for SettableParserRef<T> {
     }
 }
 
-impl<T: 'static> Parser<T> for SettableParserRef<T> {
+impl<T: Debug + 'static> Parser<T> for SettableParserRef<T> {
     fn parse_on(&self, context: &Context) -> ParseResult<T> {
         self.delegate
             .upgrade()

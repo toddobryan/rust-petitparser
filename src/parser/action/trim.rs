@@ -66,7 +66,7 @@ where
     }
 }
 
-fn trim<X: 'static>(parser: &dyn Parser<X>, context: &Context) -> usize {
+fn trim<X: Debug + 'static>(parser: &dyn Parser<X>, context: &Context) -> usize {
     let mut pos = context.position();
     loop {
         match parser.fast_parse_on(&context.with_position(pos)) {

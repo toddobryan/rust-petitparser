@@ -136,7 +136,7 @@ alternative was evaluated and discarded, see below). Two intertwined changes:
 **1. `Parser<T>` storage is `Rc<dyn Parser<T>>`, not a monomorphized generic.** Every combinator
 that holds a sub-parser stores it as `Rc<dyn Parser<T>>` (dynamic dispatch) rather than a bare
 generic `P: Parser<T>` (static dispatch). Consequences:
-- The trait gained two supertraits: `pub trait Parser<T: 'static>: Debug + HasChildren + 'static`.
+- The trait gained two supertraits: `pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static`.
   The `'static` (on both `T` and `Self`) is what lets `ParserExt` methods do `Rc::new(self)` →
   `Rc<dyn Parser<T>>` *without* restating `Self: 'static` on every method — satisfying `Parser<T>`
   already implies it. `HasChildren` is the reflection hook (see below).
@@ -205,10 +205,13 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 
 ## Key Design Decisions
 - `Parser<T>` is generic over `T` (not an associated type), and carries supertraits:
-  `pub trait Parser<T: 'static>: Debug + HasChildren + 'static` (see "Storage model" above for the
-  `'static`/`HasChildren` rationale). A struct needs `PhantomData<T>` only when none of
+  `pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static` (see "Storage model" above
+  for the `'static`/`HasChildren` rationale, and "Every value type is `Debug`" below). A struct needs `PhantomData<T>` only when none of
   its fields use `T`, such as the result type of `FlatMapParser`; an `Rc<dyn Parser<T>>` field uses it.
-- `ParserExt<T>: Parser<T> + Sized where T: Debug + 'static` extension trait provides method syntax. Blanket impl covers all parsers.
+- `ParserExt<T>: Parser<T> + Sized where T: Debug + 'static` extension trait provides method syntax.
+  Blanket impl covers all parsers. Its `where` clause isn't redundant: a bound on a trait's type
+  parameter isn't implied the way a supertrait is, so `ParserExt` has to state it for `Parser<T>`
+  to be well formed, and so does every generic item that names `Parser<T>`.
 - `accept(input: &str)`/`accept_at(input: &str, start)` take `&str` and build the `Rc<[char]>` buffer
   internally, matching both dart's actual signature and this crate's own `Parser::parse(&str)`
   convenience wrapper — these are one-shot leaf calls, never invoked elsewhere in the codebase with a
@@ -273,6 +276,18 @@ landed on `main` — this paragraph is the only remaining record of the alternat
 - Call `.borrow()` on `SettableParser` to get a `SettableParserRef` for embedding in sub-parsers.
 - Rule: use `.clone()` for forward references (more complex → simpler); use `.borrow()` only for back-references (the one that creates the cycle). The strong chain from the returned root parser keeps all intermediate parsers alive.
 
+## Every value type is `Debug` (flag in release notes)
+
+`Parser<T>` requires `T: Debug` (decided 2026-12-21, DEBUG_TOOLS.md step 3), so the debug tools can
+print the value of every parse, as dart's `trace` does. Printing "if it's `Debug`, otherwise
+something else" isn't possible in generic code without specialization, which is unstable, and
+`ParserExt` already required `T: Debug` for every combinator. So the only values this ruled out were
+a `.map(..)`'s final result, a custom parser's and a grammar's start rule. `map`, `mapN` and
+`flat_map` state the bound on their output type, so a value that isn't `Debug` is rejected at the
+closure that makes it (the `compile_fail` doctest on `Parser`), not later with "`MapParser<..>:
+Parser<_>` is not satisfied". A type that can't derive `Debug` can be wrapped in one that implements
+it by hand.
+
 ## Where `T: Clone` Is Required (flag in release notes)
 
 **Rule of thumb:** a parser needs `T: Clone` exactly when it manufactures a value that
@@ -285,8 +300,8 @@ accident: we explicitly considered and rejected putting `Clone` on `Parser<T>` o
 `ParserExt<T>` as a blanket bound (would lock out legitimate non-`Clone` value types — e.g.
 an AST node wrapping a `Box<dyn Trait>` — from the entire library, including combinators
 that never clone anything) in favor of keeping it scoped to the specific structs/methods
-that actually need it, mirroring how `ParserExt<T>: Parser<T> + Sized where T: Debug` puts
-its one blanket bound at the extension-trait level but leaves `Clone` to individual structs.
+that actually need it. `Debug` is the one blanket bound on value types (on `Parser<T>` itself,
+see above); `Clone` is left to individual structs.
 Current/planned call sites (**this list is exactly what release notes/public docs should
 call out as a gotcha** — a user defining a custom value type only discovers this the moment
 they reach for one of these, so it's worth being upfront about it rather than letting people

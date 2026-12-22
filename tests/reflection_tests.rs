@@ -12,6 +12,7 @@
 
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
+use std::fmt::Debug;
 use std::{collections::BTreeSet, rc::Rc};
 
 /// Thin data-pointer identity of a node, for order-independent set membership.
@@ -432,7 +433,7 @@ fn labels(expected: &[&str]) -> BTreeSet<String> {
 /// The node a rule's references lead to: the parser `set` stored. Each `.borrow()` of a rule is its
 /// own node in our graph, with its own follow set, so dart's follow set of the rule is the one on
 /// this node, which every reference shares.
-fn body<T: 'static>(rule: &SettableParser<T>) -> Rc<dyn HasChildren> {
+fn body<T: Debug + 'static>(rule: &SettableParser<T>) -> Rc<dyn HasChildren> {
     HasChildren::children(rule)[0].clone()
 }
 

@@ -46,7 +46,7 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 
 - [x] 1. Store `MapParser`'s function and `ContinuationParser`'s handler in an `Rc`
 - [x] 2. `rebuild` on every parser, with `Rebuilder`, `transform` and `Transformed`
-- [ ] 3. `Parser<T>` requires `T: Debug`
+- [x] 3. `Parser<T>` requires `T: Debug`
 - [ ] 4. `Action::Hook`, `HookedParser` and `trace`
 - [ ] 5. `profile` and `progress`
 - [ ] 6. `backtrack` and `diagnose`

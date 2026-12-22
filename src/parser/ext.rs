@@ -51,7 +51,7 @@ where
         self.accept_at(input, 0_usize)
     }
 
-    fn map<U, F: Fn(T) -> U + 'static>(self, f: F) -> MapParser<T, F> {
+    fn map<U: Debug + 'static, F: Fn(T) -> U + 'static>(self, f: F) -> MapParser<T, F> {
         MapParser {
             delegate: Rc::new(self),
             f: Rc::new(f),
@@ -388,8 +388,8 @@ where
     where
         A: Parser<Aft>,
         B: Parser<Bef>,
-        Aft: 'static,
-        Bef: 'static,
+        Aft: Debug + 'static,
+        Bef: Debug + 'static,
     {
         SkipParser {
             delegate: Rc::new(self),
@@ -401,7 +401,7 @@ where
     fn skip_left<B, Bef>(self, before: B) -> SkipParser<(), Bef, T>
     where
         B: Parser<Bef>,
-        Bef: 'static,
+        Bef: Debug + 'static,
     {
         self.skip(before, epsilon())
     }
@@ -409,7 +409,7 @@ where
     fn skip_right<A, Aft>(self, after: A) -> SkipParser<Aft, (), T>
     where
         A: Parser<Aft>,
-        Aft: 'static,
+        Aft: Debug + 'static,
     {
         self.skip(epsilon(), after)
     }
@@ -418,7 +418,10 @@ where
         self.skip_right(eof())
     }
 
-    fn flat_map<P2, T2>(self, f: fn(&T) -> P2) -> FlatMapParser<P2, T, T2> {
+    fn flat_map<P2, T2: Clone + Debug + 'static>(
+        self,
+        f: fn(&T) -> P2,
+    ) -> FlatMapParser<P2, T, T2> {
         FlatMapParser {
             delegate: Rc::new(self),
             f,
@@ -488,7 +491,7 @@ macro_rules! impl_map_tuple {
         where
             $($value: Debug + 'static,)+
         {
-            fn $method<U: 'static>(self, f: impl Fn($($value),+) -> U + 'static) -> impl Parser<U> {
+            fn $method<U: Debug + 'static>(self, f: impl Fn($($value),+) -> U + 'static) -> impl Parser<U> {
                 self.map(move |($($field,)+)| f($($field),+))
             }
         }

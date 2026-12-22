@@ -41,8 +41,8 @@ impl<T: 'static, F> HasChildren for MapParser<T, F> {
 
 impl<T, U, F> Parser<U> for MapParser<T, F>
 where
-    T: 'static,
-    U: 'static,
+    T: Debug + 'static,
+    U: Debug + 'static,
     F: Fn(T) -> U + 'static,
 {
     fn parse_on(&self, context: &Context) -> ParseResult<U> {
