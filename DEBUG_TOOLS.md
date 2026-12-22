@@ -49,7 +49,7 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 - [x] 3. `Parser<T>` requires `T: Debug`
 - [x] 4. `Action::Hook`, `HookedParser` and `trace`
 - [x] 5. `profile` and `progress`
-- [ ] 6. `backtrack` and `diagnose`
+- [x] 6. `backtrack` and `diagnose`
 - [ ] 7. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
 
 ### Step 1: `Rc<F>` in `MapParser`, `Rc<H>` in `ContinuationParser`

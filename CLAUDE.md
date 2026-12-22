@@ -126,6 +126,8 @@ src/
     trace.rs      - trace, trace_with, TraceEvent (see DEBUG_TOOLS.md)
     progress.rs   - progress, progress_with, ProgressFrame
     profile.rs    - profile, profile_with, ProfileFrame (counts and times each node; reports after each parse)
+    backtrack.rs  - backtrack, backtrack_with, BacktrackFrame (nodes called more than once at a position)
+    diagnose.rs   - diagnose, diagnose_with, DiagnosticFrame (the farthest failures, with their stacks)
 
 rust-petitparser-macros/src/
   lib.rs        - #[grammar] proc-macro attribute
@@ -343,7 +345,8 @@ hit the compiler error cold):
 - Uses `googletest` crate: `#[gtest]`, `assert_that!`, `eq`, `not`
 - Tests split across multiple files: `character_tests.rs`, `combinator_tests.rs`, `repeater_tests.rs`,
   `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `has_children_tests.rs` (the `HasChildren`
-  tree-walk tests — see "Storage model"), `transform_tests.rs`, `trace_tests.rs`, `progress_tests.rs` and `profile_tests.rs` (the debug tools)
+  tree-walk tests — see "Storage model"), `transform_tests.rs`, `trace_tests.rs`, `progress_tests.rs`, `profile_tests.rs`, `backtrack_tests.rs` and
+  `diagnose_tests.rs` (the debug tools)
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
@@ -351,7 +354,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 992 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1004 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 

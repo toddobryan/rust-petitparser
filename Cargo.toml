@@ -8,6 +8,7 @@ members = ["rust-petitparser-macros"]
 resolver = "3"
 
 [dependencies]
+indexmap = "2.15.0"
 regex = "1.12.4"
 rust-petitparser-macros = { path = "rust-petitparser-macros" }
 
@@ -16,7 +17,6 @@ googletest = { version = "0.14.2", features = ["proptest"] }
 proptest = "1.11.0"
 ureq = "3.3.0"
 criterion = "0.8.2"
-indexmap = "2.15.0"
 
 [[bench]]
 name = "parse_grammars"
