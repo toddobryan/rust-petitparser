@@ -374,10 +374,89 @@ settable events in `trace`'s default; tracing a traced parser.
 
 ### Step 5: `profile`, `progress`
 
-To be filled in. Tests: `test/debug/profile_test.dart` (4) and `progress_test.dart` (3). A profile
-frame can be its node's hook. Hooks are called in nested pairs, so the start times of the calls in
-progress can be a stack in the shared state, pushed by `enter` and popped by `exit`; a recursive
-rule calls its own hook again before the first call exits.
+Two more hooks, in `src/debug/profile.rs` and `src/debug/progress.rs` (dart's
+`lib/src/debug/{profile,progress}.dart`). Add both to `src/debug.rs`, and export `profile`,
+`profile_with`, `ProfileFrame`, `progress`, `progress_with` and `ProgressFrame` from the prelude.
+
+**First, share `trace`'s default predicate.** All three tools skip settables by default, for the same
+reason. Move the closure in `trace` (`trace.rs:138`) into a crate-private
+`fn skips_settables(node: &Rc<dyn HasChildren>) -> bool` in `src/debug.rs`, and pass it by name.
+
+**`progress`** is the small one: it reports each call as it starts, and ignores results.
+- `#[derive(Clone)] pub struct ProgressFrame { pub node: Rc<dyn HasChildren>, pub context: Context }`,
+  with `position()` returning `self.context.position()`.
+- `Display`, like dart's `toString`: `"*"` repeated `position + 1` times, a space, then the node's
+  `{:?}` of `kind()`. A line shorter than the one before means the parser went back: it's
+  backtracking.
+- The hook holds its node and an `Rc<RefCell<Output>>`, shared by all the hooks of one call.
+  `enter` builds a frame and calls `output`; `exit` does nothing.
+- `progress(root)` prints with `println!` and skips settables; `progress_with(root, output,
+  predicate)` is like `trace_with`.
+
+**`profile`** counts each node's calls and successes, and times them. It reports once a parse is
+over, not as it goes.
+- **Each node's hook is its frame**, a crate-private `FrameState` that lives in an `Rc` and
+  implements `Hook`:
+
+  ```rust
+  struct FrameState {
+      node: Rc<dyn HasChildren>,
+      count: Cell<usize>,
+      success_count: Cell<usize>,
+      /// How many calls of this node are running, so a recursive one is timed once.
+      nesting: Cell<usize>,
+      started: Cell<Option<Instant>>,
+      elapsed: Cell<Duration>,
+  }
+  ```
+
+  `Rc<FrameState>` turns into the `Rc<dyn Hook>` that `Action::Hook` wants by itself.
+- **`enter`**: add 1 to `count`; if `nesting` is 0, set `started` to `Some(Instant::now())`; then add
+  1 to `nesting`. **`exit`**: add 1 to `success_count` on `Outcome::Success`; take 1 from `nesting`;
+  if it's now 0, add `started.take()`'s `elapsed()` to `elapsed`. This is dart's `nesting` and
+  `Stopwatch`, and it replaces the stack I suggested earlier: a recursive rule calls its own hook
+  again before the first call exits, and only the outermost call should count towards the time, or
+  the nested time is counted twice. `Instant` is `std::time::Instant`.
+- **The handler** makes a frame for each node the predicate accepts, pushes an `Rc` of it onto a
+  shared `RefCell<Vec<Rc<FrameState>>>`, and returns `Action::Hook(frame)`. The handler is called on
+  a node before its children, so the frames come out root first, then depth first, which is the
+  order dart's tests expect.
+- **Reporting at the end.** Dart wraps the whole result in one more `callCC` that calls `output`
+  on every frame after the parse returns. Do the same with one more hook around the root: a
+  `ProfileReport` whose `enter` does nothing and whose `exit` calls `output` for each frame. To
+  put it around the root, add a crate-private method in `transform.rs`,
+  `impl<T: Debug + 'static> Transformed<T> { pub(crate) fn hooked(self, hook: Rc<dyn Hook>) -> Self }`,
+  which wraps `root` in a `HookedParser` and keeps `owners`. It has to live in `transform.rs`
+  because the fields are private there. The report hook is outside the graph, so a recursive root
+  reports once per parse, not once per call.
+- **What `output` gets**: `#[derive(Clone)] pub struct ProfileFrame { pub node: Rc<dyn HasChildren>,
+  pub count: usize, pub success_count: usize, pub elapsed: Duration }`, a copy of the frame's numbers
+  when the parse ended, so a test can keep it. Add `failure_count()`, `count - success_count`. Dart
+  hands out the live frame instead. Counts keep adding up over every parse with the same parser, as
+  dart's do.
+- **`Display`**, like dart's: `count`, `success_count`, `failure_count()`,
+  `elapsed.as_micros()` and the node's `{:?}` of `kind()`, separated by tabs.
+- `profile(root)` prints each frame with `println!` and skips settables; `profile_with(root, output,
+  predicate)`. `output` is `FnMut(&ProfileFrame)` in a `RefCell`, as in `trace`. The frames' list
+  is a different `RefCell` from `output`'s, so both can be borrowed at once while reporting.
+
+**Tests.** Claude ports dart's into new `tests/profile_tests.rs` and `tests/progress_tests.rs`,
+checking nodes by pointer, as `trace_tests.rs` does:
+- profile `success`: `identifier` on `"ab123"` gives four frames, root, letter, star and word,
+  counting 1/1/0, 1/1/0, 1/1/0 and 5/4/1 (count/successes/failures).
+- profile `labeled`: only the two labeled parsers, each 1/1/0, and their `Display` contains the label.
+- profile `failure`: on `"1"`, root and letter are 1/0/1; star and word are still reported, as
+  0/0/0, since their frames were made when the parser was.
+- profile `recursive`: dart's `undefined` set to `choice!(seq!(char('('), rec.borrow(), char(')')).input(),
+  char('a').input())`, on `"((a))"`. With settables skipped, the first frame is the choice, the
+  rule's body, which every `.borrow()` shares: 3/3/0. Dart checks that `elapsed` has stopped once
+  the parse is over; ours is a copy, so check instead that it is no more than the time the whole
+  parse took, measured round it. Timing each nested call too would break that.
+- progress `success`: eight frames, positions 0, 0, 1, 1, 2, 3, 4, 5, each line starting with one
+  more `*` than its position.
+- progress `labeled` and `failure`: as dart's.
+- Ours: profiling the same parser twice doubles the counts; a profiled `#[grammar]` still parses
+  after the original is dropped.
 
 ### Step 6: `backtrack`, `diagnose`
 
