@@ -1,6 +1,7 @@
 # Plan: rebuilding parser graphs, and the debug tools
 
-Started 2026-12-21. This comes before `Indent` in PORTING.md.
+Started and finished 2026-12-21. This came before `Indent` in PORTING.md. One gap is left open: the
+`Rc`-wrapper identity problem, under "Our own bugs" in PORTING.md and in the step 6 notes below.
 
 Dart's debug tools (`trace`, `profile`, `progress`, `backtrack`, `diagnose`) all call
 `transformParser(root, handler)`. That copies the grammar, and the handler wraps each copied node,
@@ -50,7 +51,7 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 - [x] 4. `Action::Hook`, `HookedParser` and `trace`
 - [x] 5. `profile` and `progress`
 - [x] 6. `backtrack` and `diagnose`
-- [ ] 7. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
+- [x] 7. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
 
 ### Step 1: `Rc<F>` in `MapParser`, `Rc<H>` in `ContinuationParser`
 

@@ -37,8 +37,8 @@ queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progr
 The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
 at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
 the upstream commits in the order PORTING.md lists them, one Rust commit per item. The debug tools,
-and the `rebuild` method they need on every parser, have their own plan with tickboxes,
-[DEBUG_TOOLS.md](DEBUG_TOOLS.md).
+and the `rebuild` method they need on every parser, had their own plan with tickboxes,
+[DEBUG_TOOLS.md](DEBUG_TOOLS.md), finished on 2026-12-21; it keeps the design notes.
 
 ## User Preferences
 - Provide hints and structural guidance, not full code — let the user implement with guidance
@@ -989,6 +989,30 @@ hit the compiler error cold):
     constructor itself wasn't exercised by the dart-ported tests, which all construct
     `RegexParser` directly with a custom message).
 
+- **`transform` and the debug tools** (2026-12-21; the plan, design notes and dart differences are
+  in [DEBUG_TOOLS.md](DEBUG_TOOLS.md)). Every parser has a required `Parser::rebuild(self: Rc<Self>,
+  r: &mut Rebuilder) -> Rc<dyn Parser<T>>`: leaves return `self`, combinators return a new instance
+  built from `r.transformed(&child)` for each child. `transform(root, handler)`
+  (`src/reflection/transform.rs`, dart's `transformParser`) copies a graph bottom-up; the handler
+  sees each original node once, as an `Rc<dyn HasChildren>`, and answers `Action::Keep`,
+  `Action::Replace(..)` or `Action::Hook(Rc<dyn Hook>)`. Shared nodes stay shared (a memo keyed by
+  the original's address), cycles end at settables (`transformed_settable` makes the new settable
+  before rebuilding its body), and the result, a `Transformed<T>`, keeps the new settables alive in
+  `owners`, since the new graph reaches most of them only through `Weak`s. `Parser<T>` requires
+  `T: Debug` so that a hook can print any value (see "Every value type is `Debug`").
+  The five tools (`src/debug/`), each with a `_with(root, output, predicate)` form and a default
+  that prints and skips settables: `trace` (each call and its result, indented), `progress` (a `*`
+  bar per call, showing backtracking), `profile` (calls, successes, failures and time per node,
+  after each parse), `backtrack` (nodes called more than once at a position, per parse) and
+  `diagnose` (the farthest failures with their stacks, when a parse fails). A `HookedParser` is an
+  extra node of kind `Hooked`, so lint the original, not a traced copy.
+  **Known gap, the `Rc`-wrapper identity problem:** `seq3(.., p.clone(), ..)` and `choice!(..,
+  p.clone(), ..)` wrap each clone of an `Rc<dyn Parser<T>>` in a new `Rc`, and each wrapper is a
+  node of its own, to the analyzer, to `transform` and so to the tools: `backtrack` doesn't see a
+  parser shared that way being called again, and each use gets its own hook. Share through a
+  `SeqN` struct literal (`Seq3 { p2: p.clone(), .. }`) or a rule instead. The fix is an open box
+  under "Our own bugs" in PORTING.md.
+
 ## What's Next
 
 **→ The linter port is COMPLETE**, and so is the reflection layer it sits on. Done as of this
@@ -1002,49 +1026,14 @@ already covered by whole-parser `Rc`; measure before revisiting). What actually 
 - **Small / well-scoped:** the `FnWithText`/`func!` Debug improvement — DECIDED (design A, force
   `func!` everywhere; inference resolved as feasible) but DEFERRED as its own large mechanical
   rewrite (see its note).
-- **Big lever:** `transformParser` + `copy()` (graph rewrite/copy), which unlocks the debug tools
-  (`trace`/`progress`/`profile`) *and* `optimize`/`replace`/`resolve` + `expectParserInvariants`.
-  **In progress (2026-12-21) as a `rebuild` method on every parser; see
-  [DEBUG_TOOLS.md](DEBUG_TOOLS.md).**
+- **Done (2026-12-21): `transform` and the debug tools** (see "What's Implemented"). Of what the
+  graph copy also enables, `optimize` waits for a benchmark (PORTING.md, "Not in this plan"), and
+  dart's `replace`/`resolve` aren't needed: our settables are the recursion, not a step to remove.
 - **Separate initiatives:** the `dart-petitparser-examples` grammars (lisp/prolog interpreters,
   regexp engine — note `tests/example-grammars/prolog/` may already be in progress); a
   benchmark-driven look at failure-path perf (lazy messages, not `Rc<str>`).
 
 See the dedicated bullets below for each. Roughly equal priority within a size band.
-
-- **Debug tools (`trace`/`progress`/`profile`) — not ported, gated on `transformParser`+`copy`.**
-  (Now planned in [DEBUG_TOOLS.md](DEBUG_TOOLS.md), which supersedes the design notes below.)
-  Dart's `lib/debug.dart` exposes three parser-instrumentation tools (`lib/src/debug/{trace,
-  progress,profile}.dart`):
-  - `trace(parser)` — prints an indented enter/exit tree of every parser activation and its
-    Success/Failure result.
-  - `progress(parser)` — prints a `*`-per-input-position bar as it parses; backward jumps
-    visualize backtracking.
-  - `profile(parser)` — per-parser activation count + total microseconds, the "where is my grammar
-    spending time" view.
-  **Genuine motivation, not just parity:** `profile`/`progress` are exactly the tools for the
-  backtracking-cost concerns this codebase keeps flagging (the `Rc`-storage tradeoff, the
-  no-packrat/exponential-backtracking note). So these are worth building *for our own debugging*,
-  not only for completeness.
-  **Why they're gated:** all three are literally
-  `transformParser(root, (parser) => parser.callCC(...logging...))` — they rewrap *every* node in
-  the graph with a `callCC` interceptor. That needs `transformParser` (`reflection/transform.dart`),
-  which rebuilds the parser graph, which in turn needs a `Parser.copy()`-style
-  reconstruct-with-new-children on every parser type. We have the `callCC`/`ContinuationParser`
-  primitive already (`src/parser/ext.rs`), but **not** `transformParser` and **not** `copy()` — the
-  latter deliberately skipped (see "Key Design Decisions": our `SettableParser`/`.borrow()` trick
-  handles *recursion* without graph-copying, but graph *rewriting* is a separate capability we never
-  built).
-  **So the real task is the prerequisite**, and it's the harder half: port `transformParser` +
-  a `copy_with_children(new_children)` method across every parser type. That's the same
-  downcast-and-rebuild shape as the `kind()` sweep but harder — it must *reconstruct* a typed
-  parser from a `dyn` node (new instance with swapped children), not just read properties. The
-  cyclic-grammar case needs care too (dart's `transformParser` has dedicated loop handling — see
-  its `transform_test.dart` 'loop (existing)'/'loop (new)' cases, which we'd also want to port).
-  Once `transformParser`+`copy` exist, the three debug tools fall out almost directly from dart
-  (each is ~40 lines wrapping `callCC`). Recommended sequencing: treat `transformParser`/`copy` as
-  its own initiative; the debug tools (and `optimize`/`replace`/`resolve`, which share the same
-  dependency) are the payoff that follows.
 
 - **Porting `dart-petitparser-examples`** (`/home/toddobryan/code/dart/dart-petitparser-examples`)
   into this repo, as a separate initiative from the test-parity porting below. json and math/expr
@@ -1586,11 +1575,10 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   `is_constant_parser`/`is_token_parser`/`is_only_if` — all already defined on `HasChildren` with
   appropriate overrides in each parser type.
 
-  Other deferred reflection bits: `copy`/`transformParser` (parser-graph copying + rewriting) —
-  still not ported, and now the gating dependency for the debug tools (see the dedicated "Debug
-  tools" entry below). Deep-equality is **done** (the `ParserKind`/`structural_eq` core landed with
-  the linter). `copy`/`transformParser` are also what dart's `expectParserInvariants` assertions and
-  `optimize`/`replace`/`resolve` machinery need, none of which we've ported. Regex char parsers are
+  Other reflection bits: `copy`/`transformParser` are **done** as `rebuild` and `transform` (see
+  "What's Implemented"), and so is deep equality (the `ParserKind`/`structural_eq` core landed with
+  the linter). Dart's `expectParserInvariants` test helper and `optimize`/`replace`/`resolve` are
+  not ported. Regex char parsers are
   no longer in this deferred list — see "Ported dart's regex-backed `PatternParser`" above.
 
   **Parked (prototyped, reverted): `FnWithText` — capture a mapping function's source text for

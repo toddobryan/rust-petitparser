@@ -5,16 +5,16 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-21)
 
-All 972 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1004 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
-Now: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md). Steps 1 to 6
-are done (every parser has `rebuild`, `transform` copies a grammar, `Parser<T>` requires `T: Debug`,
-and all five tools, `trace`, `progress`, `profile`, `backtrack` and `diagnose`, report through
-`Action::Hook`); next is its step 7, the docs. Then `Indent`.
-Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on
-2026-12-21".
+The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `rebuild`,
+`transform` copies a grammar, `Parser<T>` requires `T: Debug`, and `trace`, `progress`, `profile`,
+`backtrack` and `diagnose` report through `Action::Hook`.
+Next: `Indent`, under "New upstream features".
+Also open: a lazy `find_all_paths` and the `Rc`-wrapper identity problem under "Our own bugs", and
+the list sequence under "Gaps found on 2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -255,12 +255,26 @@ several.
 
 ## Our own bugs
 
-These are not upstream bugs. All but the first were reproduced, and are fixed.
+These are not upstream bugs. The open ones come first; the rest were reproduced, and are fixed.
 
 - [ ] Make `find_all_paths` lazy, as dart's `depthFirstSearch` (a `sync*` generator) is
   - `depth_first_search` in `src/reflection/internal/path.rs` collects every path into a `Vec`
     before returning, and there can be exponentially many. Return an `Iterator` that finds the
     next path only when asked. Todd raised it on 2026-12-21.
+
+- [ ] Give an `Rc` wrapper its inner parser's identity
+  - `seq3(.., p.clone(), ..)` and `choice!(.., p.clone(), ..)` wrap each clone of an
+    `Rc<dyn Parser<T>>` in a new `Rc`, and every tool that tells nodes apart by address sees each
+    wrapper as a node of its own: the analyzer (`parsers_raw_rc_share_does_not_dedupe` in
+    `linter_tests.rs` documents it), `transform`, and so the debug tools, where `backtrack` misses a
+    shared parser being called again (`sharing_through_seq3_splits_the_frames` in
+    `backtrack_tests.rs`). Dart has no wrappers: a shared parser is one object.
+  - Idea: `HasChildren::identity(&self) -> *const ()`, by default `self as *const Self as *const ()`,
+    which the `Rc<P>` blanket impl overrides with `(**self).identity()`. The analyzer's `ptr`, the
+    path searches and `transform`'s memo key would use it in place of `Rc::as_ptr`. Those two
+    tests would change, and the analyzer's node counts with them.
+  - Until then, share through a `SeqN` struct literal or a rule. Found on 2026-12-21 while porting
+    `backtrack`.
 
 - [x] Give `Seq`, `And` and `Not` their own `fast_parse_on`, as dart does
   - They used the default, which calls `parse_on`, so everything below them built its value, even under
@@ -325,7 +339,7 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 Todd decided these on 2026-12-21: port `.then`, then `Indent`, then the synchronous part of
 streaming. One commit each. The debug tools come before `Indent` (see the next item).
 
-- [ ] The debug tools (`747eccd`, `569376b`, `13205cd`, `fa0d387`), with a `rebuild` method on every
+- [x] The debug tools (`747eccd`, `569376b`, `13205cd`, `fa0d387`), with a `rebuild` method on every
   parser to copy a grammar, as dart's `transformParser` does
   - Todd decided on 2026-12-21 to build them this way, not with a hook in the `Rc` blanket impl.
     The steps, with hints, are in [DEBUG_TOOLS.md](DEBUG_TOOLS.md); tick this box with its last step.
