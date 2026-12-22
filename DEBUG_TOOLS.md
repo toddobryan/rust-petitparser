@@ -460,8 +460,84 @@ checking nodes by pointer, as `trace_tests.rs` does:
 
 ### Step 6: `backtrack`, `diagnose`
 
-To be filled in. Both are new in 7.3.0 (`fa0d387`, `13205cd`). Tests: `test/debug/backtrack_test.dart`
-(4) and `diagnose_test.dart` (5).
+Both are new in 7.3.0 (`fa0d387`, `13205cd`), in dart's `lib/src/debug/{backtrack,diagnose}.dart`.
+Both report around the whole parse, like `profile`, so both use `Transformed::hooked` for a report
+hook whose `enter` **resets** the state and whose `exit` reports. Unlike `profile`'s, their numbers
+are per parse, not added up. New files `src/debug/backtrack.rs` and `src/debug/diagnose.rs`; export
+`backtrack`, `backtrack_with`, `BacktrackFrame`, `diagnose`, `diagnose_with` and `DiagnosticFrame`.
+Both skip settables by default, with `skips_settables`.
+
+**`backtrack`** finds nodes called more than once at the same position: work a reordered or
+factored choice could save.
+- **Each node's frame is its hook**, as in `profile`: a `FrameState` with `count: Cell<usize>` and
+  `hits: RefCell<HashMap<usize, usize>>`, position → calls there. `enter` adds 1 to both;
+  `exit` does nothing.
+- **The worst position, and ties.** Dart's `finalize` picks the position with the most hits, and on
+  a tie the one *first visited*, because a dart `Map` keeps insertion order. A `HashMap` doesn't, so
+  keep a `RefCell<Vec<usize>>` of positions in the order first visited too (push when `hits` has no
+  entry yet), and walk that when finishing, taking a position only when it beats the best so far.
+  A `BTreeMap` would be simpler, but would pick the *lowest* position on a tie.
+- **The report hook**'s `enter` clears every frame; its `exit` makes a `BacktrackFrame` for each
+  frame with `duplicate_count() > 0`, sorts them by `duplicate_count` then `max_hits`, both highest
+  first (`sort_by(|a, b| b.duplicate_count().cmp(&a.duplicate_count()).then(b.max_hits.cmp(&a.max_hits)))`;
+  `sort_by` keeps ties in the order the frames were made), and calls `output` on each.
+- **What `output` gets**: `#[derive(Clone)] pub struct BacktrackFrame { pub node, pub count: usize,
+  pub unique_positions: usize, pub max_hits: usize, pub worst_position: usize }`, with
+  `duplicate_count()`, `count - unique_positions`. `Display` like dart's:
+  `count`, `unique_positions`, `duplicate_count()`, `max_hits@worst_position`, kind, separated by tabs.
+
+**`diagnose`** reports the failures that got farthest, with the stack of nodes that were running,
+so a deep error isn't hidden behind a choice's own failure. Our choices default to `SELECT_FARTHEST`,
+which hides less than dart's `selectLast`, but a `labeled` parent still replaces the message.
+- **Shared state**, one per call, in an `Rc`:
+
+  ```rust
+  struct DiagnoseState {
+      /// The running nodes, outermost first, each with the `sequence` when it started.
+      active: RefCell<Vec<(Rc<dyn HasChildren>, usize)>>,
+      max_position: Cell<Option<usize>>,   // dart's -1 is None
+      failures: RefCell<Vec<DiagnosticFrame>>,
+      sequence: Cell<usize>,
+      output: RefCell<Output>,
+  }
+  ```
+
+  Each node's hook holds its node and the state.
+- **Why `active` holds the sequence.** Dart keeps `entrySequence` in a local across the
+  `continuation` call. Ours is split into `enter` and `exit`, so it has to go somewhere in between;
+  hooks are called in nested pairs, so the stack entry is that place. `enter` pushes
+  `(node, sequence)`; `exit` reads it back and pops it at the end.
+- **`exit`**, on `Outcome::Failure(failure)` (do nothing on success but pop):
+  - farther than `max_position` (or none yet): set it, replace `failures` with one frame, add 1 to
+    `sequence`;
+  - at `max_position`, and `sequence` is still the one this call started with: push a frame, add 1.
+    An outer node failing at the same place after an inner one was recorded is skipped this way, so
+    only the innermost failures are kept, but siblings (`b`, then `c`, in `ab | ac`) both are.
+  - The frame's stack is a copy of `active`'s nodes *before* popping, so it ends with this node.
+- **The report hook**'s `enter` resets all four; its `exit` calls `output` on each failure, only
+  if the whole parse failed.
+- **What `output` gets**: `#[derive(Clone)] pub struct DiagnosticFrame { pub node, pub failure:
+  Failure, pub stack: Vec<Rc<dyn HasChildren>> }`, with `position()` and `location()` from the
+  failure. `Display`: `{location}: {message} ({kinds, joined with " > "})`.
+
+**A gotcha the tests have to avoid, and the docs should say.** `seq3(.., atom.clone(), ..)` wraps
+each `Rc` clone in a new `Rc` (CLAUDE.md's "structural deduplication gotcha"), and the handler sees
+those wrappers, so each use of a shared parser gets its own hook and its own frame. Dart's tests
+share `atom`, `top`, `hot` and `tie` between choices and expect one frame each. Share them through
+the struct literal (`Seq3 { p1: .., p2: atom.clone(), p3: .. }`, as `transform`'s `double` test
+does) or through a rule. A rule's body is one node however many `.borrow()`s reach it, and it's what
+the default predicate reports. Making the wrapper share its inner node's identity would fix this for
+everything, the analyzer included, but changes what the analyzer counts; it's a separate item.
+
+**Tests.** Claude ports dart's into new `tests/backtrack_tests.rs` and `tests/diagnose_tests.rs`,
+checking nodes by pointer:
+- backtrack: `linear parse produces no frames`; `detects re-parsed shared subparser` (the first
+  frame is the `word`, 6 calls at 3 positions, and the `atom` frame is `2\t1\t1\t2@1...`);
+  `sorts by duplicateCount then maxHits with predicate` (top, hot, tie); `resets between parses`.
+- diagnose: `success` (no frames); `deep failure hidden by outer choice` (two frames at position 3,
+  the digit's and the `)`'s, with their stacks; ours fails with the farthest failure's position and
+  the `root` label, not dart's `"a" expected`); `multiple failures at farthest position`;
+  `labeled predicate` (line 2, column 1); `resets between parses`.
 
 ### Step 7: Docs
 
