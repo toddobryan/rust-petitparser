@@ -10,8 +10,9 @@ Todd decided the three new upstream features (see "New upstream features"); `.th
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
 Now: the debug tools, which have their own plan in [DEBUG_TOOLS.md](DEBUG_TOOLS.md). Steps 1 and 2
-are done (every parser has `rebuild`, and `transform` copies a grammar); next is its step 3, the
-hook and `trace`. Then `Indent`.
+are done (every parser has `rebuild`, and `transform` copies a grammar); next is its step 3,
+requiring `T: Debug` on `Parser<T>` so `trace` can print values, then the hook and `trace`. Then
+`Indent`.
 Also open: a lazy `find_all_paths` under "Our own bugs", and the list sequence under "Gaps found on
 2026-12-21".
 

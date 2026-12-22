@@ -39,17 +39,18 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
   ones. A replacement is used as it is, as in dart. Each `.borrow()` of a rule is its own node, as it
   is for the analyzer, so a rule can be wrapped once per place it is used.
 - **What `transform` can't reach:** the parser `flat_map`'s function returns is built during each
-  parse, so it isn't a child, and nothing inside it is rebuilt, replaced or, from step 3, hooked.
+  parse, so it isn't a child, and nothing inside it is rebuilt, replaced or, from step 4, hooked.
   The analyzer has the same blind spot. Dart has no `flatMap`.
 
 ## Steps
 
 - [x] 1. Store `MapParser`'s function and `ContinuationParser`'s handler in an `Rc`
 - [x] 2. `rebuild` on every parser, with `Rebuilder`, `transform` and `Transformed`
-- [ ] 3. `Action::Hook`, `HookedParser` and `trace`
-- [ ] 4. `profile` and `progress`
-- [ ] 5. `backtrack` and `diagnose`
-- [ ] 6. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
+- [ ] 3. `Parser<T>` requires `T: Debug`
+- [ ] 4. `Action::Hook`, `HookedParser` and `trace`
+- [ ] 5. `profile` and `progress`
+- [ ] 6. `backtrack` and `diagnose`
+- [ ] 7. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
 
 ### Step 1: `Rc<F>` in `MapParser`, `Rc<H>` in `ContinuationParser`
 
@@ -219,7 +220,44 @@ And our own, in a new `tests/transform_tests.rs`:
 Also in this commit, CLAUDE.md: custom parsers must implement `rebuild` as well as `HasChildren`
 (the "Storage model" section and the `TabularDefinition` note).
 
-### Step 3: `Action::Hook`, `HookedParser`, `trace`
+### Step 3: `Parser<T>` requires `T: Debug`
+
+So that `trace` can print every value, as dart does. The hook wrapper is built in `transformed::<U>`,
+which only knows what `U` is bound by, and "print it if it's `Debug`, otherwise something else" would
+need specialization, which is unstable. Todd decided on 2026-12-21 to require `Debug` of every
+parser's value type. `ParserExt` already requires it for every combinator, so in practice the only
+values this rules out are a `.map(..)`'s final result, a custom parser's and a grammar's start rule.
+Anyone whose value type isn't `Debug` can derive it, or wrap the value in a type that is.
+
+- `src/core/parser.rs:8`: `pub trait Parser<T: Debug + 'static>`.
+- **A bound on a trait's type parameter isn't implied** the way a supertrait is. Every generic item
+  that names `Parser<T>` or `dyn Parser<T>` has to state `T: Debug` itself, so the compiler will list
+  them. The ones without it today:
+  - the `Rc<P>` blanket impl, `src/core/parser.rs:53`;
+  - `UndefinedParser`, `SettableParser` and `SettableParserRef`, `src/parser/combinator/settable.rs:50`,
+    `:121`, `:154`, `:164`, `:206`, `:222`;
+  - `MapParser`, `src/parser/action/map.rs:32` and `:44-45`, both its input `T` and its output `U`;
+  - `ContinuationParser`'s `HasChildren`, `src/parser/action/continuation.rs:53`;
+  - `MatchesIterator`/`MatchesIterable`, `src/matcher/matches.rs:16` and `:51`;
+  - `Action::replace`, `transformed`, `transformed_settable`, `transform`, `Transformed`'s two impls
+    and the test helpers, `src/reflection/transform.rs`;
+  - the test helpers in `src/reflection/equality.rs:47-51`, `tests/reflection_tests.rs:435` and
+    `tests/linter_tests.rs`.
+- **The user-facing change is `map`'s output.** `ParserExt::map` (`src/parser/ext.rs:54`) gets
+  `U: Debug`, and so do `flat_map`'s `T2` (`:421`) and the `mapN` methods (`:491`). That's the
+  only place a closure's return type is affected.
+- `ParserExt`'s own `where T: Debug + 'static` (`ext.rs:35` and `:463`) stays: its supertrait
+  `Parser<T>` has to be well formed there too. You could move it into `ParserExt<T: Debug + 'static>`;
+  it means the same.
+- The `#[grammar]` macro emits impls for the concrete start type, so it needs nothing, unless an
+  example grammar's value type isn't `Debug`; then derive it.
+- **Tests.** Nothing new to run, since the change is in the types. Claude adds a `compile_fail`
+  doctest on `Parser` showing that `.map(|_| NotDebug)` is rejected, to record the rule.
+- **Docs.** In CLAUDE.md, "Key Design Decisions" (the `Parser<T>` signature, and the
+  `PhantomData`/`ParserExt` notes) and the release-notes list: a value type has to be `Debug`, like
+  the `T: Clone` list says for `Clone`.
+
+### Step 4: `Action::Hook`, `HookedParser`, `trace`
 
 To be filled in when we get here. The shape so far:
 
@@ -227,11 +265,10 @@ To be filled in when we get here. The shape so far:
   wraps it in a `HookedParser<U> { delegate, hook }`. The handler is a trait object, so it can't be
   generic over `U`; the wrapper has to be built inside `transformed`, which knows `U`.
 - `trait Hook { fn enter(&self, context: &Context); fn exit(&self, context: &Context, outcome: Outcome<'_>); }`,
-  where `Outcome` is `Success { end: usize }` or `Failure(&Failure)`. It can't carry the value:
-  `Parser<T>` doesn't require `T: Debug`. So `trace` prints end positions and failure messages, not
-  values as dart does.
-- Not `ContinuationParser`: its `Parser` impl needs `T: Debug` (`continuation.rs:53`), which
-  `transformed` doesn't have.
+  where `Outcome` is `Success { value: &dyn Debug, end: usize }` or `Failure(&Failure)`. Step 3 is what
+  makes `value` possible, so `trace` prints values as dart does.
+- `ContinuationParser` would work now that `U: Debug`, and it's what dart uses (`callCC`), but it
+  allocates an `Rc` closure on every call. `HookedParser` calls its delegate directly.
 - `HookedParser` doesn't override `fast_parse_on`, so the default runs `parse_on` and the hooks see
   every call, as with dart's `callCC`.
 - Describe a node with `{:?}` of its `kind()`, not of the parser: our `Debug` prints the whole
@@ -240,17 +277,17 @@ To be filled in when we get here. The shape so far:
   hold that borrow while calling the user's `output`.
 - Tests: `test/debug/trace_test.dart` (3).
 
-### Step 4: `profile`, `progress`
+### Step 5: `profile`, `progress`
 
 To be filled in. Tests: `test/debug/profile_test.dart` (4) and `progress_test.dart` (3). A profile
 frame can be its node's hook.
 
-### Step 5: `backtrack`, `diagnose`
+### Step 6: `backtrack`, `diagnose`
 
 To be filled in. Both are new in 7.3.0 (`fa0d387`, `13205cd`). Tests: `test/debug/backtrack_test.dart`
 (4) and `diagnose_test.dart` (5).
 
-### Step 6: Docs
+### Step 7: Docs
 
 Move the "Debug tools" and "Big lever" notes in CLAUDE.md's "What's Next" into "What's
 Implemented", and tick the item in PORTING.md. `optimize` stays out, as PORTING.md says: measure
