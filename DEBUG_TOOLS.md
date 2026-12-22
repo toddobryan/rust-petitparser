@@ -259,28 +259,125 @@ Anyone whose value type isn't `Debug` can derive it, or wrap the value in a type
 
 ### Step 4: `Action::Hook`, `HookedParser`, `trace`
 
-To be filled in when we get here. The shape so far:
+Dart's `trace` (`lib/src/debug/trace.dart`) wraps every node in a `callCC` that reports an event
+before and after the node parses. Ours does the same with a third `Action`, which the later tools
+reuse: `profile` and `progress` are other hooks.
 
-- A third action, `Action::Hook(Rc<dyn Hook>)`: `transformed` rebuilds the node as for `Keep`, then
-  wraps it in a `HookedParser<U> { delegate, hook }`. The handler is a trait object, so it can't be
-  generic over `U`; the wrapper has to be built inside `transformed`, which knows `U`.
-- `trait Hook { fn enter(&self, context: &Context); fn exit(&self, context: &Context, outcome: Outcome<'_>); }`,
-  where `Outcome` is `Success { value: &dyn Debug, end: usize }` or `Failure(&Failure)`. Step 3 is what
-  makes `value` possible, so `trace` prints values as dart does.
-- `ContinuationParser` would work now that `U: Debug`, and it's what dart uses (`callCC`), but it
-  allocates an `Rc` closure on every call. `HookedParser` calls its delegate directly.
-- `HookedParser` doesn't override `fast_parse_on`, so the default runs `parse_on` and the hooks see
-  every call, as with dart's `callCC`.
-- Describe a node with `{:?}` of its `kind()`, not of the parser: our `Debug` prints the whole
-  subtree, where dart's `toString` prints just the type.
-- Each node's hook holds the node and an `Rc<RefCell<..>>` of state shared by the whole tool. Don't
-  hold that borrow while calling the user's `output`.
-- Tests: `test/debug/trace_test.dart` (3).
+**Where things go.** A new `src/debug.rs` with `pub(crate) mod hook; pub(crate) mod trace;`, and
+`pub(crate) mod debug;` in `src/lib.rs`, laid out like `src/reflection`. Export `Hook`, `Outcome`,
+`trace`, `trace_with` and `TraceEvent` from `src/prelude.rs`. Dart puts these in a separate
+`debug.dart` library; we have only the prelude.
+
+**`src/debug/hook.rs`:**
+
+```rust
+pub trait Hook {
+    fn enter(&self, context: &Context);
+    fn exit(&self, context: &Context, outcome: Outcome<'_>);
+}
+
+pub enum Outcome<'a> {
+    Success { context: &'a Context, value: &'a dyn Debug },
+    Failure(&'a Failure),
+}
+
+pub(crate) struct HookedParser<T> {
+    pub(crate) delegate: Rc<dyn Parser<T>>,
+    pub(crate) hook: Rc<dyn Hook>,
+}
+```
+
+- **The hook doesn't get the node.** The handler makes one hook per node, so the hook captures its
+  node when it's made, and `enter`/`exit` need only the context.
+- **`Outcome` borrows**, from the `ParseResult` that `parse_on` is about to return:
+  `match &result { Ok(s) => Outcome::Success { context: &s.context, value: &s.value }, Err(f) =>
+  Outcome::Failure(f) }`. `&s.value` turns from `&T` into `&dyn Debug` by itself, which is what
+  step 3 was for.
+- **`HookedParser::parse_on`**: `enter`, then `delegate.parse_on`, then `exit`, then return the
+  result. Don't override `fast_parse_on`: the default calls `parse_on`, so the hooks see the
+  calls made by the fast path too, as dart's do (`ContinuationParser` has no `fastParseOn` either).
+- **`rebuild`** keeps the hook: `Rc::new(HookedParser { delegate: r.transformed(&self.delegate),
+  hook: self.hook.clone() })`. So a traced parser can be transformed again.
+- **`children()`** is `vec![self.delegate.clone()]`. **`kind()`** is a new unit variant,
+  `ParserKind::Hooked`, not the delegate's kind: a node of kind `Choice` with one child would
+  confuse the analyzer. `ParserKind` is matched exhaustively inside the crate, so the compiler lists
+  every match to add it to; put it next to `Labeled` each time, since both only pass through to
+  their delegate (`always_succeeds.rs:76` and `skip_value_wrappers` in `linter_rules.rs:545` are
+  two). A unit variant compares equal when the delegates do, so two hooked copies of equal parsers
+  are still equal. The hooks are extra nodes, though, so the lints that look at a parent's child
+  (`NestedChoice`, say) don't see through them; lint the original, not a traced copy.
+- **`Debug`** by hand, since `dyn Hook` isn't `Debug`: `f.debug_tuple("Hooked").field(&self.delegate)`.
+
+**`src/reflection/transform.rs`:**
+- `Action::Hook(Rc<dyn Hook>)`: rebuild the node, as for `Keep`, then wrap it. In `transformed`,
+  `Action::Hook(hook) => Rc::new(HookedParser { delegate: Rc::clone(parser).rebuild(self), hook })`.
+  The memo in step 4 of `transformed` stores the wrapped parser, so a shared node gets one hook.
+
+**`src/debug/trace.rs`:**
+
+```rust
+pub struct TraceEvent {
+    /// The original node, the one the handler saw, so it can be matched against the original graph.
+    pub node: Rc<dyn HasChildren>,
+    /// Where the node was called.
+    pub context: Context,
+    /// `None` on entry. On exit, the result, with the value as its `{:?}` text.
+    pub result: Option<ParseResult<String>>,
+    pub level: usize,
+}
+
+pub fn trace<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T>;
+pub fn trace_with<T: Debug + 'static>(
+    root: &Rc<dyn Parser<T>>,
+    output: impl FnMut(&TraceEvent) + 'static,
+    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+) -> Transformed<T>;
+```
+
+- **Events are owned**, so a test can push them into a `Vec`, as dart's do. The value is formatted
+  into a `String` when the event is made, because it can't be kept: it isn't `Clone`, and the
+  parser returns it. Formatting every value is slow, but this is a debugging tool.
+- **Shared state**, one per `trace` call, in an `Rc`: `struct TraceState { output:
+  RefCell<Box<dyn FnMut(&TraceEvent)>>, level: Cell<usize> }`. Each node's hook is
+  `TraceHook { node: Rc<dyn HasChildren>, state: Rc<TraceState> }`.
+- **The level**: `enter` reports at `level`, then sets `level + 1`; `exit` sets it back to
+  `level - 1` and reports at that. Hooks are called in nested pairs, so a counter is enough. Dart
+  keeps a `parent` link in each event instead; we leave it out, since the level is all printing
+  uses. Add `parent` later if a tool needs it.
+- **`output` is `FnMut`**, so calling it needs `borrow_mut`. If `output` parses with the traced
+  parser itself, that panics with "already borrowed"; say so in its doc comment. Keep `level` in a
+  `Cell`, outside that `RefCell`, so nothing else is borrowed while `output` runs.
+- **The handler** passed to `transform`: if `predicate(node)`, return
+  `Action::Hook(Rc::new(TraceHook { node: node.clone(), state: state.clone() }))`, else `Keep`.
+- **`trace(root)`** is `trace_with(root, |event| println!("{event}"), ..)`. Its predicate skips
+  `Settable` and `SettableRef`: they only pass through, and every `.borrow()` of a rule is a node,
+  so every rule would show up twice. Dart's grammars have no settables left after `resolve`.
+  `trace_with`'s predicate sees every node.
+- **`Display` for `TraceEvent`**, like dart's `toString`: two spaces per level, then the node's
+  `{:?}` of `kind()` on entry, or the result on exit. Write the success yourself, as
+  `Success[{position}={location}]: {value}`: `Success<String>`'s own `Display` would put quotes
+  round the value's text. A `Failure` can print with its own `Display`. Use `kind()`, never the
+  node's `Debug` (which prints its whole subtree) or `children()` (an original `SettableParserRef`
+  panics if its owner has been dropped).
+
+**Tests.** Claude ports `test/debug/trace_test.dart`'s three tests into a new
+`tests/trace_tests.rs`, with `identifier = seq2(letter(), word().star())`:
+- `success`: `"a"` gives the eight events in dart's order. Each event's node is checked by pointer
+  against the original graph (the root, then `root.children()[0]` and so on), which is stronger
+  than dart's `isShallowEqualTo`. The values are `'a'` and `[]`.
+- `labeled`: the predicate `matches!(node.kind(), ParserKind::Labeled { .. })`, so only the two
+  labeled parsers report, both at level 0.
+- `failure`: `"1"` gives four events; both failures are at position 0 with `letter()`'s message.
+
+Ours, beyond dart's: the `Display` output for the `success` case; a traced `#[grammar]` with no
+settable events in `trace`'s default; tracing a traced parser.
 
 ### Step 5: `profile`, `progress`
 
 To be filled in. Tests: `test/debug/profile_test.dart` (4) and `progress_test.dart` (3). A profile
-frame can be its node's hook.
+frame can be its node's hook. Hooks are called in nested pairs, so the start times of the calls in
+progress can be a stack in the shared state, pushed by `enter` and popped by `exit`; a recursive
+rule calls its own hook again before the first call exits.
 
 ### Step 6: `backtrack`, `diagnose`
 
