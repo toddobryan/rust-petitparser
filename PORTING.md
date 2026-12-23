@@ -261,6 +261,34 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
   - `depth_first_search` in `src/reflection/internal/path.rs` collects every path into a `Vec`
     before returning, and there can be exponentially many. Return an `Iterator` that finds the
     next path only when asked. Todd raised it on 2026-12-21.
+  - **Hints (2026-12-22).** Rust has no stable generators, so turn the recursion
+    (`src/reflection/internal/path.rs:11-28`) into a struct that holds its stack, and implement
+    `Iterator<Item = ParserPath>` for it:
+    - `path: ParserPath`, the path so far, exactly as the recursive version pushes and pops it;
+    - `frames: Vec<(Vec<Rc<dyn HasChildren>>, usize)>`, one per node on `path` whose children
+      are being tried: that node's `children()`, called once and kept, and the index of the next
+      child to try. This is what the recursion keeps in its local `children` and loop variable;
+    - `fresh: bool`, whether `path`'s last node has yet to be checked against the predicate;
+    - `predicate: P`, owned.
+  - `next` loops. If `fresh`: clear it and check the predicate. On a match, clone `path` to return,
+    and pop the matched node first, since a match isn't searched below (the recursion returns
+    without looking at its children). Otherwise push a frame for it. Then take the next child from
+    the last frame: if there's none left, pop the frame and its node from `path`; if the child is
+    already on `path`, skip it; else push it with its index and set `fresh`. When `frames` is
+    empty, return `None`.
+  - Gotcha: never pop the source off `path`. `ParserPath` can't be empty (`ParserPath::new`
+    asserts it). The source is the only node with no frame below it, which is a way to tell.
+  - Signatures (`analyzer.rs:138-168`): return `impl Iterator<Item = ParserPath> + use<P>` from
+    `find_all_paths`, and `+ use<>` from `find_all_paths_to`. Edition 2024 makes a returned
+    `impl Trait` capture every lifetime in scope, so without `use<..>` the iterator would keep
+    `self` and `source` borrowed. It doesn't need them: it clones `source` into `path`.
+  - So the predicate has to be owned: take `predicate: P` with `P: Fn(&ParserPath) -> bool`, not
+    `&impl Fn`. Existing calls that pass `&closure` still compile, since `&F` is `Fn` when `F` is.
+    `find_all_paths_to` builds its closure locally, so it has to `move` a copy of the target's
+    `ptr` into it, not borrow `target`.
+  - Tests: the four existing `find_all_paths` tests (`reflection_tests.rs:136-245`) need a
+    `.collect::<Vec<_>>()`. Claude will add one that takes only the first path from the deep
+    diamond, with a predicate that counts its calls, to show the rest isn't searched.
 
 - [ ] Give an `Rc` wrapper its inner parser's identity
   - `seq3(.., p.clone(), ..)` and `choice!(.., p.clone(), ..)` wrap each clone of an
@@ -269,12 +297,45 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
     `linter_tests.rs` documents it), `transform`, and so the debug tools, where `backtrack` misses a
     shared parser being called again (`sharing_through_seq3_splits_the_frames` in
     `backtrack_tests.rs`). Dart has no wrappers: a shared parser is one object.
-  - Idea: `HasChildren::identity(&self) -> *const ()`, by default `self as *const Self as *const ()`,
-    which the `Rc<P>` blanket impl overrides with `(**self).identity()`. The analyzer's `ptr`, the
-    path searches and `transform`'s memo key would use it in place of `Rc::as_ptr`. Those two
-    tests would change, and the analyzer's node counts with them.
   - Until then, share through a `SeqN` struct literal or a rule. Found on 2026-12-21 while porting
     `backtrack`.
+  - **Hints (2026-12-22).** Add a provided method to `HasChildren` (`src/core/parser.rs:42`):
+    `fn identity(&self) -> PtrKey`, the address of `self` as a thin pointer. `Self` is `?Sized`
+    in a trait, so cast with `(self as *const Self).cast()` (or `as *const ()`): dropping a fat
+    pointer's metadata is always allowed. `PtrKey` is in `crate::core::kind`.
+  - The `Rc<P>` blanket impl (`parser.rs:80-88`) overrides it with `(**self).identity()`. **This
+    override is the whole fix, and the easy one to forget**: without it every `Rc` falls back to
+    the default, which is the `Rc`'s own address, and nothing changes. It's the same trap as the
+    old `is_*` flags (CLAUDE.md, "Blanket `impl HasChildren for Rc<P>` only delegated
+    `children()`"). It recurses, so `Rc<Rc<Rc<P>>>` reaches `P` too.
+  - Only `Rc<P>` forwards. A parser is transparent, and may forward, only if it passes *both*
+    `kind()` and `children()` through. `Transformed` and the `#[grammar]` struct list their root
+    as a child, so they're nodes of their own. `ExpressionParser` (`src/expression/build.rs:118`)
+    is transparent, but it's only ever a root, so leave it on the default.
+  - Then use it everywhere a node is told apart by address:
+    - `ptr` in `src/reflection/analyzer.rs:21-23` becomes `p.identity()`. That covers the
+      analyzer, the four set computations, `ParserPath`, the path searches and the lints, which
+      all go through `ptr`.
+    - The `Rc::ptr_eq(&p1, &p2)` shortcut in `structurally_eq` (`src/reflection/equality.rs:17`)
+      becomes `ptr(&p1) == ptr(&p2)`, so it agrees with the `seen` guard below it.
+    - `transform`'s memo key, `Rc::as_ptr(parser)` at `src/reflection/transform.rs:47`. Leave
+      `transformed_settable`'s key (`:87`) alone: it's the `RefCell`'s address, not a node's.
+    - Leave alone: the settables' `Debug` cycle guards (`settable.rs:111`, `:190`, also
+      `RefCell` addresses) and `FnKey` (`kind.rs:30`, a closure's address).
+  - What changes for a caller: the analyzer keeps the first `Rc` it meets for each identity, which
+    may be a wrapper and not the `Rc` the caller holds. So `Rc::ptr_eq(&analyzer_result, &mine)`
+    can now be false for the same node; compare `identity()` instead. In return, `first_set`,
+    `follow_set` and the path searches now accept the caller's own `Rc`, where before they only
+    knew the wrappers.
+  - Tests: `parsers_raw_rc_share_does_not_dedupe` (`linter_tests.rs:69`) now sees 2 nodes, so
+    rename it and rewrite its comment; `sharing_through_seq3_splits_the_frames`
+    (`backtrack_tests.rs:185`) now gets a `Labeled` frame, so invert it. Claude will add tests for
+    the wrapper and the inner parser having one identity, for `transform` making one node of two
+    wrappers, and for `first_set` taking the caller's `Rc`. Any other test that fails will be an
+    `Rc::ptr_eq` on an analyzer result; switch it to `identity()`.
+  - Docs: the `Seq3 { .. }` literals in `backtrack`'s doc example (`src/debug/backtrack.rs:152`)
+    can go back to `seq3(..)`, and CLAUDE.md's known-gap note and "Structural deduplication
+    gotcha" go away.
 
 - [x] Give `Seq`, `And` and `Not` their own `fast_parse_on`, as dart does
   - They used the default, which calls `parse_on`, so everything below them built its value, even under
@@ -408,6 +469,27 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
   - `FlatMapParser.f` is a `fn(&T) -> P2`, so it can't capture anything. Todd raised it on
     2026-12-21 while writing `rebuild`. It would store a `KeyedFn` (so `rebuild` clones an `Rc`),
     and `ParserKind::FlatMap` could then compare its `FnKey` instead of being `NeverEq`.
+  - **Hints (2026-12-22).** Copy `only_if` (`src/parser/action/only_if.rs:34-53`):
+    - The field (`src/parser/action/flat_map.rs:15`) becomes `f: KeyedFn<dyn Fn(&T) -> P2>`. Keep
+      `P2` generic: erasing it to `Rc<dyn Parser<T2>>` would cost an allocation on every parse.
+    - `ParserExt::flat_map` (`src/parser/ext.rs:421-430`) takes
+      `f: impl Fn(&T) -> P2 + 'static` and stores `keyed_fn!(f)`. The closure stays a direct
+      argument with an `Fn` bound, so its parameter type is still inferred (this is what broke
+      `FnWithText`'s `impl Into` version).
+    - `rebuild` (`flat_map.rs:41-47`) clones the `KeyedFn`, and `parse_on` calls `(self.f.f)(..)`.
+    - `#[derive(Clone)]` will now ask for `P2: Clone`, `T: Clone` and `T2: Clone`. Nothing clones
+      a `FlatMapParser`, so drop the derive, or write the bound-free `Clone` `ChoiceParser` has.
+    - Drop the `Clone` bounds on `T` and `T2`, in the `Parser` impl (`flat_map.rs:29-33`) and in
+      `flat_map`. Nothing is cloned: the closure borrows the value, and the second parser's
+      value is moved out. CLAUDE.md already lists `flat_map` as needing no `Clone`.
+    - `ParserKind::FlatMap(NeverEq)` (`src/core/kind.rs:110`) becomes `FlatMap { f: FnKey }`,
+      like `OnlyIf`. Fix the match in `always_succeeds.rs:92`.
+  - Optional: a `fast_parse_on`. It still needs the delegate's value, so it's `parse_on` on the
+    delegate, then `fast_parse_on` on the parser the closure returns. That skips building the
+    second value.
+  - Tests: Claude will add a capturing `flat_map` (the case a `fn` pointer couldn't do), equality
+    tests (one named function used twice is equal, two capturing closures aren't, a clone equals
+    its original), and a `rebuild` through `transform`.
 
 - [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
   `follow_steps`
