@@ -1,7 +1,10 @@
 # Plan: rebuilding parser graphs, and the debug tools
 
-Started and finished 2026-12-21. This came before `Indent` in PORTING.md. One gap is left open: the
-`Rc`-wrapper identity problem, under "Our own bugs" in PORTING.md and in the step 6 notes below.
+**Finished.** Moved from the repository root to `docs/` on 2026-12-23. "What's Implemented" in
+CLAUDE.md is now [features.md](features.md).
+
+Started and finished 2026-12-21. This came before `Indent` in [porting-7.3.0.md](porting-7.3.0.md). One gap is left open: the
+`Rc`-wrapper identity problem, under "Our own bugs" in [porting-7.3.0.md](porting-7.3.0.md) and in the step 6 notes below.
 
 Dart's debug tools (`trace`, `profile`, `progress`, `backtrack`, `diagnose`) all call
 `transformParser(root, handler)`. That copies the grammar, and the handler wraps each copied node,
@@ -9,7 +12,7 @@ usually with `callCC`. We have no way to copy a grammar. Todd decided on 2026-12
 way dart does it: a `rebuild` method on every parser. We considered a hook in the `Rc` blanket impl
 instead and turned it down, since a rebuild can later serve `replace` and `optimize` too.
 
-Same rules as PORTING.md: one box is one commit, Todd writes the code from the hints, Claude
+Same rules as [porting-7.3.0.md](porting-7.3.0.md): one box is one commit, Todd writes the code from the hints, Claude
 reviews it and writes the tests, and a box is done when its tests are in and `just ci` passes.
 
 ## The design
@@ -51,7 +54,7 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 - [x] 4. `Action::Hook`, `HookedParser` and `trace`
 - [x] 5. `profile` and `progress`
 - [x] 6. `backtrack` and `diagnose`
-- [x] 7. Update CLAUDE.md and PORTING.md, and tick "debug tools" there
+- [x] 7. Update CLAUDE.md and [porting-7.3.0.md](porting-7.3.0.md), and tick "debug tools" there
 
 ### Step 1: `Rc<F>` in `MapParser`, `Rc<H>` in `ContinuationParser`
 
@@ -545,5 +548,5 @@ checking nodes by pointer:
 ### Step 7: Docs
 
 Move the "Debug tools" and "Big lever" notes in CLAUDE.md's "What's Next" into "What's
-Implemented", and tick the item in PORTING.md. `optimize` stays out, as PORTING.md says: measure
+Implemented", and tick the item in [porting-7.3.0.md](porting-7.3.0.md). `optimize` stays out, as [porting-7.3.0.md](porting-7.3.0.md) says: measure
 first.

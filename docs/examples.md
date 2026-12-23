@@ -1,0 +1,358 @@
+# The example grammars
+
+Moved out of CLAUDE.md on 2026-12-23, so it's read only when needed. Section names in quotes,
+such as "What's Implemented", refer to where the text used to be: "What's Implemented" is
+[features.md](features.md); "What's Next" is split into [examples.md](examples.md),
+[linter.md](linter.md) and [ideas.md](ideas.md); "Storage model" and "Key Design Decisions"
+are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's history.
+
+- **Porting `dart-petitparser-examples`** (`/home/toddobryan/code/dart/dart-petitparser-examples`)
+  into this repo, as a separate initiative from the test-parity porting below. json and math/expr
+  are already covered by `tests/example-grammars/{json,expr}.rs`. Done so far: **tabular**
+  (CSV/TSV) — fully portable with zero new core features since it has no recursive rules (no
+  `#[grammar]`/`SettableParser` needed, just plain methods on a `TabularDefinition` struct holding
+  `Rc<dyn Parser<String>>` config fields). This also surfaced that `newline()` existed in
+  `src/parser/misc/newline.rs` but was never re-exported from `prelude.rs` — fixed.
+  `pattern()`/`pattern_ci()` are now implemented (see What's Implemented), which unblocked **bibtex**
+  (`tests/example-grammars/bibtex.rs`, done — uses `#[grammar]` since `field_string_within_braces`
+  recurses for nested `{...}` groups; field name "type" → `kind` since `type` is a Rust keyword;
+  `field_string_within_{quotes,braces}` choice arms are typed `Parser<()>` since the surrounding
+  `.input_with_message(...)` only cares about consumed span, not value — sidesteps dart's looser
+  typing there, which mixes `String` and tuple values in the same `toChoiceParser()` list).
+  Dart's bibtex test suite also has a live-network `scg.bib` group (fetches a real ~9600-entry
+  file from GitHub, checks size + round-trips every entry) — ported as
+  `bibtex::scg_bib_size_and_round_trip`. Initially `#[ignore]`d, then deliberately un-ignored
+  (runs under plain `cargo test`, ~3s) — fast enough that the coverage was judged worth always
+  running rather than opting in. Needed adding `ureq` as a dev-dependency (blocking HTTP client,
+  matches this project having no async anywhere). `#[ignore]` composes fine with `#[gtest]` if
+  this needs to be revisited (e.g. if CI loses network access) — the macro re-emits all of a
+  function's existing attributes onto the generated test item, so just stack `#[ignore]`
+  above/below `#[gtest]` as normal.
+  Next candidates, roughly by size/feature-gap:
+  - **uri** done (`tests/example-grammars/uri.rs`) — no recursion, plain top-level functions
+    (`uri()`/`authority()`/`query()`), no struct/config needed (unlike `tabular`'s csv/tsv
+    variants). Dart's `Map<Symbol, dynamic>` result became concrete `UriParts`/`Authority` structs.
+    Dart re-parses the matched authority/query substrings independently (`lib_authority.authority
+    .parse(...)`) rather than embedding those sub-grammars in the main parse tree — mirrored that
+    directly (`parse_authority`/`parse_query` helpers called from `uri()`'s `.map()`), so no
+    recursion or cross-rule sharing was needed there either. Ported all 8 field-checking dart tests
+    plus the full 36-URL "url-regex" smoke-test list as one parameterized test.
+  - **pascal** done (`tests/example-grammars/pascal.rs`, ~50 rules via `#[grammar]`; `block`,
+    `factor`, and `comment` are genuinely recursive). Key adaptations from dart's
+    `PascalGrammarDefinition`:
+    - Dart's rule named `type` had to become `pascal_type` (Rust keyword).
+    - Dart's parameterized `ref1(token, source)` helper (which can't be a macro-managed zero-arg
+      rule since it takes an argument) became two free functions *outside* the `#[grammar]`
+      module: `token_parser(p, spacer)` and `token_str(literal, spacer)`, both taking the
+      `spacer()` rule's `SettableParserRef<()>` as an explicit `P: Parser<S> + Clone` parameter,
+      called from rule bodies as `token_str("program", spacer())` — nested zero-arg rule-calls
+      inside a non-rule function's argument list are still correctly rewritten by the macro's
+      `VisitMut` (it falls through to default recursive traversal for non-matching call exprs).
+    - `token_str` returns `Rc<dyn Parser<String>>`, not `impl Parser<String>` — its two branches
+      (keyword vs plain literal) are different concrete types, and `impl Trait` return position
+      requires one concrete type across all paths.
+    - Dart's `_keywords` set (populated as a side effect of constructing `token()` calls) became a
+      static `const KEYWORDS: &[&str]` of the 36 keywords actually used in the grammar (grepped
+      from `grammar.dart`), checked by a plain `is_keyword()` — no need to replicate the stateful
+      collection trick.
+    - **Gotcha (the one real bug during porting), since fixed at the root:** `spacer()` itself is
+      `.plus()` (one-or-more whitespace/comment units, matching dart exactly), but dart's
+      `TrimmingParser.trim(spacer)` loops it internally so the *trim* is effectively
+      zero-or-more even though a single application of `spacer()` requires ≥1. Our `trim_with`
+      originally had no such loop, so `token_parser` passed `spacer.star()` as a workaround (the
+      bare rule made every token require leading/trailing whitespace). `trim_with` now loops like
+      dart's (issue #1), so `token_parser` passes bare `spacer` again — a `.star()` trimmer would
+      now panic with "must always consume".
+    - `statement()`'s relational-operator choice (`<, <=, =, <>, >=, >, in`) is ported in dart's
+      exact (PEG-ordered, `<` before `<=`) order — for input `<=` this would wrongly match just
+      `<` and backtrack out the whole optional relational clause. This is a latent bug inherited
+      from upstream; dart's own test suite never exercises `<=`/`<>`/`>=` standalone either, so
+      test parity doesn't require fixing it. Left as-is rather than silently "improving" upstream
+      behavior.
+    - The `comparestrings` full-program test uses a cleaned-up (properly newline-separated)
+      version of dart's fixture rather than a byte-for-byte port — dart's original relies on
+      adjacent string-literal concatenation (two `join('\n')` list entries with no comma between
+      them) that has no Rust equivalent and wasn't meaningful test content on its own.
+  - **`ExpressionBuilder`/`ExpressionGroup` core feature: done** (`src/expression/{builder,group}.rs`,
+    exported via prelude). dart-petitparser's `ExpressionBuilder` (`primitive`/`group`/`wrapper`/
+    `prefix`/`postfix`/`left`/`right`/`optional` precedence-climbing API) — a real new abstraction,
+    not a one-off translation. Tested via `tests/expression_tests.rs` (49 tests, ported from dart's
+    own core-feature test `test/expression_test.dart` — *not* `dart-petitparser-examples`' simpler
+    `math_test.dart` — since dart's own test has zero dedicated `ExpressionGroup` unit tests and
+    instead exercises every feature, including two wrappers on one group, postfix, and the
+    `optional()` assert-failure case, entirely through the public `ExpressionBuilder` API).
+    `dart-petitparser-examples`' actual **math.dart example: done**
+    (`tests/example-grammars/math.rs`) — confirmed small once the builder/group machinery
+    existed: AST (`Expr::{Value,Variable,Application}`), `common.dart`'s constant/function
+    tables, and the `ExpressionBuilder<Expr>` wiring, plus all 11 portable `math_test.dart`
+    groups (skipped `linter`, no reflection-based linter equivalent). Notable adaptations:
+    - `Application`'s third field is a plain `fn(&[f64]) -> f64` rather than dart's
+      `Function`/`Function.apply(function, args)` dynamic dispatch — Rust has no runtime-variadic
+      apply, and `create_binding`'s switch on `arguments.length` only ever produces 1- or 2-arg
+      applications anyway, so a slice-taking function pointer covers every case dart's `functions1`/
+      `functions2` maps do, without needing separate 1-arg/2-arg closure types.
+    - Added an actual `Display for Expr` (`Value{v}`/`Variable{name}`/`Application{name}`,
+      mirroring dart's three `toString()` overrides) instead of leaving `Application`'s `name`
+      field unused — dart's test calls `ast.toString()` after every `verify()` (a trivial
+      "doesn't throw" check, since dart's `toString()` can't return null); ported as
+      `result.value.to_string().is_empty()` being false inside the shared `verify_with` helper,
+      which both exercises `Display` on every case and gives the otherwise clippy-flagged-dead
+      `name` field a real reason to exist.
+    - Dart's `verify(input, result, {variables = const {}})` named/defaulted parameter became two
+      functions instead of one — `verify(input, expected)` (the common no-variables case) and
+      `verify_with(input, expected, &HashMap<String, f64>)` — since Rust has no default arguments.
+    - Dart's `expect(() => verify('x', double.nan, variables: {}), throwsArgumentError)` (evaluating
+      an unbound variable throws) is its own `#[should_panic(expected = "Unknown variable: x")]`
+      test (`variable_unknown_panics`) rather than folded into `variable()`'s other (non-panicking)
+      assertions — `#[should_panic]` applies to the whole test function, so a mixed-outcome test
+      can't be expressed in one `#[gtest]` fn the way dart's single `test('variable', ...)` block
+      can mix a normal call and an `expect(() => ..., throwsArgumentError)` closure.
+    - One clippy false-positive: `verify("3.141", 3.141)` (a literal decimal-parsing test, ported
+      verbatim from dart) trips `clippy::approx_constant` purely because `3.141` is lexically close
+      to `PI` — scoped `#[allow(clippy::approx_constant)]` on `number()` rather than changing the
+      test value, since the literal is intentionally arbitrary, not a botched constant.
+    Several real bugs surfaced while writing `expression_tests.rs`'s ~1000
+    lines, found by checking every position/message against the real `dart` SDK (`dart test
+    test/expression_test.dart` and ad hoc scratch scripts) rather than hand-deriving them:
+    1. **`ExpressionBuilder::group()` silently discarded every registered operator.** It returned
+       an owned `ExpressionGroup<T>` cloned into `self.groups` *before* the caller had a chance to
+       call `.prefix()`/`.left()`/etc. on it — so every mutation landed on a throwaway snapshot,
+       and `build()` always folded over empty, no-op groups. Caught with a probe test
+       (`.left('+', ...)` registered, then `"1+2"` parsed as `1.0` instead of `3.0` — the `+` was
+       never recognized at all). Fixed by returning `&mut ExpressionGroup<T>` borrowed from
+       `self.groups.last_mut()` instead. Rode along: `ExpressionBuilder::build` changed from
+       `&mut self` to consuming `self` by value, since that's what let `group()`'s fix work
+       cleanly and also removed the `.clone()`s `build()` previously needed just to move `self
+       .groups`/`self.primitives` out from behind a `&mut self` borrow.
+    2. **`ExpressionBuilder::build()` returned the wrong value, leaking a dangling weak reference.**
+       After `self.loopback.set(parser)`, it returned `parser` directly instead of `self.loopback`.
+       Since `build(self)` consumes the whole builder — including `self.loopback`, the *only*
+       strong `Rc` keeping the shared `RefCell` alive — returning anything other than `loopback`
+       itself meant that `Rc` got dropped the instant `build()` returned. Every `SettableParserRef`
+       embedded in the tree (e.g. inside a `wrapper()`'s recursive sub-parser) instantly became
+       dangling, surfacing as `.expect("SettableParser owner dropped")` panics the moment anything
+       actually recursed (e.g. parsing `"(1 + 2)"` — non-recursive inputs like `"1+2+3"` never hit
+       it, which is why a quick sanity check across a few inputs, not just one, mattered). Fixed by
+       returning `self.loopback` itself (which already delegates to `parser` after `.set()`) —
+       behaviorally identical, but now the caller holds the strong owner for exactly as long as
+       they use the returned parser. Not the same class of bug as the `T: Clone` story elsewhere in
+       this doc — that one is about *value* reproduction; this one is about *parser object*
+       lifetime, a cost specific to choosing `Rc`/`Weak` over dart's GC.
+    3. **`choice_of`'s default failure-joiner didn't match dart's.** Checked dart's source directly:
+       `ChoiceParser`'s default `failureJoiner` is `selectLast` (always the failure of whichever
+       alternative was tried *last*, regardless of how far any other alternative actually got) —
+       confirmed by tracing why dart reports `'('` as failing with `'number expected'` at position
+       0 (not the seemingly-more-obvious position 1, where the paren-wrapper's own recursive
+       attempt actually bottoms out) and verifying against the real dart SDK. Our `choice!`
+       defaults to `SELECT_FARTHEST` instead — a deliberate, pre-existing, unrelated choice for the
+       rest of the library, not something to change globally. Fixed narrowly: the internal
+       `choice_of` (used only by `ExpressionBuilder`/`ExpressionGroup` to build dart's
+       `buildChoice`-equivalent) sets the joiner to `SELECT_LAST`, which always keeps the later
+       failure and so matches `selectLast`.
+    4. **`build_right`'s repetition shape didn't match `build_left`'s (or dart's).** `build_left`
+       correctly parses "term, then zero-or-more `(op, term)` pairs" (`seq2(inner, seq2(op,
+       inner).star())`), mirroring dart's `inner.plusSeparated(sep)`. `build_right` instead parsed
+       "zero-or-more `(term, op)` pairs, then one mandatory final term"
+       (`seq2(seq2(inner, op).star(), inner)`) — equivalent for fully-valid input, but with a
+       different backtracking boundary: a *greedy* `.star()` of `(term, op)` pairs has nothing to
+       give back to the mandatory trailing term once it's consumed everything, so a trailing
+       dangling operator (`"1 ^ 2 ^"`) or an exact-multiple-of-pairs input (`"ab"` against
+       `epsilon_with(())`-based right-recursion) caused a hard failure instead of gracefully
+       succeeding with whatever had already matched (dart backtracks the *whole* failed `(sep,
+       inner)` unit, never committing the dangling separator at all). Fixed by restructuring
+       `build_right` to the same "term, then `(op, term)*`" shape as `build_left`, with the fold
+       itself reversed (pop terms/ops from the end in lockstep) instead of the repetition shape.
+       Caught by two test failures (`pow_error`'s `"1 ^ 2 ^"` case and `builder_epsilon_right`),
+       both of which disappeared once the shape was fixed — no other tests regressed.
+  - **prolog** — done (`tests/example-grammars/prolog/`; see [porting-7.3.0.md](porting-7.3.0.md), step 1).
+  - **lisp** — done (`tests/example-grammars/lisp/`, from `v7.3.0`, 2026-12-22; all of
+    `test/lisp_test.dart` and the two `evalInteractive` tests from `test/bin/lisp_test.dart`).
+    Dart's `dynamic` values became a `Value` enum (`Null`, which is also the empty list, `Bool`,
+    `Number`, `String`, `Name`, `Cons`, `Quote`, `Function`). `Number` is dart's `num`: `Int(i64)`
+    or `Float(f64)`, ints wrap on overflow, `/` always gives a double, `%` is Euclidean, and
+    `1 == 1.0`. Names are interned in a thread-local set, so equal names are the same `Rc`, as
+    dart's `identical` test checks. A `Cons` holds `RefCell`s, for `car!` and `cdr!`. Evaluation
+    returns `Result<Value, LispError>`, with one variant per thing dart throws (`Parse`,
+    `Argument`, `State`, `Type` for dart's `TypeError`s and `NoSuchMethodError`s, and
+    `DivisionByZero`). Natives are plain `fn`s, except `print`, a closure over its `Printer`.
+    `NativeEnvironment`/`StandardEnvironment` are the functions `native_environment(_with)` and
+    `standard_environment`. Dart's `ref2(bracket, ..)` became three rules (`parens`, `brackets`,
+    `braces`) calling a free `bracket` function, so `atom_choice` and `list` share them as dart's
+    cached `ref2`s do, and the rule `string` is `string_value`, since it would hide the prelude's
+    `string()`. Environments live in a `Heap` (a `RefCell<Vec<Frame>>`) and an `Environment<'h>`
+    is a `Copy` handle, the heap and an `EnvId` index, so make a `Heap` first and pass it to
+    `native_environment(_with)`. A lambda keeps only its environment's `EnvId` and gets the heap
+    from the environment it's called in. Holding environments by `Rc` made every function bound in
+    the environment it was made in an `Rc` cycle (2026-12-23); now dropping the heap frees them all
+    (`dropping_the_heap_frees_functions`), but nothing is freed before that, so each call adds a
+    frame for the heap's lifetime. A list made circular with `car!`/`cdr!` still leaks. Not ported: the command line around
+    `evalInteractive` (no binary; see the decision at the end of this list) and the `hashCode`
+    check (`Value` isn't `Hash`). The linter test passes with only "Duplicate parser" left out, as
+    in dart.
+  - **dart** (the grammar, not this project) — done (`tests/example-grammars/dart.rs`, ~180
+    rules via `#[grammar]`, 81 tests ported from dart's own `test/dart_test.dart`). Every rule —
+    including leaf lexical tokens — is typed `impl Parser<()>` throughout, a deliberate departure
+    from pascal.rs's partial value-preservation: confirmed exhaustively that
+    `dart_test.dart`'s ~570 lines never inspect any extracted parse value, only call
+    `isSuccess(input)`/`isFailure(input)` (implicit end-of-input + no-exception checks), so a
+    full erasure design loses no test coverage while sidestepping type-juggling across ~100+
+    productions. **Erasure convention: every rule body ends in `.unit()`**,
+    unless it's a bare call to a rule that already returns `()`. A choice's
+    alternatives must share one type, so use `choice_unit!` if any of them isn't `()`, not `.unit()` on
+    each. A part of a sequence that ends in `.unit()` doesn't need its own. Use `.unit()` in place of
+    `.map(|_| ())` or `.constant(())` everywhere in this codebase, not just here: only `.unit()`
+    compares equal to another one over an equal delegate, and only it isn't a result to `UnusedResult`.
+    The `UnitConstant` lint (not in dart) reports `.constant(())`.
+    - Rust-keyword collision: dart's rule named `type` → `dart_type` (mirrors pascal's `type` →
+      `pascal_type`).
+    - `token_str`/`token_parser` (the free helper functions outside the `#[grammar]` module) have
+      only one code path here — unlike pascal.rs's keyword-vs-plain-literal branching
+      (`Rc<dyn Parser<String>>` return type, `is_keyword` check) — because checking dart's actual
+      `grammar.dart` source confirmed its own `token()` has no keyword/word-boundary guard at all
+      (unlike dart's *pascal* grammar, which does — verified by reading both upstream sources side
+      by side before deciding, rather than assuming one dart grammar's conventions apply to
+      another). Faithfully ported as the simpler one-path version; not an improvement over
+      upstream, a fidelity check.
+    - Two transcription bugs self-caught while writing (not found via tests, since this grammar
+      has no recursive-value assertions to catch them — caught by re-reading the freshly-written
+      code against dart's source): `import_directive()`'s show/hide clause
+      (`((show|hide) selector) identifier.plusSeparated(',')).optional()`) was initially written
+      as nonsense placeholder code, and was entirely *missing* from the sibling `export`
+      alternative (a 3-part `seq3` that needed widening to `seq4`); `factory_constructor_declaration()`
+      was missing its final `formalParameterList` part (`seq4` widened to `seq5`).
+  - **smalltalk** — done (`tests/example-grammars/smalltalk/{ast,mod}.rs`, ~60 rules via
+    `#[grammar]`, 29 test functions covering all 144 `verify(...)` cases from dart's
+    `test/smalltalk_test.dart` plus the `start`/full-method smoke test). Unlike dart.rs, this
+    grammar *does* build a real AST (smalltalk_test.dart's matchers inspect `.value`/`.name`/
+    `.receiver`/`.selector`/`.selectorType`/`.arguments`/etc.), so the value-erasure trick doesn't
+    apply here.
+    - **One grammar, not two.** dart keeps `SmalltalkGrammarDefinition` (pure recognizer) and
+      `SmalltalkParserDefinition extends ...` (AST-building override) as separate classes, then
+      `verify()` runs both per case. Since the AST-building `.map()` never changes success/failure
+      (only the returned value), a second, value-erased ~50-rule copy of the same grammar would
+      carry no test signal beyond what the AST-building version's success already implies — built
+      one grammar producing real AST values directly, and folded dart's "grammar" sub-test (just
+      checks parsing doesn't throw) into the "parser" sub-test's success check.
+    - **AST design**: a single recursive `Node` enum (`Literal`/`Variable`/`Assignment`/
+      `Message`/`Cascade`/`Array`/`Block`/`Return`) plus separate `Method`/`Pragma`/`Sequence`/
+      `Literal` types (`tests/example-grammars/smalltalk/ast.rs`) — a deliberate simplification of
+      dart's class-per-node-type hierarchy (`ValueNode`/`MessageNode`/`CascadeNode`/etc., all
+      `extends`/`with` mixins). Token bookkeeping (dart's `IsSurrounded.beforeToken/afterToken`,
+      `BlockNode.separators`, `CascadeNode.semicolons`, `HasStatements.periods`) and the
+      `Visitor`/`NodeCollector` machinery are both dropped — confirmed first that
+      `smalltalk_test.dart`'s matchers never inspect any of that (only the logical shape), and
+      that `NodeCollector.allNodes(ast)`'s one use (a non-empty check) is trivially true for any
+      parsed AST, so neither carries any test signal here. dart's `selectorType` is a getter
+      derived from the selector string and argument count at read time; ported as a constructor-
+      time computation (`selector_type_of`) instead of a separately-threaded flag.
+    - **Dynamic-list flattening sidestepped entirely.** dart's `buildUnary`/`buildBinary`/
+      `buildKeyword`/`addTo<T>` exist because petitparser's untyped combinators return raw nested
+      `List<dynamic>`s that have to be walked and filtered by runtime type at AST-construction
+      time. Our statically-typed `seqN`/`mapN` combinators already produce exact tuples — every
+      "message part" rule (`unary_message`/`binary_message`/`keyword_message`) returns a plain
+      `(String, Vec<Node>)` tuple directly, and `build_message`/`build_cascade`/`build_assignment`
+      (mirroring dart's `buildMessage`/`buildCascade`/`buildAssignment`) fold those tuples with no
+      flattening step at all.
+    - **`token(source, message)`'s dynamic dispatch became two statically-typed helpers.** dart's
+      single `token()` checks at runtime whether its argument is a `String` or a `Parser`
+      (`ArgumentError` otherwise — not ported, unreachable under static typing). Split into
+      `token_str` (literal punctuation/keywords, always erased to `()`, same shape as dart.rs's
+      helper of the same name) and `token_parser` (value-preserving generalization dart.rs never
+      needed, since dart.rs erases everything to `()` but smalltalk's AST needs real values out of
+      identifier/selector/number/string tokens).
+    - **Numbers computed directly, not string-built-then-reparsed.** dart's `buildNumber` parses a
+      *string* assembled from the matched span (`numberToken().value`) back through
+      `num.parse`/`int.parse`. Ported as direct `f64` computation while parsing instead (radix
+      integers via `i64::from_str_radix`, decimals via `"{int}.{frac}".parse()`) — same result, no
+      round trip. `exponent()` faithfully requires a literal `-` (ported as-is from dart's
+      `char('-').seq(decimalInteger)`), so a positive exponent like `3e4` isn't actually reachable
+      through this grammar — untested upstream too (no `dart_test.dart` case exercises it), left
+      as-is per the "port bugs faithfully" convention rather than silently fixing it.
+    - **`binary()` uses `one_of(...)`, not `pattern(...)`.** dart's binary-selector-character rule
+      is `anyOf(r'!%&*+,-/<=>?@\|~')` — an exact character *set* (`anyOf`, our `one_of`), not a
+      range-based char class. Using `pattern(...)` here instead would have been a real bug: that
+      literal char sequence contains `,-/` and `@\|`, which a range-aware `pattern()` parser could
+      misread as range syntax (comma-to-slash); `one_of`'s exact-set semantics sidestep that
+      entirely. Caught during design, before writing the rule, by checking dart's actual
+      `anyOf`-vs-`pattern`-equivalent call rather than assuming.
+    - **`statements()`'s leading/double/trailing-period handling, verified against the real dart
+      SDK before porting.** dart's `statements()` = `(expressionReturn|expression)
+      .starSeparated(periodToken.plus()).skip(after: periodToken.star())` handles double periods
+      (`"1 . . 2"` → two statements, via the separator itself being `periodToken.plus()`, which
+      greedily eats consecutive periods as one separator) and trailing periods (`"1 . 2 . 3 ."` →
+      three statements) but conspicuously has no leading-period handling of its own — that's
+      actually `sequence()`'s job (`temporaries().seq(periodToken().star()).seq(statements())`,
+      with the middle `.star()` eating any leading periods before `statements()` ever runs); all
+      of dart's `Statements*`/`Sequence*` test cases go through `grammar.sequence`, never bare
+      `grammar.statements`, which is what makes this division of labor not show up as a gap.
+      Resolved by writing a small scratch dart program against the real SDK
+      (`dart run bin/_scratch_check.dart`, using `resolve(production()).end()` — raw `ref0(...)`
+      output has no `.end()` until resolved) to confirm `". 1"`/`".1"`/`"1 . . 2"`/`"1 . 2 . 3 ."`
+      all actually succeed before committing to a design, rather than guessing from the source
+      alone. Ported as `choice!(expression_return(), expression()).star_sep(period_token().plus(),
+      Trailing::Allowed)` for `statements()` — our existing `Trailing::Allowed` (a deliberate
+      extension beyond dart, see `SeparatedList` above) turns out to exactly reproduce dart's
+      "trailing `periodToken.star()`" behavior for free, since allowing *one* occurrence of a
+      separator that is itself `.plus()`-greedy is equivalent to allowing *zero-or-more* trailing
+      periods.
+    - **One real bug, caught immediately by a dedicated test, not deduced in advance:**
+      `comment()` was first written as `seq3(char('"'), char('"').not().star(), char('"'))` —
+      `.not()` is zero-width (a lookahead that doesn't consume), so `.star()` over it never
+      advances position and panics on the "delegate succeeded without consuming" infinite-loop
+      guard. The fix is `.neg()` (`any().skip_left(self.not_with_message(...))` — consumes one
+      character *while* checking it isn't a quote), which is what dart's `char('"').neg().star()`
+      actually uses; `.not()` and `.neg()` look similar but are not interchangeable, and this
+      grammar is the first place in the codebase that needed `.neg()` for repetition rather than a
+      one-off guard.
+    - **`seq!` macro didn't work inside `#[grammar]` rule bodies that call other rules — fixed
+      since.** Tried `seq!(period_token().star(), pragmas(), ..., |closure|)` inside
+      `method_sequence()`; failed with `E0618` (`period_token`/`pragmas`/etc. resolved to their
+      `SettableParser<T>` *fields*, not function calls) because the `#[grammar]` macro's
+      `VisitMut` rule-name rewriter only walks parsed `Expr` nodes (`Expr::Call`, recursing into
+      its arguments) — a `seq!(...)` invocation is an opaque `Expr::Macro` at that point in
+      expansion, so the rewriter never saw the zero-arg rule calls inside its token stream to
+      rewrite them to `.borrow()`. Worked around at the time by using the explicit
+      `seq8(...).map8(...)` form instead, which *is* plain nested `Expr::Call`s the rewriter
+      walks normally. The underlying limitation is now fixed (see "Fixed: `seq!`/`choice!` now
+      work inside `#[grammar]` modules" in "What's Implemented"), and `method_sequence()` has
+      since been converted to `seq!(...)` with the `=>` arrow form, along with the rest of the
+      `pascal.rs`/`bibtex.rs`/`math.rs` sweep.
+  - **regexp** — done (`tests/example-grammars/regexp/`, from `v7.3.0`, 2026-12-22; all of
+    `test/regexp_test.dart`, with dart's 92-pattern NFA table converted by script). The parser is
+    a `#[grammar]` whose `start` uses `ExpressionBuilder`, as dart's does, and the rules dart's
+    tests build alone (`char_class`, `escape`, `range`) are `pub`. Dart's node classes became a
+    `Node` enum with `Rc` children, since the builder's callbacks get references. A `map` can't
+    fail, so the parser builds ranges and quantifications unchecked and `Node::from_string`
+    checks the tree afterwards, returning a `RegexpError` (`Parse`, `InvalidRange`,
+    `InvalidQuantification`, `Unsupported` for compiling `&`), where dart throws during the
+    parse; `Node::range` and `Node::quantification` are the checked constructors. The NFA keeps
+    its states in a `Vec` and links them by index, since dart's graph has cycles. Its transitions
+    are char ranges, not dart's one map entry per UTF-16 code unit: a complement covers every
+    `char` (dart's covers 0 to 0xFFFF) in a few entries instead of 1.1 million. Positions count
+    chars, not code units, so `.` matches an emoji. `RegexpPattern` is a trait with dart's
+    `match_as_prefix`/`all_matches` (Rust's `Pattern` is unstable); `match_as_prefix` panics on
+    a start past the end, where dart throws a `RangeError`. Dart's `_collectAcceptedCodePoints`
+    caches which states reach the end and can cache a wrong `false` through a cycle; ours
+    searches from each state.
+  - **markdown** — done (`tests/example-grammars/markdown/`, from `v7.3.0`, 2026-12-23; all of
+    `test/markdown/`, 111 tests). Dart's three grammar mixins are one `#[grammar]`, rules in dart's
+    order. Each node is a struct with dart's class name (`HeadingNode`), and the `BlockNode` and
+    `InlineNode` enums stand in for dart's sealed classes, with `From` for each node. Optional
+    and defaulted arguments are builders (`FencedCodeBlockNode::new(code).info("dart")`,
+    `ListItemNode::new(..).task(true).checked(false)`; not `is_task`, which clippy rejects for a
+    builder). `start`/`stop` are a `Span` whose `PartialEq` is always true and whose `Hash` does
+    nothing, so the nodes derive equality that ignores positions, as dart's hand-written `==` does;
+    set one with `.at(start, stop)`. Positions count chars. `MarkdownNode` has `span()` and
+    `accept(&mut dyn MarkdownVisitor<R>)`; visitor methods take `&mut self`, because the
+    highlighter collects spans as it walks. `Display` is dart's `toString`. Block rules return
+    `BlockNode` and inline rules `InlineNode`, so tests compare with `.into()`. Dart's
+    `_fencedCodeBlock(fence, ..)` is a free function that the two fence rules call with the rules it
+    uses, and `[newlineSequence, endOfInput()]` is `line_end(..)`. Dart has two `_combineInlines`,
+    the inline one keeping spans and the block one dropping them; both are ported. A blockquote
+    parses its lines again with a thread-local default grammar, as dart's does with
+    `defaultParser`, so its blocks' spans count from the blockquote's text, and the highlighter
+    misplaces them, as dart's does. The linter test passes with Info issues left out. Not ported:
+    dart's `web/` page.
+  - Decided: keep self-contained grammar+test examples (tabular-shaped) in
+    `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only
+    when something needs a real binary (lisp/prolog REPLs) or its own dependencies.
