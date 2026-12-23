@@ -23,7 +23,8 @@ mod tests {
 
     use googletest::prelude::*;
 
-    use super::environment::Environment;
+    use super::environment::{Environment, Heap};
+    use super::evaluator::eval_string;
     use super::native::native_environment;
     use super::parser::LispGrammar;
     use super::repl::eval_interactive;
@@ -87,13 +88,14 @@ mod tests {
         expect_that!(datum(&datum(&outer)), eq(&Value::string("inner")));
     }
 
-    fn standard() -> Rc<Environment> {
-        standard_environment(native_environment())
+    fn standard(heap: &Heap) -> Environment<'_> {
+        standard_environment(native_environment(heap))
     }
 
     #[gtest]
     fn environment_standard() {
-        let env = standard().create();
+        let heap = Heap::new();
+        let env = standard(&heap).create();
         expect_true!(env.owner().is_some());
         expect_that!(env.keys(), is_empty());
         expect_that!(env.owner().unwrap().keys(), not(is_empty()));
@@ -101,15 +103,17 @@ mod tests {
 
     #[gtest]
     fn environment_create() {
-        let env = standard().create();
+        let heap = Heap::new();
+        let env = standard(&heap).create();
         let sub = env.create();
-        expect_true!(Rc::ptr_eq(sub.owner().unwrap(), &env));
+        expect_that!(sub.owner().map(Environment::id), some(eq(env.id())));
         expect_that!(sub.keys(), is_empty());
     }
 
     #[gtest]
     fn environment_get_and_set() {
-        let root = Environment::new(None);
+        let heap = Heap::new();
+        let root = Environment::new(&heap, None);
         let key = Name::new("x");
         root.define(key.clone(), 123.into());
         expect_that!(root.get(&key), ok(eq(&Value::from(123))));
@@ -140,14 +144,41 @@ mod tests {
         );
     }
 
+    /// A function defined in the environment it was made in, and so bound in the environment it
+    /// keeps, is freed with the heap. When environments were held by `Rc`, that was a cycle.
+    #[gtest]
+    fn dropping_the_heap_frees_functions() {
+        let heap = Heap::new();
+        let env = standard(&heap).create();
+        let function = eval_string(
+            &LispGrammar::new(),
+            env,
+            "(define (f x) (* 2 x)) (define g (lambda () (f 1))) f",
+        )
+        .unwrap();
+        let weak = match &function {
+            Value::Function(function) => Rc::downgrade(function),
+            other => panic!("expected a function, got {other}"),
+        };
+        expect_that!(
+            eval_string(&LispGrammar::new(), env, "(g)"),
+            ok(eq(&Value::from(2)))
+        );
+        drop(function);
+        expect_true!(weak.upgrade().is_some());
+        drop(heap);
+        expect_true!(weak.upgrade().is_none());
+    }
+
     /// Runs `inputs` through the REPL and returns what it wrote to its output and error.
     fn run_interactive(inputs: &[&str]) -> (String, String) {
-        let env = standard().create();
+        let heap = Heap::new();
+        let env = standard(&heap).create();
         let input = inputs.join("\n");
         let (mut out, mut err) = (vec![], vec![]);
         eval_interactive(
             &LispGrammar::new(),
-            &env,
+            env,
             input.as_bytes(),
             &mut out,
             &mut err,

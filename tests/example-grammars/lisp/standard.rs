@@ -1,16 +1,14 @@
 //! Dart's `standard.dart`: a small library written in Lisp.
 
-use std::rc::Rc;
-
 use super::environment::Environment;
 use super::evaluator::eval_string;
 use super::parser::LispGrammar;
 
 /// An environment nested in `owner`, which should have the natives, with the standard library
 /// defined in it.
-pub fn standard_environment(owner: Rc<Environment>) -> Rc<Environment> {
-    let env = Environment::new(Some(owner));
-    eval_string(&LispGrammar::new(), &env, STANDARD_LIBRARY)
+pub fn standard_environment(owner: Environment<'_>) -> Environment<'_> {
+    let env = Environment::new(owner.heap(), Some(owner));
+    eval_string(&LispGrammar::new(), env, STANDARD_LIBRARY)
         .unwrap_or_else(|error| panic!("the standard library failed: {error}"));
     env
 }

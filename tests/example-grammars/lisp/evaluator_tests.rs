@@ -5,30 +5,32 @@ use std::rc::Rc;
 
 use googletest::prelude::*;
 
-use super::environment::Environment;
+use super::environment::{Environment, Heap};
 use super::evaluator::eval_string;
 use super::native::{native_environment, native_environment_with};
 use super::parser::LispGrammar;
 use super::standard::standard_environment;
 use super::value::{LispError, Name, Value};
 
-fn standard() -> Rc<Environment> {
-    standard_environment(native_environment())
+fn standard(heap: &Heap) -> Environment<'_> {
+    standard_environment(native_environment(heap))
 }
 
 /// Evaluates `source` in `env`.
-fn exec_in(source: &str, env: &Rc<Environment>) -> Value {
+fn exec_in(source: &str, env: Environment<'_>) -> Value {
     eval_string(&LispGrammar::new(), env, source)
         .unwrap_or_else(|e| panic!("expected {source:?} to evaluate, got {e:?}"))
 }
 
 /// Evaluates `source` in a new environment nested in the standard library, as dart's `exec` does.
 fn exec(source: &str) -> Value {
-    exec_in(source, &standard().create())
+    let heap = Heap::new();
+    exec_in(source, standard(&heap).create())
 }
 
 fn exec_err(source: &str) -> LispError {
-    match eval_string(&LispGrammar::new(), &standard().create(), source) {
+    let heap = Heap::new();
+    match eval_string(&LispGrammar::new(), standard(&heap).create(), source) {
         Ok(value) => panic!("expected {source:?} to fail, got {value}"),
         Err(error) => error,
     }
@@ -126,8 +128,9 @@ fn exec_printing(source: &str) -> (Value, String) {
         let buffer = buffer.clone();
         Rc::new(move |text: &str| buffer.borrow_mut().push_str(text))
     };
-    let env = standard_environment(native_environment_with(None, printer)).create();
-    let value = exec_in(source, &env);
+    let heap = Heap::new();
+    let env = standard_environment(native_environment_with(&heap, None, printer)).create();
+    let value = exec_in(source, env);
     let printed = buffer.borrow().clone();
     (value, printed)
 }
@@ -167,17 +170,19 @@ fn print_shows_values_as_dart_does() {
 
 #[gtest]
 fn set() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     env.define(Name::new("a"), Value::Null);
-    expect_that!(exec_in("(set! a 1)", &env), eq(&int(1)));
-    expect_that!(exec_in("(set! a (+ 1 2))", &env), eq(&int(3)));
-    expect_that!(exec_in("(set! a (+ 1 2)) (+ a 1)", &env), eq(&int(4)));
+    expect_that!(exec_in("(set! a 1)", env), eq(&int(1)));
+    expect_that!(exec_in("(set! a (+ 1 2))", env), eq(&int(3)));
+    expect_that!(exec_in("(set! a (+ 1 2)) (+ a 1)", env), eq(&int(4)));
 }
 
 #[gtest]
 fn set_undefined() {
-    let standard = standard();
-    let result = eval_string(&LispGrammar::new(), &standard.create(), "(set! a 1)");
+    let heap = Heap::new();
+    let standard = standard(&heap);
+    let result = eval_string(&LispGrammar::new(), standard.create(), "(set! a 1)");
     expect_that!(result, err(matches_pattern!(LispError::Argument(_))));
     expect_that!(
         standard.get(&Name::new("a")),
@@ -204,9 +209,10 @@ fn if_laziness() {
 
 #[gtest]
 fn while_form() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     env.define(Name::new("a"), int(0));
-    exec_in("(while (< a 3) (set! a (+ a 1)))", &env);
+    exec_in("(while (< a 3) (set! a (+ a 1)))", env);
     expect_that!(env.get(&Name::new("a")), ok(eq(&int(3))));
 }
 
@@ -244,11 +250,12 @@ fn and() {
 
 #[gtest]
 fn and_laziness() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     env.define(Name::new("a"), Value::Null);
-    exec_in("(and false (set! a true))", &env);
+    exec_in("(and false (set! a true))", env);
     expect_that!(env.get(&Name::new("a")), ok(eq(&Value::Null)));
-    exec_in("(and true (set! a true))", &env);
+    exec_in("(and true (set! a true))", env);
     expect_that!(env.get(&Name::new("a")), ok(eq(&Value::Bool(true))));
 }
 
@@ -259,11 +266,12 @@ fn or() {
 
 #[gtest]
 fn or_laziness() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     env.define(Name::new("a"), Value::Null);
-    exec_in("(or true (set! a true))", &env);
+    exec_in("(or true (set! a true))", env);
     expect_that!(env.get(&Name::new("a")), ok(eq(&Value::Null)));
-    exec_in("(or false (set! a true))", &env);
+    exec_in("(or false (set! a true))", env);
     expect_that!(env.get(&Name::new("a")), ok(eq(&Value::Bool(true))));
 }
 
@@ -554,42 +562,45 @@ fn library_for_each() {
 
 #[gtest]
 fn example_fibonacci() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     exec_in(
         "(define (fib n)
            (if (<= n 1)
              1
              (+ (fib (- n 1)) (fib (- n 2)))))",
-        &env,
+        env,
     );
     for (n, expected) in [1, 1, 2, 3, 5, 8].into_iter().enumerate() {
-        expect_that!(exec_in(&format!("(fib {n})"), &env), eq(&int(expected)));
+        expect_that!(exec_in(&format!("(fib {n})"), env), eq(&int(expected)));
     }
 }
 
 #[gtest]
 fn example_closure() {
-    let env = standard().create();
-    exec_in("(define (mul n) (lambda (x) (* n x)))", &env);
-    expect_that!(exec_in("((mul 2) 3)", &env), eq(&int(6)));
-    expect_that!(exec_in("((mul 3) 4)", &env), eq(&int(12)));
-    expect_that!(exec_in("((mul 4) 5)", &env), eq(&int(20)));
+    let heap = Heap::new();
+    let env = standard(&heap).create();
+    exec_in("(define (mul n) (lambda (x) (* n x)))", env);
+    expect_that!(exec_in("((mul 2) 3)", env), eq(&int(6)));
+    expect_that!(exec_in("((mul 3) 4)", env), eq(&int(12)));
+    expect_that!(exec_in("((mul 4) 5)", env), eq(&int(20)));
 }
 
 #[gtest]
 fn example_object() {
-    let env = standard().create();
+    let heap = Heap::new();
+    let env = standard(&heap).create();
     exec_in(
         "(define (counter start)
            (let ((count start))
              (lambda ()
                (set! count (+ count 1)))))",
-        &env,
+        env,
     );
-    exec_in("(define a (counter 10))", &env);
-    exec_in("(define b (counter 20))", &env);
+    exec_in("(define a (counter 10))", env);
+    exec_in("(define b (counter 20))", env);
     for expected in [11, 21, 12, 22, 13, 23] {
         let counter = if expected < 20 { "(a)" } else { "(b)" };
-        expect_that!(exec_in(counter, &env), eq(&int(expected)));
+        expect_that!(exec_in(counter, env), eq(&int(expected)));
     }
 }

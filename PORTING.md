@@ -3,12 +3,12 @@
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
 upstream fixes and features go in, in upstream order unless an item says otherwise.
 
-## Where we left off (2026-12-22)
+## Where we left off (2026-12-23)
 
-All 1049 tests pass on `main`. **On the local branch `lisp-example`** (not merged or pushed,
-waiting for Todd's review): the Lisp interpreter (81 tests) and the regexp engine (44 tests) from the
-examples at `v7.3.0`, one commit each (CLAUDE.md, "lisp" and "regexp"), and any further examples
-Claude ported overnight on 2026-12-22. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1175 tests pass on `main`, which has the Lisp interpreter and the regexp engine from the
+examples at `v7.3.0` (CLAUDE.md, "lisp" and "regexp"). Lisp environments now live in a `Heap`, so a
+function bound where it was made is no longer an `Rc` cycle (CLAUDE.md, "lisp").
+"Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.

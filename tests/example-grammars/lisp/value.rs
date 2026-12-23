@@ -13,7 +13,7 @@ use super::environment::Environment;
 
 /// A native function or a lambda, dart's `Lambda`. It gets the caller's environment and its
 /// arguments unevaluated, so a special form like `if` is an ordinary function.
-pub type Function = Rc<dyn Fn(&Rc<Environment>, &Value) -> Result<Value, LispError>>;
+pub type Function = Rc<dyn Fn(Environment<'_>, &Value) -> Result<Value, LispError>>;
 
 /// What Lisp code works with. Dart's evaluator uses `dynamic`; these are the types it can meet.
 /// `Null` is both dart's `null` and the empty list, as in dart.
@@ -53,7 +53,7 @@ impl Value {
     }
 
     pub fn function(
-        f: impl Fn(&Rc<Environment>, &Value) -> Result<Value, LispError> + 'static,
+        f: impl Fn(Environment<'_>, &Value) -> Result<Value, LispError> + 'static,
     ) -> Value {
         Value::Function(Rc::new(f))
     }

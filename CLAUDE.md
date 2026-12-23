@@ -362,7 +362,7 @@ hit the compiler error cold):
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
   `prolog/` and `lisp/` (interpreters: a `#[grammar]` parser, an evaluator and their tests) +
   `regexp/` (a regular expression parser and NFA engine)
-- 1174 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1175 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1243,8 +1243,13 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `standard_environment`. Dart's `ref2(bracket, ..)` became three rules (`parens`, `brackets`,
     `braces`) calling a free `bracket` function, so `atom_choice` and `list` share them as dart's
     cached `ref2`s do, and the rule `string` is `string_value`, since it would hide the prelude's
-    `string()`. A lambda keeps its environment, so an environment that binds a lambda made in it
-    is an `Rc` cycle and leaks; fine for an example. Not ported: the command line around
+    `string()`. Environments live in a `Heap` (a `RefCell<Vec<Frame>>`) and an `Environment<'h>`
+    is a `Copy` handle, the heap and an `EnvId` index, so make a `Heap` first and pass it to
+    `native_environment(_with)`. A lambda keeps only its environment's `EnvId` and gets the heap
+    from the environment it's called in. Holding environments by `Rc` made every function bound in
+    the environment it was made in an `Rc` cycle (2026-12-23); now dropping the heap frees them all
+    (`dropping_the_heap_frees_functions`), but nothing is freed before that, so each call adds a
+    frame for the heap's lifetime. A list made circular with `car!`/`cdr!` still leaks. Not ported: the command line around
     `evalInteractive` (no binary; see the decision at the end of this list) and the `hashCode`
     check (`Value` isn't `Hash`). The linter test passes with only "Duplicate parser" left out, as
     in dart.

@@ -3,30 +3,31 @@
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-use super::environment::Environment;
+use super::environment::{Environment, Heap};
 use super::evaluator::{eval, eval_arguments, eval_list};
 use super::value::{Cons, LispError, Name, Number, Value};
 
 type Result = std::result::Result<Value, LispError>;
 
 /// A primitive that needs no state of its own.
-type Native = fn(&Rc<Environment>, &Value) -> Result;
+type Native = fn(Environment<'_>, &Value) -> Result;
 
 /// Where `print` writes, dart's `Printer`.
 pub type Printer = Rc<dyn Fn(&str)>;
 
 /// An environment with the built-in forms and primitives, whose `print` writes a line to stdout,
 /// as dart's `print` does.
-pub fn native_environment() -> Rc<Environment> {
-    native_environment_with(None, Rc::new(|text| println!("{text}")))
+pub fn native_environment(heap: &Heap) -> Environment<'_> {
+    native_environment_with(heap, None, Rc::new(|text| println!("{text}")))
 }
 
-/// Dart's `NativeEnvironment(owner, printer)`.
-pub fn native_environment_with(
-    owner: Option<Rc<Environment>>,
+/// Dart's `NativeEnvironment(owner, printer)`, in `heap`.
+pub fn native_environment_with<'h>(
+    heap: &'h Heap,
+    owner: Option<Environment<'h>>,
     printer: Printer,
-) -> Rc<Environment> {
-    let env = Environment::new(owner);
+) -> Environment<'h> {
+    let env = Environment::new(heap, owner);
     let natives: &[(&str, Native)] = &[
         // basic functions
         ("define", define),
@@ -73,7 +74,7 @@ pub fn native_environment_with(
     env
 }
 
-fn define(env: &Rc<Environment>, args: &Value) -> Result {
+fn define(env: Environment<'_>, args: &Value) -> Result {
     match args.head()? {
         Value::Name(name) => return Ok(env.define(name, eval_list(env, &args.tail()?)?)),
         Value::Cons(head) => {
@@ -89,11 +90,14 @@ fn define(env: &Rc<Environment>, args: &Value) -> Result {
 
 /// Makes a function that binds `(names...)`, the head of `args`, to its evaluated arguments in a
 /// new environment nested in `env`, and then evaluates the rest of `args`.
-fn lambda(env: &Rc<Environment>, args: &Value) -> Result {
-    let lambda_env = env.clone();
+///
+/// The function keeps only `env`'s id, not a handle, which would borrow the heap that will hold
+/// the function. It finds the heap again through the environment it's called in.
+fn lambda(env: Environment<'_>, args: &Value) -> Result {
+    let lambda_env = env.id();
     let lambda_args = args.clone();
     Ok(Value::function(move |eval_env, eval_args| {
-        let inner = lambda_env.create();
+        let inner = Environment::at(eval_env.heap(), lambda_env).create();
         let mut names = lambda_args.head()?;
         let mut values = eval_arguments(eval_env, eval_args)?;
         while !names.is_null() && !values.is_null() {
@@ -101,26 +105,26 @@ fn lambda(env: &Rc<Environment>, args: &Value) -> Result {
             names = names.tail()?;
             values = values.tail()?;
         }
-        eval_list(&inner, &lambda_args.tail()?)
+        eval_list(inner, &lambda_args.tail()?)
     }))
 }
 
-fn quote(_: &Rc<Environment>, args: &Value) -> Result {
+fn quote(_: Environment<'_>, args: &Value) -> Result {
     args.head()
 }
 
-fn eval_native(env: &Rc<Environment>, args: &Value) -> Result {
-    eval(&env.create(), &eval(env, &args.head()?)?)
+fn eval_native(env: Environment<'_>, args: &Value) -> Result {
+    eval(env.create(), &eval(env, &args.head()?)?)
 }
 
-fn apply(env: &Rc<Environment>, args: &Value) -> Result {
+fn apply(env: Environment<'_>, args: &Value) -> Result {
     match eval(env, &args.head()?)? {
-        Value::Function(function) => function(&env.create(), &args.tail()?),
+        Value::Function(function) => function(env.create(), &args.tail()?),
         other => Err(LispError::Type(format!("{other} is not a function"))),
     }
 }
 
-fn let_native(env: &Rc<Environment>, args: &Value) -> Result {
+fn let_native(env: Environment<'_>, args: &Value) -> Result {
     let inner = env.create();
     let mut binding = args.head()?;
     while let Value::Cons(cell) = &binding {
@@ -137,16 +141,16 @@ fn let_native(env: &Rc<Environment>, args: &Value) -> Result {
         }
         binding = cell.tail()?;
     }
-    eval_list(&inner, &args.tail()?)
+    eval_list(inner, &args.tail()?)
 }
 
-fn set(env: &Rc<Environment>, args: &Value) -> Result {
+fn set(env: Environment<'_>, args: &Value) -> Result {
     let name = args.head()?.as_name()?;
     let value = eval(env, &args.tail()?.head()?)?;
     env.set(&name, value)
 }
 
-fn print(env: &Rc<Environment>, args: &Value, printer: &Printer) -> Result {
+fn print(env: Environment<'_>, args: &Value, printer: &Printer) -> Result {
     let mut buffer = String::new();
     let mut args = args.clone();
     while !args.is_null() {
@@ -157,7 +161,7 @@ fn print(env: &Rc<Environment>, args: &Value, printer: &Printer) -> Result {
     Ok(Value::Null)
 }
 
-fn if_native(env: &Rc<Environment>, args: &Value) -> Result {
+fn if_native(env: Environment<'_>, args: &Value) -> Result {
     let condition = eval(env, &args.head()?)?.as_bool()?;
     let rest = args.tail()?;
     if condition {
@@ -173,7 +177,7 @@ fn if_native(env: &Rc<Environment>, args: &Value) -> Result {
     Ok(Value::Null)
 }
 
-fn while_native(env: &Rc<Environment>, args: &Value) -> Result {
+fn while_native(env: Environment<'_>, args: &Value) -> Result {
     let condition = args.head()?;
     let body = args.tail()?;
     let mut result = Value::Null;
@@ -183,7 +187,7 @@ fn while_native(env: &Rc<Environment>, args: &Value) -> Result {
     Ok(result)
 }
 
-fn and(env: &Rc<Environment>, args: &Value) -> Result {
+fn and(env: Environment<'_>, args: &Value) -> Result {
     let mut args = args.clone();
     while !args.is_null() {
         if !eval(env, &args.head()?)?.as_bool()? {
@@ -194,7 +198,7 @@ fn and(env: &Rc<Environment>, args: &Value) -> Result {
     Ok(Value::Bool(true))
 }
 
-fn or(env: &Rc<Environment>, args: &Value) -> Result {
+fn or(env: Environment<'_>, args: &Value) -> Result {
     let mut args = args.clone();
     while !args.is_null() {
         if eval(env, &args.head()?)?.as_bool()? {
@@ -205,13 +209,13 @@ fn or(env: &Rc<Environment>, args: &Value) -> Result {
     Ok(Value::Bool(false))
 }
 
-fn not(env: &Rc<Environment>, args: &Value) -> Result {
+fn not(env: Environment<'_>, args: &Value) -> Result {
     Ok(Value::Bool(!eval(env, &args.head()?)?.as_bool()?))
 }
 
 /// Evaluates the first argument, then combines each later one into it with `op`.
 fn fold(
-    env: &Rc<Environment>,
+    env: Environment<'_>,
     args: &Value,
     op: fn(Number, Number) -> std::result::Result<Number, LispError>,
 ) -> Result {
@@ -224,72 +228,72 @@ fn fold(
     Ok(Value::Number(value))
 }
 
-fn plus(env: &Rc<Environment>, args: &Value) -> Result {
+fn plus(env: Environment<'_>, args: &Value) -> Result {
     fold(env, args, |a, b| Ok(a.add(b)))
 }
 
 /// With one argument, negates it.
-fn minus(env: &Rc<Environment>, args: &Value) -> Result {
+fn minus(env: Environment<'_>, args: &Value) -> Result {
     if args.tail()?.is_null() {
         return Ok(Value::Number(eval(env, &args.head()?)?.as_number()?.neg()));
     }
     fold(env, args, |a, b| Ok(a.sub(b)))
 }
 
-fn multiply(env: &Rc<Environment>, args: &Value) -> Result {
+fn multiply(env: Environment<'_>, args: &Value) -> Result {
     fold(env, args, |a, b| Ok(a.mul(b)))
 }
 
-fn divide(env: &Rc<Environment>, args: &Value) -> Result {
+fn divide(env: Environment<'_>, args: &Value) -> Result {
     fold(env, args, |a, b| Ok(a.div(b)))
 }
 
-fn modulo(env: &Rc<Environment>, args: &Value) -> Result {
+fn modulo(env: Environment<'_>, args: &Value) -> Result {
     fold(env, args, Number::rem)
 }
 
 /// Compares the first two arguments' values.
-fn compare(env: &Rc<Environment>, args: &Value) -> std::result::Result<Ordering, LispError> {
+fn compare(env: Environment<'_>, args: &Value) -> std::result::Result<Ordering, LispError> {
     let a = eval(env, &args.head()?)?;
     let b = eval(env, &args.tail()?.head()?)?;
     a.compare(&b)
 }
 
-fn smaller(env: &Rc<Environment>, args: &Value) -> Result {
+fn smaller(env: Environment<'_>, args: &Value) -> Result {
     Ok(Value::Bool(compare(env, args)?.is_lt()))
 }
 
-fn smaller_or_equal(env: &Rc<Environment>, args: &Value) -> Result {
+fn smaller_or_equal(env: Environment<'_>, args: &Value) -> Result {
     Ok(Value::Bool(compare(env, args)?.is_le()))
 }
 
-fn larger(env: &Rc<Environment>, args: &Value) -> Result {
+fn larger(env: Environment<'_>, args: &Value) -> Result {
     Ok(Value::Bool(compare(env, args)?.is_gt()))
 }
 
-fn larger_or_equal(env: &Rc<Environment>, args: &Value) -> Result {
+fn larger_or_equal(env: Environment<'_>, args: &Value) -> Result {
     Ok(Value::Bool(compare(env, args)?.is_ge()))
 }
 
-fn equal(env: &Rc<Environment>, args: &Value) -> Result {
+fn equal(env: Environment<'_>, args: &Value) -> Result {
     let a = eval(env, &args.head()?)?;
     let b = eval(env, &args.tail()?.head()?)?;
     Ok(Value::Bool(a == b))
 }
 
-fn not_equal(env: &Rc<Environment>, args: &Value) -> Result {
+fn not_equal(env: Environment<'_>, args: &Value) -> Result {
     let a = eval(env, &args.head()?)?;
     let b = eval(env, &args.tail()?.head()?)?;
     Ok(Value::Bool(a != b))
 }
 
-fn cons(env: &Rc<Environment>, args: &Value) -> Result {
+fn cons(env: Environment<'_>, args: &Value) -> Result {
     let head = eval(env, &args.head()?)?;
     let tail = eval(env, &args.tail()?.head()?)?;
     Ok(Value::Cons(Cons::new(head, tail)))
 }
 
-fn car(env: &Rc<Environment>, args: &Value) -> Result {
+fn car(env: Environment<'_>, args: &Value) -> Result {
     match eval(env, &args.head()?)? {
         Value::Cons(cons) => Ok(cons.head()),
         _ => Ok(Value::Null),
@@ -297,7 +301,7 @@ fn car(env: &Rc<Environment>, args: &Value) -> Result {
 }
 
 /// Sets the car of the first argument's value, if it's a pair, and returns that value.
-fn car_set(env: &Rc<Environment>, args: &Value) -> Result {
+fn car_set(env: Environment<'_>, args: &Value) -> Result {
     let value = eval(env, &args.head()?)?;
     if let Value::Cons(cons) = &value {
         cons.set_car(eval(env, &args.tail()?.head()?)?);
@@ -305,14 +309,14 @@ fn car_set(env: &Rc<Environment>, args: &Value) -> Result {
     Ok(value)
 }
 
-fn cdr(env: &Rc<Environment>, args: &Value) -> Result {
+fn cdr(env: Environment<'_>, args: &Value) -> Result {
     match eval(env, &args.head()?)? {
         Value::Cons(cons) => Ok(cons.cdr()),
         _ => Ok(Value::Null),
     }
 }
 
-fn cdr_set(env: &Rc<Environment>, args: &Value) -> Result {
+fn cdr_set(env: Environment<'_>, args: &Value) -> Result {
     let value = eval(env, &args.head()?)?;
     if let Value::Cons(cons) = &value {
         cons.set_cdr(eval(env, &args.tail()?.head()?)?);

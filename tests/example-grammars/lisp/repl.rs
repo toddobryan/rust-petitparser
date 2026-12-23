@@ -2,7 +2,6 @@
 //! since the examples here are tests, not binaries.
 
 use std::io::{self, BufRead, Write};
-use std::rc::Rc;
 
 use rust_petitparser::prelude::*;
 
@@ -14,7 +13,7 @@ use super::value::{LispError, Value};
 /// `error`, and a `>> ` prompt before each line.
 pub fn eval_interactive(
     parser: &impl Parser<Vec<Value>>,
-    env: &Rc<Environment>,
+    env: Environment<'_>,
     input: impl BufRead,
     output: &mut impl Write,
     error: &mut impl Write,
