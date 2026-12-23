@@ -174,9 +174,7 @@ impl<T: Debug + 'static> Indent<T> {
     ) -> impl Parser<R> + use<T, R, P> {
         // When `parser` fails, restore the indentation, then fail; `SELECT_FIRST` reports
         // `parser`'s failure, not this one's.
-        let restore = failure()
-            .skip_left(self.decrease.clone())
-            .map(|()| -> R { unreachable!("failure() never succeeds") });
+        let restore = failure::<R>().skip_left(self.decrease.clone());
         let alternatives: Vec<Rc<dyn Parser<R>>> = vec![Rc::new(parser), Rc::new(restore)];
         ChoiceParser::new(alternatives)
             .with_joiner(SELECT_FIRST)

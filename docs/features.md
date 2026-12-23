@@ -117,7 +117,13 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   expected"` and `"abc" expected`). The exceptions are deliberate: the character parsers' `expected
   X, but found 'c'` and `expected X, but reached end of input`, and `Indent`'s "expected
   indentation". Copy dart's wording for any new default.
-- `epsilon()`, `epsilon_with(T)`, `success(T)`, `failure()`, `failure_with_message(String)`
+- `epsilon()`, `epsilon_with(T)`, `success(T)`, `failure()`, `failure_with_message(String)`,
+  `failure_unit()`. `FailureParser<T>` fails as a parser of any `T`, as dart's `failure<R>()` does
+  (since 2026-12-23; it was `()` only). `T` comes from where it's used, such as the other
+  alternatives of a `choice!`. Rust has no default type parameters on functions, so where nothing
+  fixes it, as in a test, use `failure_unit()`, which is `failure::<()>()`, or
+  `failure_with_message::<()>(..)`. Not a non-generic struct implementing `Parser<T>` for every
+  `T`: that would make `failure().map(..)` and every other `ParserExt` call ambiguous.
 - `position()` — returns current position as `usize` without consuming
 - `SettableParser<T>` / `SettableParserRef<T>` for recursive grammars (cycle-free).
   `SettableParser::undefined()` / `undefined_with_message(String)` — gracefully fails

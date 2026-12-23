@@ -349,7 +349,7 @@ fn always_succeeds_for_parsers_without_a_delegate() {
     expect_can_fail(string("a"), "b");
     expect_can_fail(digit().plus_string(), "a");
     expect_can_fail(eof(), "a");
-    expect_can_fail(failure(), "a");
+    expect_can_fail(failure_unit(), "a");
 }
 
 #[gtest]

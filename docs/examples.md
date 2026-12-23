@@ -387,8 +387,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
       `Json` is an enum; objects are an `IndexMap`, keeping Dart's `Map` order and its "last
       value wins" for a repeated key; numbers are all `f64`. `value` ends with
       `failure("value expected")` and needs `.with_joiner(SELECT_LAST)` to report it, since our
-      choices default to the farthest failure. Our `failure()` gives only `()`, where Dart's
-      `failure<R>()` takes the value type, so it's `.map(|_| Json::Null)`. String pieces are UTF-16
+      choices default to the farthest failure. String pieces are UTF-16
       code units, decoded once the string is complete: Dart's strings are UTF-16, so
       `"\uD83D\uDE00"` joins into one emoji there, and a lone half becomes U+FFFD here.
       `parse_json` returns a `Result` where Dart throws.

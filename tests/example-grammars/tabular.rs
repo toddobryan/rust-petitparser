@@ -68,7 +68,7 @@ impl TabularDefinition {
 
     pub fn tsv() -> Self {
         TabularDefinition {
-            quote: Rc::new(failure().map(|_| String::new())),
+            quote: Rc::new(failure()),
             escape: Rc::new(seq!(char('\\'), any() => |_, value| match value {
                 't' => "\t".to_string(),
                 'n' => "\n".to_string(),

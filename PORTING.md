@@ -2,7 +2,7 @@
 
 ## Where we left off (2026-12-23)
 
-All 1562 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
+All 1565 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
 own code then, and what we left out ("Not in this plan") are in
 [docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, and the
 linter's messages print `kind()` now ([docs/linter.md](docs/linter.md)).
@@ -13,9 +13,9 @@ rewritten), then Dart and Pascal, which now build ASTs. `git diff
 --stat ca5b73a v7.3.0 -- lib test` in the examples clone lists what changed. Lisp, regexp,
 markdown and python are already at `v7.3.0`.
 
-A small gap with Dart that the JSON port found, for Todd to decide: `failure()` produces only `()`
-where Dart's `failure<R>()` takes the value type. (The other one, `end()`'s and `string()`'s
-capitalized messages, is fixed: they're Dart's now.)
+The JSON port found two small gaps with Dart, both fixed: `end()`'s and `string()`'s messages are
+Dart's now, and `failure()` takes its value type from where it's used, as Dart's `failure<R>()`
+does ([docs/features.md](docs/features.md)).
 
 Replace this section at the end of each session.
 

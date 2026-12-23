@@ -256,27 +256,45 @@ fn success_as_choice_fallback() {
 
 #[gtest]
 fn failure_always_fails() {
-    assert_failure!(failure(), "abc", "unable to parse", 0);
+    assert_failure!(failure_unit(), "abc", "unable to parse", 0);
 }
 
 #[gtest]
 fn failure_fails_on_empty_input() {
-    assert_failure!(failure(), "", "unable to parse", 0);
+    assert_failure!(failure_unit(), "", "unable to parse", 0);
 }
 
 #[gtest]
 fn failure_with_message_uses_given_message() {
     assert_failure!(
-        failure_with_message("no match here".to_string()),
+        failure_with_message::<()>("no match here".to_string()),
         "abc",
         "no match here",
         0
     );
 }
 
+// Ours: dart's `failure<R>()` takes its value type from where it's used, and so does ours.
+#[gtest]
+fn failure_takes_its_value_type_from_a_choice() {
+    let p = choice!(
+        char('a'),
+        failure_with_message("letter a expected".to_string())
+    )
+    .with_joiner(SELECT_LAST);
+    assert_success!(p, "a", 'a', 1);
+    assert_failure!(p, "b", "letter a expected", 0);
+}
+
+#[gtest]
+fn failure_of_any_value_type() {
+    assert_failure!(failure::<String>(), "abc", "unable to parse", 0);
+    assert_failure!(failure::<Vec<char>>(), "", "unable to parse", 0);
+}
+
 #[gtest]
 fn failure_with_message_preserves_position() {
-    let p = seq2(char('a'), failure_with_message("stop".to_string()));
+    let p = seq2(char('a'), failure_with_message::<()>("stop".to_string()));
     assert_failure!(p, "abc", "stop", 1);
 }
 

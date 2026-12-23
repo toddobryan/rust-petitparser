@@ -57,8 +57,7 @@ mod json_definition {
             true_token().map(Json::Bool),
             false_token().map(Json::Bool),
             null_token().constant(Json::Null),
-            // Ours produces only `()`, where Dart's `failure<R>()` takes the value type.
-            failure_with_message("value expected".to_string()).map(|_| Json::Null),
+            failure_with_message("value expected".to_string()),
         )
         .with_joiner(SELECT_LAST)
     }

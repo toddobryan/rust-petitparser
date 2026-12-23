@@ -663,7 +663,7 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
 
 #[gtest]
 fn star_lazy_with_non_consuming_delegate_should_panic() {
-    let p = epsilon().star_lazy(failure());
+    let p = epsilon().star_lazy(failure_unit());
     let orig = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
 
@@ -688,7 +688,7 @@ fn star_lazy_with_non_consuming_delegate_should_panic() {
 
 #[gtest]
 fn plus_lazy_with_non_consuming_delegate_should_panic() {
-    let p = epsilon().plus_lazy(failure());
+    let p = epsilon().plus_lazy(failure_unit());
     let orig = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
 
@@ -844,7 +844,7 @@ fn greedy_limit_can_have_any_value_type() {
 
 #[gtest]
 fn star_greedy_with_non_consuming_delegate_should_panic() {
-    let p = epsilon().star_greedy(failure());
+    let p = epsilon().star_greedy(failure_unit());
     let orig = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
 
@@ -869,7 +869,7 @@ fn star_greedy_with_non_consuming_delegate_should_panic() {
 
 #[gtest]
 fn plus_greedy_with_non_consuming_delegate_should_panic() {
-    let p = epsilon().plus_greedy(failure());
+    let p = epsilon().plus_greedy(failure_unit());
     let orig = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
 

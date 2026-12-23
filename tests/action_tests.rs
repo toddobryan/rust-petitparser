@@ -573,6 +573,6 @@ fn flat_map_degenerate_cases() {
     let p = success(42).flat_map::<_, char>(|n| char((b'0' + *n as u8) as char));
     assert_success!(p, "Z", 'Z', 1);
 
-    let p = failure_with_message("oops".to_string()).flat_map(|_| char('x'));
+    let p = failure_with_message::<()>("oops".to_string()).flat_map(|_| char('x'));
     assert_failure!(p, "x", "oops", 0);
 }

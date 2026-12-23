@@ -415,10 +415,19 @@ mod tests {
             eof_with_message("b".to_string())
         ));
         assert!(!equal(
-            failure_with_message("a".to_string()),
-            failure_with_message("b".to_string())
+            failure_with_message::<()>("a".to_string()),
+            failure_with_message::<()>("b".to_string())
         ));
         assert!(!equal(char('*').labeled("a"), char('*').labeled("b")));
+    }
+
+    #[test]
+    fn failure_unit_is_failure_of_unit() {
+        assert!(equal(failure::<()>(), failure_unit()));
+        assert!(equal(
+            failure_with_message::<char>("a".to_string()),
+            failure_with_message::<char>("a".to_string())
+        ));
     }
 
     #[test]
