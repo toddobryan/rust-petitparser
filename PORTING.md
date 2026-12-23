@@ -40,3 +40,25 @@ Replace this section at the end of each session.
     `max: Some(1)` or `Trailing`.
   - Wait until the port is done: dart still has both functions in 7.3.0, and matching it keeps the
     remaining analyzer commits easy to port. If it works well here, propose it upstream.
+
+- [ ] Print `kind()`, not the parser's `Debug`, in the linter's messages
+  - `format_iterable` (`src/reflection/formatting.rs`) and the `{:?}` in the rules' messages
+    (`src/reflection/linter_rules.rs`) print whole subtrees: 1.9 GB of messages from "Duplicate
+    parser" on the Python grammar (docs/linter.md). Dart prints each parser's `toString()`, its
+    class name and settings. Check the timings again afterwards.
+
+- [ ] Make "Duplicate parser" group parsers before comparing them
+  - Do it after the item above, and measure first: it compares every parser with every other, as
+    dart's does (688 ms in dart on 1230 parsers), but the messages were most of its time.
+  - Group once per linter run, not once per `run` call: a lazily built field on `Analyzer`, such as
+    `duplicate_classes: OnceCell<HashMap<PtrKey, usize>>` (each class's first member → its size),
+    so `run` becomes a lookup.
+  - Bucket by a key that equal parsers always share: the kind's `discriminant` and child count,
+    for the parser and its children, plus `&str` fields such as `literal` and `label`. Don't hash
+    `ParserKind` or its `Debug` string: `NeverEq`, `CharKind` and custom kinds don't hash
+    consistently with `==`.
+  - Skip `NeverEq` kinds (`Map`, `Constant`, `Epsilon`, `Success`, `Continuation`, `Optional` with
+    `otherwise`): they equal only themselves, so they can't have a duplicate.
+  - Within a bucket, compare each parser with one member of each class found so far.
+  - Use `ptr()`/`identity()` for keys, never `Rc::as_ptr`. Build the classes in `analyzer.parsers`
+    order, so the issues match the current rule's exactly; check that on every example grammar.
