@@ -1,6 +1,6 @@
 use googletest::prelude::*;
-use rust_petitparser::assert_success;
 use rust_petitparser::prelude::*;
+use rust_petitparser::{assert_failure, assert_success};
 use std::rc::Rc;
 
 #[derive(Debug)]
@@ -140,6 +140,31 @@ fn row(fields: &[&str]) -> Vec<String> {
     fields.iter().map(|s| s.to_string()).collect()
 }
 
+/// The non-Info issues, as Dart's `linter` reports by default, in the grammar `definition`
+/// builds: Dart lints `build()`'s result, which here is `start()`, since the definition's own
+/// children are only its four settings.
+fn lint(definition: TabularDefinition) -> Vec<String> {
+    let rules: Vec<&dyn LinterRule> = ALL_LINTER_RULES
+        .iter()
+        .copied()
+        .filter(|rule| rule.severity() != LinterType::Info)
+        .collect();
+    linter(Rc::new(definition.start()), &rules)
+        .into_iter()
+        .map(|issue| format!("{}: {}", issue.title, issue.description))
+        .collect()
+}
+
+#[gtest]
+fn csv_linter_reports_nothing() {
+    expect_that!(lint(TabularDefinition::csv()), is_empty());
+}
+
+#[gtest]
+fn tsv_linter_reports_nothing() {
+    expect_that!(lint(TabularDefinition::tsv()), is_empty());
+}
+
 #[gtest]
 fn csv_basic_string() {
     let p = TabularDefinition::csv();
@@ -176,6 +201,7 @@ fn csv_quoted_string() {
 #[gtest]
 fn csv_fields() {
     let p = TabularDefinition::csv();
+    assert_success!(p, "a", &vec![row(&["a"])], 1);
     assert_success!(p, "a,b", &vec![row(&["a", "b"])], 3);
     assert_success!(p, "a,b,c", &vec![row(&["a", "b", "c"])], 5);
 }
@@ -191,6 +217,7 @@ fn csv_fields_empty() {
 #[gtest]
 fn csv_lines() {
     let p = TabularDefinition::csv();
+    assert_success!(p, "a", &vec![row(&["a"])], 1);
     assert_success!(p, "a\nb", &vec![row(&["a"]), row(&["b"])], 3);
     assert_success!(
         p,
@@ -200,6 +227,13 @@ fn csv_lines() {
     );
     assert_success!(p, "\n", &vec![row(&[""]), row(&[""])], 1);
     assert_success!(p, "\n\n", &vec![row(&[""]), row(&[""]), row(&[""])], 2);
+}
+
+#[gtest]
+fn csv_failures() {
+    let p = TabularDefinition::csv();
+    assert_failure!(p, "\"abc\"xyz", "Expected end of input", 5);
+    assert_failure!(p, "\"a\"b\"c\"", "Expected end of input", 3);
 }
 
 #[gtest]
@@ -222,6 +256,7 @@ fn tsv_escaped_string() {
 #[gtest]
 fn tsv_fields() {
     let p = TabularDefinition::tsv();
+    assert_success!(p, "a", &vec![row(&["a"])], 1);
     assert_success!(p, "a\tb", &vec![row(&["a", "b"])], 3);
     assert_success!(p, "a\tb\tc", &vec![row(&["a", "b", "c"])], 5);
 }
@@ -237,6 +272,7 @@ fn tsv_fields_empty() {
 #[gtest]
 fn tsv_lines() {
     let p = TabularDefinition::tsv();
+    assert_success!(p, "a", &vec![row(&["a"])], 1);
     assert_success!(p, "a\nb", &vec![row(&["a"]), row(&["b"])], 3);
     assert_success!(
         p,

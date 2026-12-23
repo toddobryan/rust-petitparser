@@ -106,41 +106,35 @@ fn create_binding(name: String, args: Vec<Expr>) -> Expr {
 pub fn math_parser() -> impl Parser<Expr> {
     let mut builder: ExpressionBuilder<Expr> = ExpressionBuilder::new();
 
+    // Numbers
     builder.primitive(
-        seq!(
+        seq3(
             digit().plus(),
-            seq!(char('.'), digit().plus()).opt(),
-            seq!(pattern("eE"), pattern("+-").opt(), digit().plus()).opt(),
+            seq2(char('.'), digit().plus()).opt(),
+            seq3(pattern("eE"), any_of("+-").opt(), digit().plus()).opt(),
         )
         .input_with_message("number expected".to_string())
         .trim()
         .map(|s: String| Expr::Value(s.parse::<f64>().unwrap())),
     );
+    // Constants, variables and functions
     let recursive = builder.loopback.borrow();
     builder.primitive(seq!(
-        seq!(letter(), word().star())
+        seq2(letter(), word().star_string())
             .input_with_message("name expected".to_string())
             .trim(),
-        seq!(
-            char('(').trim(),
-            recursive.star_sep(char(',').trim(), Trailing::Disallowed),
-            char(')').trim(),
-            => |_, args, _| args,
-        )
-        .opt_with(Vec::new()),
+        recursive
+            .star_sep(char(',').trim(), Trailing::Disallowed)
+            .skip(char('(').trim(), char(')').trim())
+            .opt_with(Vec::new()),
         => create_binding,
     ));
 
+    // Parentheses (highest precedence wrapper)
     builder.wrapper(char('(').trim(), char(')').trim(), |_, value, _| value);
 
-    {
-        let group = builder.group();
-        group.prefix(char('+').trim(), |_, a: &Expr| a.clone());
-        group.prefix(char('-').trim(), |_, a: &Expr| {
-            Expr::Application("-".to_string(), vec![a.clone()], |args| -args[0])
-        });
-    }
-
+    // Exponentiation (right-associative). Since v7.3.0 it binds tighter than the prefix
+    // operators below, so `-2 ^ 2` is `-(2 ^ 2)`.
     builder
         .group()
         .right(char('^').trim(), |a: &Expr, _, b: &Expr| {
@@ -149,6 +143,16 @@ pub fn math_parser() -> impl Parser<Expr> {
             })
         });
 
+    // Unary prefix operators (+, -)
+    {
+        let group = builder.group();
+        group.prefix(char('+').trim(), |_, a: &Expr| a.clone());
+        group.prefix(char('-').trim(), |_, a: &Expr| {
+            Expr::Application("-".to_string(), vec![a.clone()], |args| -args[0])
+        });
+    }
+
+    // Multiplicative operators (*, /, left-associative)
     {
         let group = builder.group();
         group.left(char('*').trim(), |a: &Expr, _, b: &Expr| {
@@ -163,6 +167,7 @@ pub fn math_parser() -> impl Parser<Expr> {
         });
     }
 
+    // Additive operators (+, -, left-associative)
     {
         let group = builder.group();
         group.left(char('+').trim(), |a: &Expr, _, b: &Expr| {
@@ -181,6 +186,21 @@ pub fn math_parser() -> impl Parser<Expr> {
 }
 
 // --- math_test.dart ---
+
+#[gtest]
+fn linter_reports_nothing() {
+    // Dart runs its linter with its info rules left out, as `linter` does by default there.
+    let rules: Vec<&dyn LinterRule> = ALL_LINTER_RULES
+        .iter()
+        .copied()
+        .filter(|rule| rule.severity() != LinterType::Info)
+        .collect();
+    let issues: Vec<String> = linter(std::rc::Rc::new(math_parser()), &rules)
+        .into_iter()
+        .map(|issue| format!("{}: {}", issue.title, issue.description))
+        .collect();
+    expect_that!(issues, is_empty());
+}
 
 fn verify_with(input: &str, expected: f64, variables: &HashMap<String, f64>) {
     let parser = math_parser();
@@ -264,18 +284,83 @@ fn functions_two_args() {
     verify("pow(2, 3)", 8.0);
 }
 
+// Dart throws an `ArgumentError` from inside the parse; ours panics.
+#[gtest]
+fn unknown_functions_panic() {
+    for input in ["unknown(1)", "unknown(1, 2)", "foo(1, 2, 3)"] {
+        let parsed = std::panic::catch_unwind(|| math_parser().parse(input).is_ok());
+        expect_true!(parsed.is_err(), "{input:?}");
+    }
+}
+
 #[gtest]
 fn prefix() {
     verify("+2", 2.0);
     verify("-pi", -std::f64::consts::PI);
 }
 
+fn vars(entries: &[(&str, f64)]) -> HashMap<String, f64> {
+    entries.iter().map(|(k, v)| (k.to_string(), *v)).collect()
+}
+
 #[gtest]
 fn power() {
-    verify("2 ^ 3", 8.0);
-    verify("2 ^ -3", 0.125);
-    verify("-2 ^ 3", -8.0);
-    verify("-2 ^ -3", -0.125);
+    for (input, expected) in [
+        ("2 ^ 3", 8.0),
+        ("2 ^ 2", 4.0),
+        ("2 ^ 0", 1.0),
+        ("2 ^ (-3)", 0.125),
+        ("2 ^ -3", 0.125),
+        ("2 ^ +3", 8.0),
+        ("2 ^ --3", 8.0),
+        ("-2 ^ 2", -4.0),
+        ("(-2) ^ 2", 4.0),
+        ("-2 ^ 3", -8.0),
+        ("(-2) ^ 3", -8.0),
+        ("-2 ^ (-3)", -0.125),
+        ("-2 ^ -3", -0.125),
+        ("-(2 ^ 2)", -4.0),
+        ("2 ^ 2 ^ 3", 256.0),
+        ("-2 ^ 2 ^ 3", -256.0),
+        ("2 ^ -2 ^ 3", 2.0_f64.powf(-8.0)),
+        ("-2 ^ -2 ^ 3", -(2.0_f64.powf(-8.0))),
+    ] {
+        verify(input, expected);
+    }
+    let x = vars(&[("x", 4.0)]);
+    verify_with("-x ^ 2", -16.0, &x);
+    verify_with("(-x) ^ 2", 16.0, &x);
+    verify_with("-(x ^ 2)", -16.0, &x);
+    verify_with("+x ^ 2", 16.0, &x);
+    verify_with("e ^ - x ^ 2", (-4.0_f64).exp(), &vars(&[("x", 2.0)]));
+    verify_with(
+        "e ^ -(x ^ 2 + y ^ 2)",
+        (-5.0_f64).exp(),
+        &vars(&[("x", 1.0), ("y", 2.0)]),
+    );
+}
+
+#[gtest]
+fn power_binds_tighter_than_negation() {
+    let ast = math_parser().parse("e ^ - x ^ 2").unwrap().value;
+    let Expr::Application(name, args, _) = &ast else {
+        panic!("expected an application, got {ast:?}");
+    };
+    expect_that!(name, eq("^"));
+    assert_that!(args.len(), eq(2));
+    expect_true!(matches!(args[0], Expr::Value(v) if v == std::f64::consts::E));
+    let Expr::Application(neg, neg_args, _) = &args[1] else {
+        panic!("expected an application, got {:?}", args[1]);
+    };
+    expect_that!(neg, eq("-"));
+    assert_that!(neg_args.len(), eq(1));
+    let Expr::Application(inner, inner_args, _) = &neg_args[0] else {
+        panic!("expected an application, got {:?}", neg_args[0]);
+    };
+    expect_that!(inner, eq("^"));
+    assert_that!(inner_args.len(), eq(2));
+    expect_true!(matches!(&inner_args[0], Expr::Variable(x) if x == "x"));
+    expect_true!(matches!(inner_args[1], Expr::Value(v) if v == 2.0));
 }
 
 #[gtest]
@@ -299,4 +384,44 @@ fn priority() {
     verify("1 + 2 * 3", 7.0);
     verify("1 + (2 * 3)", 7.0);
     verify("(1 + 2) * 3", 9.0);
+    verify("-2 ^ 2", -4.0);
+    verify("(-2) ^ 2", 4.0);
+    verify("2 * -3 ^ 2", -18.0);
+    verify("-2 * 3 ^ 2", -18.0);
+    verify("10 - 2 ^ 3", 2.0);
+    verify("10 - -2 ^ 3", 18.0);
+}
+
+// failures
+
+fn fails(inputs: &[&str]) {
+    let parser = math_parser();
+    for input in inputs {
+        expect_true!(parser.parse(input).is_err(), "{input:?}");
+        expect_that!(
+            parser.fast_parse_on(&Context::new(input, 0)),
+            none(),
+            "fast path for {input:?}"
+        );
+    }
+}
+
+#[gtest]
+fn failure_empty() {
+    fails(&[""]);
+}
+
+#[gtest]
+fn failure_trailing_operator() {
+    fails(&["1 +", "2 *", "2 ^", "2 ^ -", "2 ^ +"]);
+}
+
+#[gtest]
+fn failure_unbalanced_parentheses() {
+    fails(&["(", "(1 + 2", "1 + 2)", "()"]);
+}
+
+#[gtest]
+fn failure_invalid_tokens() {
+    fails(&["1.", "@", "1 & 2", "^ 2"]);
 }

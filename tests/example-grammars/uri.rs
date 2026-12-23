@@ -26,27 +26,23 @@ pub struct UriParts {
 
 pub fn uri() -> impl Parser<UriParts> {
     seq!(
-        seq!(scheme(), char(':')).opt(),
-        seq!(string("//"), authority_span()).opt(),
+        scheme().skip_right(char(':')).opt(),
+        authority_span().skip_left(string("//")).opt(),
         path_span(),
-        seq!(char('?'), query_span()).opt(),
-        seq!(char('#'), fragment_span()).opt(),
+        query_span().skip_left(char('?')).opt(),
+        fragment_span().skip_left(char('#')).opt(),
         => |scheme, authority, path, query, fragment| {
-        let scheme = scheme.map(|(s, _)| s);
-        let authority_str = authority.map(|(_, a)| a);
-        let auth = parse_authority(authority_str.as_deref().unwrap_or(""));
-        let query_str = query.map(|(_, q)| q);
-        let params = parse_query(query_str.as_deref().unwrap_or(""));
-        let fragment = fragment.map(|(_, f)| f);
+        let auth = parse_authority(authority.as_deref().unwrap_or(""));
+        let params = parse_query(query.as_deref().unwrap_or(""));
         UriParts {
             scheme,
-            authority: authority_str,
+            authority,
             username: auth.username,
             password: auth.password,
             hostname: auth.hostname,
             port: auth.port,
             path,
-            query: query_str,
+            query,
             params,
             fragment,
         }
@@ -54,36 +50,32 @@ pub fn uri() -> impl Parser<UriParts> {
 }
 
 fn scheme() -> impl Parser<String> {
-    pattern("^:/?#")
-        .plus()
-        .input_with_message("scheme".to_string())
+    pattern("^:/?#").with_message("scheme").plus_string()
 }
 
 fn authority_span() -> impl Parser<String> {
-    pattern("^/?#")
-        .star()
-        .input_with_message("authority".to_string())
+    pattern("^/?#").with_message("authority").star_string()
 }
 
 fn path_span() -> impl Parser<String> {
-    pattern("^?#").star().input_with_message("path".to_string())
+    pattern("^?#").with_message("path").star_string()
 }
 
 fn query_span() -> impl Parser<String> {
-    pattern("^#").star().input_with_message("query".to_string())
+    pattern("^#").with_message("query").star_string()
 }
 
 fn fragment_span() -> impl Parser<String> {
-    any().star().input_with_message("fragment".to_string())
+    any().with_message("fragment").star_string()
 }
 
 pub fn authority() -> impl Parser<Authority> {
     seq!(credentials().opt(), hostname().opt(), port().opt()).map(
         |(credentials, hostname, port)| Authority {
-            username: credentials.clone().map(|(u, _)| u),
-            password: credentials.and_then(|(_, p)| p.map(|(_, pw)| pw)),
+            username: credentials.clone().map(|(username, _)| username),
+            password: credentials.and_then(|(_, password)| password),
             hostname,
-            port: port.map(|(_, p)| p),
+            port,
         },
     )
 }
@@ -95,38 +87,27 @@ pub fn parse_authority(input: &str) -> Authority {
         .unwrap_or_default()
 }
 
-fn credentials() -> impl Parser<(String, Option<(char, String)>)> {
-    seq!(
-        username(),
-        seq!(char(':'), password()).opt(),
-        char('@') =>
-        |u, p, _| (u, p)
-    )
+fn credentials() -> impl Parser<(String, Option<String>)> {
+    seq2(username(), password().skip_left(char(':')).opt()).skip_right(char('@'))
 }
 
 fn username() -> impl Parser<String> {
-    pattern("^:@")
-        .plus()
-        .input_with_message("username".to_string())
+    pattern("^:@").with_message("username").plus_string()
 }
 
 fn password() -> impl Parser<String> {
-    pattern("^@")
-        .plus()
-        .input_with_message("password".to_string())
+    pattern("^@").with_message("password").plus_string()
 }
 
 fn hostname() -> impl Parser<String> {
-    pattern("^:")
-        .plus()
-        .input_with_message("hostname".to_string())
+    pattern("^:").with_message("hostname").plus_string()
 }
 
-fn port() -> impl Parser<(char, String)> {
-    seq!(
-        char(':'),
-        digit().plus().input_with_message("port".to_string()),
-    )
+fn port() -> impl Parser<String> {
+    digit()
+        .with_message("port")
+        .plus_string()
+        .skip_left(char(':'))
 }
 
 pub fn query() -> impl Parser<Vec<(String, Option<String>)>> {
@@ -145,21 +126,15 @@ pub fn parse_query(input: &str) -> Vec<(String, Option<String>)> {
 }
 
 fn param() -> impl Parser<(String, Option<String>)> {
-    seq!(param_key(), seq!(char('='), param_value()).opt(),
-        => |key, value| (key, value.map(|(_, v)| v)),
-    )
+    seq2(param_key(), param_value().skip_left(char('=')).opt())
 }
 
 fn param_key() -> impl Parser<String> {
-    pattern("^=&")
-        .star()
-        .input_with_message("param key".to_string())
+    pattern("^=&").with_message("param key").star_string()
 }
 
 fn param_value() -> impl Parser<String> {
-    pattern("^&")
-        .star()
-        .input_with_message("param value".to_string())
+    pattern("^&").with_message("param value").star_string()
 }
 
 #[gtest]
@@ -379,4 +354,128 @@ fn uri_regex_smoke_test() {
         let result = p.parse(input);
         assert_that!(result.is_ok(), is_true(), "failed to parse: {input}");
     }
+}
+
+/// The non-Info issues, as Dart's `linter` reports by default.
+fn lint<T: std::fmt::Debug + 'static>(parser: impl Parser<T>) -> Vec<String> {
+    let rules: Vec<&dyn LinterRule> = ALL_LINTER_RULES
+        .iter()
+        .copied()
+        .filter(|rule| rule.severity() != LinterType::Info)
+        .collect();
+    linter(std::rc::Rc::new(parser), &rules)
+        .into_iter()
+        .map(|issue| format!("{}: {}", issue.title, issue.description))
+        .collect()
+}
+
+#[gtest]
+fn linter_reports_nothing() {
+    expect_that!(lint(uri().end()), is_empty());
+    expect_that!(lint(authority()), is_empty());
+    expect_that!(lint(query()), is_empty());
+}
+
+// authority failure edge-cases
+
+fn authority_fails(inputs: &[&str]) {
+    let parser = authority().end();
+    for input in inputs {
+        expect_true!(parser.parse(input).is_err(), "{input:?}");
+        expect_that!(
+            parser.fast_parse_on(&Context::new(input, 0)),
+            none(),
+            "fast path for {input:?}"
+        );
+    }
+}
+
+#[gtest]
+fn authority_malformed_port_with_non_digits() {
+    authority_fails(&[
+        "example.com:abc",
+        "example.com:80a",
+        "example.com:80b9",
+        "example.com:x1y2",
+    ]);
+}
+
+#[gtest]
+fn authority_malformed_port_with_trailing_colon_and_no_digits() {
+    authority_fails(&["example.com:", "user:pass@example.com:"]);
+}
+
+#[gtest]
+fn authority_malformed_port_with_negative_sign_or_whitespace() {
+    authority_fails(&[
+        "example.com:-80",
+        "example.com:+80",
+        "example.com: 80",
+        "example.com:80 ",
+    ]);
+}
+
+#[gtest]
+fn authority_multiple_port_delimiters() {
+    authority_fails(&["example.com:80:80", "example.com:80:"]);
+}
+
+#[gtest]
+fn authority_missing_username_before_password_colon() {
+    authority_fails(&[":secret@example.com", ":secret@example.com:8080"]);
+}
+
+#[gtest]
+fn authority_malformed_port_with_user_credentials() {
+    authority_fails(&[
+        "user:pass@example.com:abc",
+        "user:pass@example.com:80xyz",
+        "user@example.com:invalid",
+    ]);
+}
+
+#[gtest]
+fn authority_malformed_ipv6_host_port_separation() {
+    authority_fails(&["[::1]:abc", "[::1]:", "[2001:db8::1]:badport"]);
+}
+
+#[gtest]
+fn authority_trailing_path_or_query_delimiters_unconsumed() {
+    authority_fails(&[
+        "example.com:80/path",
+        "example.com:80?query",
+        "example.com:80#frag",
+    ]);
+}
+
+// query
+
+fn key_value(key: &str, value: Option<&str>) -> (String, Option<String>) {
+    (key.to_string(), value.map(str::to_string))
+}
+
+#[gtest]
+fn query_parses_multiple_parameters() {
+    assert_success!(
+        query(),
+        "key1=val1&key2=val2&noval&empty=",
+        &vec![
+            key_value("key1", Some("val1")),
+            key_value("key2", Some("val2")),
+            key_value("noval", None),
+            key_value("empty", Some("")),
+        ],
+        32
+    );
+}
+
+#[gtest]
+fn query_handles_empty_input_and_separator_edge_cases() {
+    assert_success!(query(), "", &vec![], 0);
+    assert_success!(
+        query(),
+        "&a=1&&b=2&",
+        &vec![key_value("a", Some("1")), key_value("b", Some("2"))],
+        10
+    );
 }

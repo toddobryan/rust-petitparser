@@ -7,8 +7,9 @@ such as "What's Implemented", refer to where the text used to be: "What's Implem
 are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's history.
 
 - **Porting `dart-petitparser-examples`** (`/home/toddobryan/code/dart/dart-petitparser-examples`)
-  into this repo, as a separate initiative from the test-parity porting below. json and math/expr
-  are already covered by `tests/example-grammars/{json,expr}.rs`. Done so far: **tabular**
+  into this repo, as a separate initiative from the test-parity porting below. `json.rs` was our own
+  grammar until it was ported from `v7.3.0` (see "json, math, tabular, uri" below), and
+  `expr.rs` is still our own. Done so far: **tabular**
   (CSV/TSV) — fully portable with zero new core features since it has no recursive rules (no
   `#[grammar]`/`SettableParser` needed, just plain methods on a `TabularDefinition` struct holding
   `Rc<dyn Parser<String>>` config fields). This also surfaced that `newline()` existed in
@@ -85,7 +86,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     (`tests/example-grammars/math.rs`) — confirmed small once the builder/group machinery
     existed: AST (`Expr::{Value,Variable,Application}`), `common.dart`'s constant/function
     tables, and the `ExpressionBuilder<Expr>` wiring, plus all 11 portable `math_test.dart`
-    groups (skipped `linter`, no reflection-based linter equivalent). Notable adaptations:
+    groups (skipped `linter` then; added with the `v7.3.0` update below). Notable adaptations:
     - `Application`'s third field is a plain `fn(&[f64]) -> f64` rather than dart's
       `Function`/`Function.apply(function, args)` dynamic dispatch — Rust has no runtime-variadic
       apply, and `create_binding`'s switch on `arguments.length` only ever produces 1- or 2-arg
@@ -378,6 +379,28 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     linter test runs only the non-Info rules, as dart's `linter` does by default; "Duplicate
     parser" alone would add about a second ([linter.md](linter.md)). Not ported: the test that `token(123)`
     throws, since `token` takes a parser.
+  - **json, math, tabular, uri** — updated to `v7.3.0` (2026-12-23); each also gained Dart's
+    linter test, run with the non-Info rules as Dart's `linter` does by default.
+    - **json** is a new port: Dart's rule names (`value`, `object_elements`, `string_token`, ...)
+      and all of `json_test.dart` but the "Json type alias" test, which checks Dart typing.
+      `Json` is an enum; objects are an `IndexMap`, keeping Dart's `Map` order and its "last
+      value wins" for a repeated key; numbers are all `f64`. `value` ends with
+      `failure("value expected")` and needs `.with_joiner(SELECT_LAST)` to report it, since our
+      choices default to the farthest failure. Our `failure()` gives only `()`, where Dart's
+      `failure<R>()` takes the value type, so it's `.map(|_| Json::Null)`. String pieces are UTF-16
+      code units, decoded once the string is complete: Dart's strings are UTF-16, so
+      `"\uD83D\uDE00"` joins into one emoji there, and a lone half becomes U+FFFD here.
+      `parse_json` returns a `Result` where Dart throws. The errors test expects our `end()`
+      message, `"Expected end of input"`, where Dart's is `"end of input expected"`.
+    - **math**: `^` now binds tighter than the prefix operators (its group comes first), so
+      `-2 ^ 2` is `-4`; Dart added many power and precedence cases, a tree check for
+      `e ^ - x ^ 2`, unknown functions (which panic here, where Dart throws) and failures.
+    - **tabular**: only syntax changed upstream. Added the CSV failures and the single-field
+      cases. The linter runs on `start()`, Dart's `build()`: the definition's own children are
+      only its four settings.
+    - **uri**: parsers now use `skip` and `plus_string(..)`/`star_string(..)`, as Dart's do; the
+      old `.plus().input_with_message(..)` would trip the "Character repeater" warning. Added
+      the authority failure edge cases and the query tests.
   - Decided: keep self-contained grammar+test examples (tabular-shaped) in
     `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only
     when something needs a real binary (lisp/prolog REPLs) or its own dependencies.

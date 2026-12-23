@@ -2,17 +2,20 @@
 
 ## Where we left off (2026-12-23)
 
-All 1438 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
+All 1496 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
 own code then, and what we left out ("Not in this plan") are in
-[docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, as
-`tests/example-grammars/python/` ([docs/examples.md](docs/examples.md)). Its linter test showed
-that two Info lint rules took seconds on a grammar of 2400 parsers, because their messages
-printed whole subtrees; they print `kind()` now ([docs/linter.md](docs/linter.md)).
+[docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, and the
+linter's messages print `kind()` now ([docs/linter.md](docs/linter.md)).
 
-**Next: update the examples ported before Lisp to `v7.3.0`.** `git diff --stat ca5b73a v7.3.0 --
-lib test` in the examples clone shows 128 files changed. The Dart and Pascal grammars now build
-ASTs, bibtex gained a normalizer, and the json, math, smalltalk, tabular and uri tests were
-rewritten (Todd decided 2026-12-23). Lisp, regexp, markdown and python are already at `v7.3.0`.
+Updating the examples ported before Lisp to `v7.3.0` (Todd decided 2026-12-23): **json, math,
+tabular and uri are done** ([docs/examples.md](docs/examples.md)). Next: bibtex (gained a
+normalizer), smalltalk (tests rewritten), then Dart and Pascal, which now build ASTs. `git diff
+--stat ca5b73a v7.3.0 -- lib test` in the examples clone lists what changed. Lisp, regexp,
+markdown and python are already at `v7.3.0`.
+
+Two small gaps with Dart that the JSON port found, for Todd to decide: `end()`'s default message
+is `"Expected end of input"` where Dart's is `"end of input expected"` (25 tests expect ours), and
+`failure()` produces only `()` where Dart's `failure<R>()` takes the value type.
 
 Replace this section at the end of each session.
 
