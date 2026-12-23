@@ -269,7 +269,8 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
     are all ASCII and can't catch a regression to ASCII-only folding, so keep our own non-ASCII
     tests (e.g. `string_ignore_case_folds_non_ascii`).
 - `AndParser` returns `Parser<T>` — preserves the matched value but resets position to original (lookahead).
-- `NotParser` returns `Parser<Failure>` — inner failure becomes the success value. Error message: `"Expected failure, got success: {:?}"` on the value.
+- `NotParser` returns `Parser<Failure>` — inner failure becomes the success value. Default message:
+  dart's `"success not expected"`.
 - `SettableParser` uses `Rc<RefCell<Rc<dyn Parser<T>>>>` — the "owner" (strong Rc). No `Option`:
   `undefined()` seeds the slot with an `UndefinedParser<T>` sentinel (always fails with a
   configurable message, default `"undefined parser"`) instead of leaving it absent, mirroring

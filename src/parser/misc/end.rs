@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 pub fn eof() -> EndOfInputParser {
     EndOfInputParser {
-        message: "Expected end of input".to_string(),
+        message: "end of input expected".to_string(),
     }
 }
 

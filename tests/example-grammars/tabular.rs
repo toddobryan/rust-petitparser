@@ -232,8 +232,8 @@ fn csv_lines() {
 #[gtest]
 fn csv_failures() {
     let p = TabularDefinition::csv();
-    assert_failure!(p, "\"abc\"xyz", "Expected end of input", 5);
-    assert_failure!(p, "\"a\"b\"c\"", "Expected end of input", 3);
+    assert_failure!(p, "\"abc\"xyz", "end of input expected", 5);
+    assert_failure!(p, "\"a\"b\"c\"", "end of input expected", 3);
 }
 
 #[gtest]

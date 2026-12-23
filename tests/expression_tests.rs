@@ -192,8 +192,8 @@ fn add_evaluator_many() {
 #[gtest]
 fn add_error() {
     let evaluator = build_evaluator();
-    assert_failure!(evaluator, "1 +", "Expected end of input", 2);
-    assert_failure!(evaluator, "1 + 2 +", "Expected end of input", 6);
+    assert_failure!(evaluator, "1 +", "end of input expected", 2);
+    assert_failure!(evaluator, "1 + 2 +", "end of input expected", 6);
 }
 
 // --- sub ---
@@ -239,8 +239,8 @@ fn sub_evaluator_many() {
 #[gtest]
 fn sub_error() {
     let evaluator = build_evaluator();
-    assert_failure!(evaluator, "1 -", "Expected end of input", 2);
-    assert_failure!(evaluator, "1 - 2 -", "Expected end of input", 6);
+    assert_failure!(evaluator, "1 -", "end of input expected", 2);
+    assert_failure!(evaluator, "1 - 2 -", "end of input expected", 6);
 }
 
 // --- mul ---
@@ -283,8 +283,8 @@ fn mul_evaluator_many() {
 #[gtest]
 fn mul_error() {
     let evaluator = build_evaluator();
-    assert_failure!(evaluator, "1 *", "Expected end of input", 2);
-    assert_failure!(evaluator, "1 * 2 *", "Expected end of input", 6);
+    assert_failure!(evaluator, "1 *", "end of input expected", 2);
+    assert_failure!(evaluator, "1 * 2 *", "end of input expected", 6);
 }
 
 // --- div ---
@@ -327,8 +327,8 @@ fn div_evaluator_many() {
 #[gtest]
 fn div_error() {
     let evaluator = build_evaluator();
-    assert_failure!(evaluator, "1 /", "Expected end of input", 2);
-    assert_failure!(evaluator, "1 / 2 /", "Expected end of input", 6);
+    assert_failure!(evaluator, "1 /", "end of input expected", 2);
+    assert_failure!(evaluator, "1 / 2 /", "end of input expected", 6);
 }
 
 // --- pow ---
@@ -408,9 +408,9 @@ fn pow_evaluator_many() {
 #[gtest]
 fn pow_error() {
     let evaluator = build_evaluator();
-    assert_failure!(evaluator, "1 ^", "Expected end of input", 2);
-    assert_failure!(evaluator, "1 ^ 2 ^", "Expected end of input", 6);
-    assert_failure!(evaluator, "2 ^ -", "Expected end of input", 2);
+    assert_failure!(evaluator, "1 ^", "end of input expected", 2);
+    assert_failure!(evaluator, "1 ^ 2 ^", "end of input expected", 6);
+    assert_failure!(evaluator, "2 ^ -", "end of input expected", 2);
 }
 
 // --- parens ---
@@ -653,7 +653,7 @@ fn postfix_add_evaluator() {
 fn postfix_add_error() {
     let evaluator = build_evaluator();
     assert_failure!(evaluator, "++", "number expected", 0);
-    assert_failure!(evaluator, "0+++", "Expected end of input", 3);
+    assert_failure!(evaluator, "0+++", "end of input expected", 3);
 }
 
 // --- postfix sub ---
@@ -722,7 +722,7 @@ fn postfix_sub_evaluator() {
 fn postfix_sub_error() {
     let evaluator = build_evaluator();
     assert_failure!(evaluator, "--", "number expected", 2);
-    assert_failure!(evaluator, "0---", "Expected end of input", 3);
+    assert_failure!(evaluator, "0---", "end of input expected", 3);
 }
 
 // --- negate ---
@@ -792,7 +792,7 @@ fn number_error() {
     assert_failure!(evaluator, "", "number expected", 0);
     assert_failure!(evaluator, "-", "number expected", 1);
     assert_failure!(evaluator, "(", "number expected", 0);
-    assert_failure!(evaluator, "0.", "Expected end of input", 1);
+    assert_failure!(evaluator, "0.", "end of input expected", 1);
 }
 
 // --- priority ---
@@ -1753,9 +1753,9 @@ fn examples_indexing_assignment() {
         "[a, b, c][1][0] = 3",
         "assign(index(index([a, b, c], 1), 0), 3)"
     );
-    assert_failure!(statement, "a + 2 = 1", "Expected end of input", 6);
-    assert_failure!(statement, "f() = 1", "Expected end of input", 4);
-    assert_failure!(statement, "[1, 2] = 1", "Expected end of input", 7);
+    assert_failure!(statement, "a + 2 = 1", "end of input expected", 6);
+    assert_failure!(statement, "f() = 1", "end of input expected", 4);
+    assert_failure!(statement, "[1, 2] = 1", "end of input expected", 7);
 }
 
 #[gtest]
@@ -1791,8 +1791,8 @@ fn examples_ternary() {
     );
     assert_success!(parser, "a ? b : c, d", "((a ? b : c), d)");
     assert_success!(parser, "a ? b, c : d", "(a ? (b, c) : d)");
-    assert_failure!(parser, "a ? b", "Expected end of input", 2);
-    assert_failure!(parser, "a ? b :", "Expected end of input", 2);
+    assert_failure!(parser, "a ? b", "end of input expected", 2);
+    assert_failure!(parser, "a ? b :", "end of input expected", 2);
 }
 
 #[gtest]

@@ -243,7 +243,7 @@ fn skip() {
     let p = string("abc").skip(char('['), char(']'));
     assert_success!(p, "[abc]", "abc", 5);
     assert_failure!(p, "abc", "expected '[', but found 'a'", 0);
-    assert_failure!(p, "[xyz]", "Expected string: \"abc\"", 1);
+    assert_failure!(p, "[xyz]", "\"abc\" expected", 1);
     assert_failure!(p, "[abcd", "expected ']', but found 'd'", 4);
 }
 

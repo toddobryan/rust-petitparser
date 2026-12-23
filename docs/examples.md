@@ -391,8 +391,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
       `failure<R>()` takes the value type, so it's `.map(|_| Json::Null)`. String pieces are UTF-16
       code units, decoded once the string is complete: Dart's strings are UTF-16, so
       `"\uD83D\uDE00"` joins into one emoji there, and a lone half becomes U+FFFD here.
-      `parse_json` returns a `Result` where Dart throws. The errors test expects our `end()`
-      message, `"Expected end of input"`, where Dart's is `"end of input expected"`.
+      `parse_json` returns a `Result` where Dart throws.
     - **math**: `^` now binds tighter than the prefix operators (its group comes first), so
       `-2 ^ 2` is `-4`; Dart added many power and precedence cases, a tree check for
       `e ^ - x ^ 2`, unknown functions (which panic here, where Dart throws) and failures.

@@ -524,7 +524,7 @@ fn browser_webkit() {
 #[gtest]
 fn errors() {
     // Every error but the last two is reported where the value starts, by the failure that
-    // ends `value`'s choice. Dart's `end()` says "end of input expected".
+    // ends `value`'s choice.
     for (input, position, message) in [
         ("", 0, "value expected"),
         ("[", 0, "value expected"),
@@ -534,8 +534,8 @@ fn errors() {
         (r#"{"a":"#, 0, "value expected"),
         (r#"{"a":1,"#, 0, "value expected"),
         (r#"""#, 0, "value expected"),
-        ("1.", 1, "Expected end of input"),
-        ("1e", 1, "Expected end of input"),
+        ("1.", 1, "end of input expected"),
+        ("1e", 1, "end of input expected"),
     ] {
         let failure = failure_of(input);
         expect_that!(failure.position(), eq(position), "{input:?}");

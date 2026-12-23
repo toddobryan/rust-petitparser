@@ -89,7 +89,7 @@ pub fn string(literal: &str) -> StringParser {
     StringParser {
         literal: literal.to_string(),
         chars,
-        message: format!("Expected string: \"{}\"", literal),
+        message: format!("\"{}\" expected", literal),
         ignore_case: false,
     }
 }
@@ -99,7 +99,7 @@ pub fn string_ignore_case(literal: &str) -> StringParser {
     StringParser {
         literal: literal.to_string(),
         chars,
-        message: format!("Expected string (case-insensitive): \"{}\"", literal),
+        message: format!("\"{}\" (case-insensitive) expected", literal),
         ignore_case: true,
     }
 }

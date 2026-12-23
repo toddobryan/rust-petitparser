@@ -188,7 +188,7 @@ fn return_statement() {
 #[gtest]
 fn invalid_statement() {
     let tv = TestVals::new();
-    assert_failure!(tv.keyword, "retur f", "Expected string: \"return\"", 0);
+    assert_failure!(tv.keyword, "retur f", "\"return\" expected", 0);
     assert_failure!(
         tv.keyword,
         "return1",

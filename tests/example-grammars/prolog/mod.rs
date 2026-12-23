@@ -109,7 +109,7 @@ mod tests {
 
     #[gtest]
     fn database_parse_error() {
-        assert_failure!(PrologGrammar::new(), "1", "Expected end of input", 0);
+        assert_failure!(PrologGrammar::new(), "1", "end of input expected", 0);
     }
 
     /// Not in dart: groups keep their first-seen order, with a blank line between them.

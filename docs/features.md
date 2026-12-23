@@ -112,6 +112,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `ParserKind::String { literal, message, ignore_case }` makes equal strings structurally equal, so
   `DuplicateParser` and `UnnecessaryInput` see them.
 - `eof()`, `eof_with_message()` via `EndOfInputParser`
+- Default failure messages are dart's, word for word (since 2026-12-23, when `eof()`'s
+  `"Expected end of input"` and `string()`'s `Expected string: "abc"` became `"end of input
+  expected"` and `"abc" expected`). The exceptions are deliberate: the character parsers' `expected
+  X, but found 'c'` and `expected X, but reached end of input`, and `Indent`'s "expected
+  indentation". Copy dart's wording for any new default.
 - `epsilon()`, `epsilon_with(T)`, `success(T)`, `failure()`, `failure_with_message(String)`
 - `position()` — returns current position as `usize` without consuming
 - `SettableParser<T>` / `SettableParserRef<T>` for recursive grammars (cycle-free).

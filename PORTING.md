@@ -13,9 +13,9 @@ rewritten), then Dart and Pascal, which now build ASTs. `git diff
 --stat ca5b73a v7.3.0 -- lib test` in the examples clone lists what changed. Lisp, regexp,
 markdown and python are already at `v7.3.0`.
 
-Two small gaps with Dart that the JSON port found, for Todd to decide: `end()`'s default message
-is `"Expected end of input"` where Dart's is `"end of input expected"` (25 tests expect ours), and
-`failure()` produces only `()` where Dart's `failure<R>()` takes the value type.
+A small gap with Dart that the JSON port found, for Todd to decide: `failure()` produces only `()`
+where Dart's `failure<R>()` takes the value type. (The other one, `end()`'s and `string()`'s
+capitalized messages, is fixed: they're Dart's now.)
 
 Replace this section at the end of each session.
 

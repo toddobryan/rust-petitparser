@@ -88,9 +88,9 @@ fn test_that_pub_parser_can_be_called() {
 #[gtest]
 fn failures() {
     let p = ExprGrammar::new();
-    assert_failure!(p, "1 + 2 * 3 +", "Expected end of input", 9);
-    assert_failure!(p, "1 + 2 * 3 /", "Expected end of input", 9);
-    assert_failure!(p, "1 + 2 * 3 (", "Expected end of input", 9);
-    assert_failure!(p, "1 + 2 * 3 )", "Expected end of input", 9);
-    assert_failure!(p, "1 + 2 3 * 4", "Expected end of input", 5);
+    assert_failure!(p, "1 + 2 * 3 +", "end of input expected", 9);
+    assert_failure!(p, "1 + 2 * 3 /", "end of input expected", 9);
+    assert_failure!(p, "1 + 2 * 3 (", "end of input expected", 9);
+    assert_failure!(p, "1 + 2 * 3 )", "end of input expected", 9);
+    assert_failure!(p, "1 + 2 3 * 4", "end of input expected", 5);
 }
