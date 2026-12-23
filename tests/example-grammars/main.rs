@@ -3,6 +3,7 @@ mod dart;
 mod expr;
 mod json;
 mod lisp;
+mod markdown;
 mod math;
 mod pascal;
 mod prolog;

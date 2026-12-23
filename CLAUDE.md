@@ -361,8 +361,9 @@ hit the compiler error cold):
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
   `prolog/` and `lisp/` (interpreters: a `#[grammar]` parser, an evaluator and their tests) +
-  `regexp/` (a regular expression parser and NFA engine)
-- 1175 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+  `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
+  AST, an HTML renderer and a highlighter)
+- 1286 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1064,8 +1065,8 @@ already covered by whole-parser `Rc`; measure before revisiting). What actually 
 - **Done (2026-12-21): `transform` and the debug tools** (see "What's Implemented"). Of what the
   graph copy also enables, `optimize` waits for a benchmark (PORTING.md, "Not in this plan"), and
   dart's `replace`/`resolve` aren't needed: our settables are the recursion, not a step to remove.
-- **Separate initiatives:** the rest of the `dart-petitparser-examples` grammars (markdown and
-  python; prolog, lisp and regexp are done); a benchmark-driven look at failure-path
+- **Separate initiatives:** the rest of the `dart-petitparser-examples` grammars (python;
+  prolog, lisp, regexp and markdown are done); a benchmark-driven look at failure-path
   perf (lazy messages, not `Rc<str>`).
 
 See the dedicated bullets below for each. Roughly equal priority within a size band.
@@ -1398,6 +1399,25 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     a start past the end, where dart throws a `RangeError`. Dart's `_collectAcceptedCodePoints`
     caches which states reach the end and can cache a wrong `false` through a cycle; ours
     searches from each state.
+  - **markdown** — done (`tests/example-grammars/markdown/`, from `v7.3.0`, 2026-12-23; all of
+    `test/markdown/`, 111 tests). Dart's three grammar mixins are one `#[grammar]`, rules in dart's
+    order. Each node is a struct with dart's class name (`HeadingNode`), and the `BlockNode` and
+    `InlineNode` enums stand in for dart's sealed classes, with `From` for each node. Optional
+    and defaulted arguments are builders (`FencedCodeBlockNode::new(code).info("dart")`,
+    `ListItemNode::new(..).task(true).checked(false)`; not `is_task`, which clippy rejects for a
+    builder). `start`/`stop` are a `Span` whose `PartialEq` is always true and whose `Hash` does
+    nothing, so the nodes derive equality that ignores positions, as dart's hand-written `==` does;
+    set one with `.at(start, stop)`. Positions count chars. `MarkdownNode` has `span()` and
+    `accept(&mut dyn MarkdownVisitor<R>)`; visitor methods take `&mut self`, because the
+    highlighter collects spans as it walks. `Display` is dart's `toString`. Block rules return
+    `BlockNode` and inline rules `InlineNode`, so tests compare with `.into()`. Dart's
+    `_fencedCodeBlock(fence, ..)` is a free function that the two fence rules call with the rules it
+    uses, and `[newlineSequence, endOfInput()]` is `line_end(..)`. Dart has two `_combineInlines`,
+    the inline one keeping spans and the block one dropping them; both are ported. A blockquote
+    parses its lines again with a thread-local default grammar, as dart's does with
+    `defaultParser`, so its blocks' spans count from the blockquote's text, and the highlighter
+    misplaces them, as dart's does. The linter test passes with Info issues left out. Not ported:
+    dart's `web/` page.
   - Decided: keep self-contained grammar+test examples (tabular-shaped) in
     `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only
     when something needs a real binary (lisp/prolog REPLs) or its own dependencies.

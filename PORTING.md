@@ -5,8 +5,10 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-23)
 
-All 1175 tests pass on `main`, which has the Lisp interpreter and the regexp engine from the
-examples at `v7.3.0` (CLAUDE.md, "lisp" and "regexp"). Lisp environments now live in a `Heap`, so a
+All 1286 tests pass on `main`, which has the Lisp interpreter, the regexp engine and the Markdown
+parser, renderer and highlighter from the examples at `v7.3.0` (CLAUDE.md, "lisp", "regexp" and
+"markdown"). Python is next, then updating the earlier examples to `v7.3.0` (Todd decided
+2026-12-23). Lisp environments now live in a `Heap`, so a
 function bound where it was made is no longer an `Rc` cycle (CLAUDE.md, "lisp").
 "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
@@ -20,13 +22,11 @@ An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser sha
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
 **The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The open boxes
 are under "Ideas for after the port": `ChoiceParser::new` with any number of alternatives, and
-the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the markdown and python
-examples, the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
-**Decision for Todd:** every example ported before Lisp follows the examples at `ca5b73a`, and
-`v7.3.0` reworked most of them (`git diff --stat ca5b73a v7.3.0 -- lib test` in the examples
-clone: 128 files, 26,000 lines added). The Dart and Pascal grammars now build ASTs, bibtex gained
-a normalizer, and the json, math, smalltalk, tabular and uri tests were rewritten. Re-port them,
-or stay on `ca5b73a` for those?
+the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
+Every example ported before Lisp follows the examples at `ca5b73a`, and `v7.3.0` reworked most of
+them (`git diff --stat ca5b73a v7.3.0 -- lib test` in the examples clone: 128 files, 26,000 lines
+added). The Dart and Pascal grammars now build ASTs, bibtex gained a normalizer, and the json,
+math, smalltalk, tabular and uri tests were rewritten. Todd decided to update them after python.
 
 Replace this section at the end of each session.
 
