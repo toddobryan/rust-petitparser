@@ -352,7 +352,7 @@ hit the compiler error cold):
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
-  `json.rs` + `expr.rs` + `bibtex.rs` + `pascal.rs` + `dart.rs` + `smalltalk/{ast,mod}.rs`
+  `json.rs` + `expr.rs` + `bibtex/` + `pascal.rs` + `dart.rs` + `smalltalk/{ast,mod}.rs`
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
@@ -360,7 +360,7 @@ hit the compiler error cold):
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
   indentation-based suites)
-- 1496 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1562 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 

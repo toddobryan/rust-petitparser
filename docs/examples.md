@@ -15,14 +15,15 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `Rc<dyn Parser<String>>` config fields). This also surfaced that `newline()` existed in
   `src/parser/misc/newline.rs` but was never re-exported from `prelude.rs` — fixed.
   `pattern()`/`pattern_ci()` are now implemented (see What's Implemented), which unblocked **bibtex**
-  (`tests/example-grammars/bibtex.rs`, done — uses `#[grammar]` since `field_string_within_braces`
+  (first as `tests/example-grammars/bibtex.rs`, from `ca5b73a`; replaced by the `v7.3.0` port
+  in `bibtex/`, below. The notes here are about the first port — uses `#[grammar]` since `field_string_within_braces`
   recurses for nested `{...}` groups; field name "type" → `kind` since `type` is a Rust keyword;
   `field_string_within_{quotes,braces}` choice arms are typed `Parser<()>` since the surrounding
   `.input_with_message(...)` only cares about consumed span, not value — sidesteps dart's looser
   typing there, which mixes `String` and tuple values in the same `toChoiceParser()` list).
   Dart's bibtex test suite also has a live-network `scg.bib` group (fetches a real ~9600-entry
   file from GitHub, checks size + round-trips every entry) — ported as
-  `bibtex::scg_bib_size_and_round_trip`. Initially `#[ignore]`d, then deliberately un-ignored
+  `bibtex::scg_bib_size_and_round_trip` (now `bibtex::parser_tests::..`). Initially `#[ignore]`d, then deliberately un-ignored
   (runs under plain `cargo test`, ~3s) — fast enough that the coverage was judged worth always
   running rather than opting in. Needed adding `ureq` as a dev-dependency (blocking HTTP client,
   matches this project having no async anywhere). `#[ignore]` composes fine with `#[gtest]` if
@@ -401,6 +402,25 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     - **uri**: parsers now use `skip` and `plus_string(..)`/`star_string(..)`, as Dart's do; the
       old `.plus().input_with_message(..)` would trip the "Character repeater" warning. Added
       the authority failure edge cases and the query tests.
+  - **bibtex** — ported again from `v7.3.0` (2026-12-23), as `tests/example-grammars/bibtex/`:
+    `node.rs` (Dart's `field.dart` and `node.dart`), `definition.rs`, `normalize.rs`, and one test
+    file per Dart test file. A file is read into `BibTeXNode`s (entries, `@string` macros,
+    preambles and comments, including text between entries), and `BibTeXField::value()`
+    normalizes LaTeX to plain text, worked out once and kept in a `OnceCell`, as Dart's
+    `late final` is. Fields are equal when their raw key and value are.
+    - The module is `bib_te_x_definition`, so the macro names the struct `BibTeXDefinition`. Dart's
+      `type` rule is `type_token`, and `bibtexNodeParser` is the grammar's `node()` accessor.
+    - Dart's `LatexDecoderDefinition` takes `convertDashes`; a `#[grammar]` rule can't take an
+      argument, so `latex_decoder(convert_dashes)` builds it, with a `SettableParser` for
+      `safe_element`. The accent tables are pairs of strings, plain letters and accented ones in
+      the same order, checked by a test. An HTML entity naming no `char` (past U+10FFFF, or a
+      surrogate) stays as written, where Dart would throw.
+    - Not ported: the streaming tests (`parseStream`, `parseStreamChunks`, `parseWith`, `onError`
+      recovery), since we don't port streaming, and the check of `web/bibtex/bibtex.html`. Where
+      Dart uses `parseIterable` on a whole file, the tests parse the whole document.
+    - Kept, as ours: `scg_bib_size_and_round_trip`, which fetches `scg.bib` on every run. Dart's
+      v7.3.0 tests replaced it with fixtures, which are ported too.
+    - The linter tests run every rule but the ones Dart leaves out, Info ones included, and pass.
   - Decided: keep self-contained grammar+test examples (tabular-shaped) in
     `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only
     when something needs a real binary (lisp/prolog REPLs) or its own dependencies.
