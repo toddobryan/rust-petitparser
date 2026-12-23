@@ -5,7 +5,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-23)
 
-All 1286 tests pass on `main`, which has the Lisp interpreter, the regexp engine and the Markdown
+All 1288 tests pass on `main`, which has the Lisp interpreter, the regexp engine and the Markdown
 parser, renderer and highlighter from the examples at `v7.3.0` (CLAUDE.md, "lisp", "regexp" and
 "markdown"). Python is next, then updating the earlier examples to `v7.3.0` (Todd decided
 2026-12-23). Lisp environments now live in a `Heap`, so a
@@ -20,8 +20,8 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
-**The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The open boxes
-are under "Ideas for after the port": `ChoiceParser::new` with any number of alternatives, and
+**The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). `ChoiceParser::new`
+takes any number of alternatives (2026-12-23). The open box under "Ideas for after the port" is
 the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
 Every example ported before Lisp follows the examples at `ca5b73a`, and `v7.3.0` reworked most of
 them (`git diff --stat ca5b73a v7.3.0 -- lib test` in the examples clone: 128 files, 26,000 lines
@@ -545,7 +545,9 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     tests (one named function used twice is equal, two capturing closures aren't, a clone equals
     its original), and a `rebuild` through `transform`.
 
-- [ ] Let `ChoiceParser::new` take any number of alternatives, as `SequenceParser::new` does
+- [x] Let `ChoiceParser::new` take any number of alternatives, as `SequenceParser::new` does
+  - Done 2026-12-23: an empty choice fails with `"no choices"` at the position it starts, and is a
+    terminal to the analyzer that's neither nullable nor always succeeding. `choice!` still needs two.
   - Raised by Todd on 2026-12-22, for the same reason as `SequenceParser`: a choice built from data
     (a rule read from a grammar file) can have one alternative, or none. Today `new` panics below
     two (`src/parser/combinator/choice.rs:22-25`); dart asserts only that it isn't empty

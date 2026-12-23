@@ -532,15 +532,48 @@ fn choice_parser_from_a_vec_built_at_runtime() {
 }
 
 #[gtest]
-#[should_panic(expected = "at least two choices")]
-fn choice_parser_rejects_an_empty_vec() {
-    ChoiceParser::<char>::new(vec![]);
+fn choice_parser_with_no_choices_always_fails() {
+    let p = ChoiceParser::<char>::new(vec![]);
+    assert_failure!(p, "", "no choices", 0);
+    assert_failure!(p, "a", "no choices", 0);
 }
 
 #[gtest]
-#[should_panic(expected = "at least two choices")]
-fn choice_parser_rejects_a_single_choice() {
-    ChoiceParser::new(vec![Rc::new(char('a'))]);
+fn choice_parser_with_no_choices_fails_where_it_starts() {
+    let p = ChoiceParser::<char>::new(vec![]);
+    let context = Context::new("ab", 1);
+    let failure = p.parse_on(&context).unwrap_err();
+    expect_that!(failure.message, eq("no choices"));
+    expect_that!(failure.position(), eq(1));
+    expect_that!(p.fast_parse_on(&context), none());
+}
+
+#[gtest]
+fn choice_parser_with_no_choices_is_a_terminal_that_never_matches() {
+    let p: Rc<dyn HasChildren> = Rc::new(ChoiceParser::<char>::new(vec![]));
+    let analyzer = Analyzer::new(p.clone());
+    expect_that!(analyzer.parsers.len(), eq(1));
+    expect_false!(analyzer.is_nullable(&p));
+    expect_false!(analyzer.always_succeeds(&p));
+    // Like any parser without children, it's a terminal, in its own first set, as an empty
+    // SequenceParser is.
+    let first_set: Vec<_> = analyzer
+        .first_set(&p)
+        .iter()
+        .map(|q| q.identity())
+        .collect();
+    expect_that!(first_set, elements_are![eq(&p.identity())]);
+    // The lints that look at a choice's alternatives have none to look at.
+    expect_that!(linter(p, ALL_LINTER_RULES), is_empty());
+}
+
+#[gtest]
+fn choice_parser_with_one_choice_behaves_like_it() {
+    let p = ChoiceParser::new(vec![Rc::new(char('a')) as Rc<dyn Parser<char>>]);
+    assert_success!(p, "a", 'a');
+    assert_success!(p, "ab", 'a', 1);
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
 }
 
 #[gtest]

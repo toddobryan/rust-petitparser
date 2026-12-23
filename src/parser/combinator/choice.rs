@@ -16,13 +16,9 @@ pub struct ChoiceParser<T> {
 }
 
 impl<T> ChoiceParser<T> {
-    /// Builds a choice from a `Vec`, such as one made at runtime. Panics if it has fewer than two
-    /// choices.
+    /// Builds a choice from a `Vec`, such as one made at runtime. It can have any length: with no
+    /// choices it always fails, consuming nothing, and with one it behaves like that parser.
     pub fn new(choices: Vec<Rc<dyn Parser<T>>>) -> Self {
-        assert!(
-            choices.len() >= 2,
-            "A ChoiceParser requires at least two choices"
-        );
         Self {
             choices,
             joiner: SELECT_FARTHEST,
@@ -78,7 +74,10 @@ impl<T: Debug + 'static> Parser<T> for ChoiceParser<T> {
             }
         }
 
-        Err(failure.expect("can't have gotten here without at least one failure"))
+        match failure {
+            Some(f) => Err(f),
+            None => context.failure("no choices"),
+        }
     }
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {

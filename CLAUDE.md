@@ -363,7 +363,7 @@ hit the compiler error cold):
   `prolog/` and `lisp/` (interpreters: a `#[grammar]` parser, an evaluator and their tests) +
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter)
-- 1286 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1288 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -408,7 +408,9 @@ hit the compiler error cold):
   `choice!(..).with_joiner(SELECT_FIRST)` picks another way (also `SELECT_LAST`, dart's
   `selectLast` and its default, and `SELECT_FARTHEST_JOINED`). `ChoiceParser::new` takes a `Vec` of
   `Rc<dyn Parser<T>>`, for alternatives collected at runtime. It can't take the bare parsers, because
-  they have different types. It replaced `Choice2` to `Choice11` (2026-12-20), which dated from when
+  they have different types. The `Vec` can have any length (2026-12-23; dart asserts it isn't
+  empty): an empty choice fails with `"no choices"`, consuming nothing, and is a terminal to the
+  analyzer, in its own first set but neither nullable nor always succeeding. It replaced `Choice2` to `Choice11` (2026-12-20), which dated from when
   parsers were stored by concrete type and had no `fast_parse_on`. The change made the Dart grammar
   27% faster and Smalltalk 8% faster, and took about 2 µs more to build Dart.
 - `map`, `flat_map`, `rep`, `times`, `star`, `plus`, `opt`, `token`, `trim`, `trim_with(before, after)`,
