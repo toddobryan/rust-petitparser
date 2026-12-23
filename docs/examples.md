@@ -375,8 +375,8 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     of an `.optional()` can't tell no arguments from no brackets), `from . import x` has level 2
     (the dots' text includes the whitespace after them), `assert x, "m"` and `with a, b:` read
     the comma into a tuple, and an `except*` handler is marked by a name starting with `*`. The
-    linter test runs only the non-Info rules: "Duplicate parser" and "Unused result" take about 6
-    and 4 seconds on this grammar ([linter.md](linter.md)). Not ported: the test that `token(123)`
+    linter test runs only the non-Info rules, as dart's `linter` does by default; "Duplicate
+    parser" alone would add about a second ([linter.md](linter.md)). Not ported: the test that `token(123)`
     throws, since `token` takes a parser.
   - Decided: keep self-contained grammar+test examples (tabular-shaped) in
     `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only

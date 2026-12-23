@@ -6,8 +6,8 @@ All 1438 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bu
 own code then, and what we left out ("Not in this plan") are in
 [docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, as
 `tests/example-grammars/python/` ([docs/examples.md](docs/examples.md)). Its linter test showed
-that two Info lint rules take seconds on a grammar of 2400 parsers; that's noted, not fixed, in
-[docs/linter.md](docs/linter.md).
+that two Info lint rules took seconds on a grammar of 2400 parsers, because their messages
+printed whole subtrees; they print `kind()` now ([docs/linter.md](docs/linter.md)).
 
 **Next: update the examples ported before Lisp to `v7.3.0`.** `git diff --stat ca5b73a v7.3.0 --
 lib test` in the examples clone shows 128 files changed. The Dart and Pascal grammars now build
@@ -41,15 +41,16 @@ Replace this section at the end of each session.
   - Wait until the port is done: dart still has both functions in 7.3.0, and matching it keeps the
     remaining analyzer commits easy to port. If it works well here, propose it upstream.
 
-- [ ] Print `kind()`, not the parser's `Debug`, in the linter's messages
+- [x] Print `kind()`, not the parser's `Debug`, in the linter's messages
   - `format_iterable` (`src/reflection/formatting.rs`) and the `{:?}` in the rules' messages
     (`src/reflection/linter_rules.rs`) print whole subtrees: 1.9 GB of messages from "Duplicate
     parser" on the Python grammar (docs/linter.md). Dart prints each parser's `toString()`, its
     class name and settings. Check the timings again afterwards.
 
 - [ ] Make "Duplicate parser" group parsers before comparing them
-  - Do it after the item above, and measure first: it compares every parser with every other, as
-    dart's does (688 ms in dart on 1230 parsers), but the messages were most of its time.
+  - Low priority: with the messages fixed, it takes 0.93 s on the Python grammar (160 ms in
+    release; dart's takes 688 ms on its 1230 parsers). It compares every parser with every other,
+    as dart's does.
   - Group once per linter run, not once per `run` call: a lazily built field on `Analyzer`, such as
     `duplicate_classes: OnceCell<HashMap<PtrKey, usize>>` (each class's first member → its size),
     so `run` becomes a lookup.

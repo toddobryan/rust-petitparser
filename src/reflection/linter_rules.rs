@@ -70,7 +70,8 @@ impl LinterRule for CharacterRepeater {
                                 using `star_string`, `plus_string`, `times_string`, or \
                                 `repeat_string` that directly returns the underlying String \
                                 instead of an intermediate Vector.",
-                            repeating, character,
+                            repeating.kind(),
+                            character.kind(),
                         ),
                         parser: parser.clone(),
                     });
@@ -111,7 +112,7 @@ impl LinterRule for DuplicateParser {
                         grammar. If possible, reuse the same parser instances to reduce \
                         memory footprint and increase performance.",
                     duplicates.len(),
-                    parser.clone()
+                    parser.kind()
                 ),
                 parser: parser.clone(),
             });
@@ -178,7 +179,8 @@ impl LinterRule for NestedChoice {
                             "The choice at index {} is another choice {:?} that adds \
                                 unnecessary overhead that can be avoided by flattening it into \
                                 the parent",
-                            i, child,
+                            i,
+                            child.kind(),
                         ),
                         parser: parser.clone(),
                     });
@@ -226,7 +228,7 @@ impl LinterRule for NullableLimit {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
                 severity: self.severity(),
-                description: format!("The limit {limit:?} always succeeds. {effect}"),
+                description: format!("The limit {:?} always succeeds. {effect}", limit.kind()),
                 parser: parser.clone(),
             });
         }
@@ -264,7 +266,10 @@ impl LinterRule for NullableLookahead {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
                 severity: self.severity(),
-                description: format!("The parser {delegate:?} always succeeds, so {effect}."),
+                description: format!(
+                    "The parser {:?} always succeeds, so {effect}.",
+                    delegate.kind()
+                ),
                 parser: parser.clone(),
             });
         }
@@ -403,9 +408,9 @@ impl LinterRule for RepeatedChoice {
                                 i,
                                 j,
                                 i,
-                                children[i].clone(),
+                                children[i].kind(),
                                 j,
-                                children[j].clone()
+                                children[j].kind()
                             ),
                             parser: parser.clone(),
                         });
@@ -459,7 +464,9 @@ impl LinterRule for ShadowedChoice {
                                  later choice can never match:\n \
                                  {i}: {first:?}\n \
                                  {j}: {second:?}\n\
-                                 Reorder them so the more specific choice comes first."
+                                 Reorder them so the more specific choice comes first.",
+                                first = first.kind(),
+                                second = second.kind(),
                             ),
                             parser: parser.clone(),
                         });
@@ -668,7 +675,7 @@ impl LinterRule for UnnecessaryInput {
                     "A flatten parser delegating to a parser ({:?}) that is \
                         returning the accepted input string adds unnecessary overhead and \
                         can be removed.",
-                    delegate.clone(),
+                    delegate.kind(),
                 ),
                 parser: parser.clone(),
             });
@@ -742,7 +749,7 @@ impl LinterRule for UnreachableChoice {
                                 {}",
                             i,
                             i,
-                            child,
+                            child.kind(),
                             format_iterable(&parser.children()[i + 1..], Some(i + 1))
                         ),
                         parser: parser.clone(),
@@ -783,7 +790,8 @@ impl LinterRule for UnreachableOptional {
                     description: format!(
                         "The parser {delegate:?} always succeeds, so making it optional has no \
                          effect: `opt()` never gives `None`, and `opt_with()` never uses its \
-                         value."
+                         value.",
+                        delegate = delegate.kind(),
                     ),
                     parser: parser.clone(),
                 });

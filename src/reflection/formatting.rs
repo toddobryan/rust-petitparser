@@ -12,7 +12,8 @@ pub(crate) fn format_iterable(parsers: &[Rc<dyn HasChildren>], offset: Option<us
             Some(os) => buffer.push_str(&format!(" {}: ", os + i)),
             None => buffer.push_str(" - "),
         }
-        buffer.push_str(&format!("{:?}", p));
+        // `kind()`, not the parser's `Debug`, which prints its whole subtree.
+        buffer.push_str(&format!("{:?}", p.kind()));
     }
     buffer
 }

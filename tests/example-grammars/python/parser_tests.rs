@@ -45,8 +45,9 @@ fn shown<T: Debug + Display + 'static>(parser: &impl Parser<T>, input: &str) -> 
 
 #[gtest]
 fn linter_reports_nothing() {
-    // Dart's linter leaves out its info rules, such as "Duplicate parser". They aren't run at
-    // all here: two of them take seconds on this grammar's 2400 parsers (docs/linter.md).
+    // Dart's linter leaves out its info rules, such as "Duplicate parser", unless asked, and so
+    // does this test. That one compares every pair of this grammar's 2400 parsers, which takes
+    // about a second (docs/linter.md).
     let rules: Vec<&dyn LinterRule> = ALL_LINTER_RULES
         .iter()
         .copied()

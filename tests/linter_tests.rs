@@ -1660,7 +1660,13 @@ fn unused_result_shows_the_path_to_the_result() {
     let root: Rc<dyn HasChildren> = Rc::new(p);
     let opt = root.children()[2].clone();
     let token = opt.children()[0].clone();
-    let path = format!(" 1: {root:?}\n 2: {opt:?}\n 3: {token:?}\n");
+    // Each parser's kind, not its `Debug`, which would print its whole subtree.
+    let path = format!(
+        " 1: {:?}\n 2: {:?}\n 3: {:?}\n",
+        root.kind(),
+        opt.kind(),
+        token.kind()
+    );
     let issues = linter(root, &[&UnusedResult]);
     assert_that!(issues.len(), eq(1));
     expect_that!(issues[0].description, contains_substring(path));

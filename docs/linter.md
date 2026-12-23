@@ -241,19 +241,23 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   not ported. Regex char parsers are
   no longer in this deferred list — see "Ported dart's regex-backed `PatternParser`" above.
 
-- **Two Info rules are slow on a big grammar (found 2026-12-23).** On the Python example's
-  grammar (2443 parsers), "Duplicate parser" takes 3.7 s and "Unused result" 3.8 s in a release
-  build (5.8 s and 4.4 s in debug); every other rule takes under 5 ms. Nearly all of it is writing
-  the messages, not finding the issues: the messages print parsers with `{:?}`, and a parser's
+- **Linter messages print `kind()`, not a parser's `Debug` (fixed 2026-12-23).** Before that, on
+  the Python example's grammar (2443 parsers), "Duplicate parser" took 3.7 s and "Unused result"
+  3.8 s in a release build (5.8 s and 4.4 s in debug); every other rule took under 5 ms. Nearly
+  all of it was writing the messages, not finding the issues: the messages print parsers with `{:?}`, and a parser's
   `Debug` prints its whole subtree. A `SettableParserRef` prints the rule it points to and stops
   only at a rule already on the path being printed, so a rule used in 50 places is printed 50
   times. One parser's `Debug` averages 29 MB on this grammar, the two rules' messages total 1.9 GB
   and 1.1 GB, and printing every parser once takes 196 s. Walking the graph is cheap:
   `children()` on every parser takes 0.4 ms. Dart's `Parser.toString()` is the class name plus the
   parser's own settings, never its children; `trace` already prints `kind()` for the same reason.
-  - The comparisons are quadratic too, in dart as in ours, but that's secondary: dart's "Duplicate
-    parser" takes 688 ms on its own Python grammar (1230 parsers, fewer because its `ref1` shares
-    each token parser where ours builds one per call).
+  `format_iterable` and every rule's message now print `kind()`, so the messages went from 1.9 GB
+  to 28 KB, "Unused result" to 2 ms and "Duplicate parser" to 0.93 s (160 ms in release). Don't
+  print a parser with `{:?}` in a message: on a big grammar it can be megabytes.
+  - What's left of "Duplicate parser" is its comparisons, which are quadratic in dart as in ours:
+    dart's takes 688 ms on its own Python grammar (1230 parsers, fewer because its `ref1` shares
+    each token parser where ours builds one per call). The PORTING.md item on grouping them is
+    the fix if it matters.
   - `Analyzer::new` takes 58 ms in release (651 ms in debug). Dart's takes 4 ms, but only because
     its first, follow and cycle sets are `late final` and get built inside the first rule that
     needs them; counting those, it's about 40 ms.
