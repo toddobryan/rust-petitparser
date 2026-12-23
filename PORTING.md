@@ -15,10 +15,10 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
-**The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The only open box
-is the `Shape` idea under "Ideas for after the port". Other candidates, from CLAUDE.md's "What's
-Next": the `lisp` and `regexp` examples, the `FnWithText`/`func!` rewrite, and failure-path
-performance (benchmark first).
+**The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The open boxes
+are under "Ideas for after the port": `ChoiceParser::new` with any number of alternatives, and
+the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the `lisp` and `regexp`
+examples, the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
 
 Replace this section at the end of each session.
 
@@ -536,6 +536,22 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
   - Tests: Claude will add a capturing `flat_map` (the case a `fn` pointer couldn't do), equality
     tests (one named function used twice is equal, two capturing closures aren't, a clone equals
     its original), and a `rebuild` through `transform`.
+
+- [ ] Let `ChoiceParser::new` take any number of alternatives, as `SequenceParser::new` does
+  - Raised by Todd on 2026-12-22, for the same reason as `SequenceParser`: a choice built from data
+    (a rule read from a grammar file) can have one alternative, or none. Today `new` panics below
+    two (`src/parser/combinator/choice.rs:22-25`); dart asserts only that it isn't empty
+    (`choice.dart:103`).
+  - One alternative already works once the assert goes: the joiner is never called, and the
+    failure is that alternative's.
+  - None needs a decision. `parse_on` would reach the `expect` at `choice.rs:80`, so it needs a
+    failure of its own (something like `failure()`'s, at the current position). To the analyzer
+    an empty choice has no children, so it's a terminal in its own first set, as an empty
+    `SequenceParser` is, though it never succeeds; `always_succeeds` must say `false`. Or keep
+    dart's rule and reject only an empty `Vec`.
+  - Leave `choice!` and `choice_unit!` at two or more: in code, one alternative is just the parser.
+  - Tests: `choice_parser_rejects_a_single_choice` and `choice_parser_rejects_an_empty_vec`
+    (`tests/combinator_tests.rs:534-544`) change to match.
 
 - [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
   `follow_steps`
