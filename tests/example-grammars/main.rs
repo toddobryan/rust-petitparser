@@ -6,6 +6,7 @@ mod lisp;
 mod math;
 mod pascal;
 mod prolog;
+mod regexp;
 mod smalltalk;
 mod tabular;
 mod uri;

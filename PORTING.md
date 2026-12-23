@@ -6,8 +6,9 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 ## Where we left off (2026-12-22)
 
 All 1049 tests pass on `main`. **On the local branch `lisp-example`** (not merged or pushed,
-waiting for Todd's review): the Lisp interpreter from the examples at `v7.3.0`, with 81 more tests
-(CLAUDE.md, "lisp"), and any further examples Claude ported overnight on 2026-12-22. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+waiting for Todd's review): the Lisp interpreter (81 tests) and the regexp engine (44 tests) from the
+examples at `v7.3.0`, one commit each (CLAUDE.md, "lisp" and "regexp"), and any further examples
+Claude ported overnight on 2026-12-22. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
@@ -19,7 +20,8 @@ An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser sha
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
 **The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The open boxes
 are under "Ideas for after the port": `ChoiceParser::new` with any number of alternatives, and
-the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the `regexp` example, the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
+the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the markdown and python
+examples, the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
 
 Replace this section at the end of each session.
 
