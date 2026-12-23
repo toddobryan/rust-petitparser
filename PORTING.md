@@ -15,7 +15,10 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
-Next: streaming, the last box under "New upstream features".
+**The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). The only open box
+is the `Shape` idea under "Ideas for after the port". Other candidates, from CLAUDE.md's "What's
+Next": the `lisp` and `regexp` examples, the `FnWithText`/`func!` rewrite, and failure-path
+performance (benchmark first).
 
 Replace this section at the end of each session.
 
@@ -410,7 +413,8 @@ Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a
 ## New upstream features
 
 Todd decided these on 2026-12-21: port `.then`, then `Indent`, then the synchronous part of
-streaming. One commit each. The debug tools come before `Indent` (see the next item).
+streaming. One commit each. The debug tools come before `Indent` (see the next item). On 2026-12-22
+Todd dropped streaming (see "Not in this plan").
 
 - [x] The debug tools (`747eccd`, `569376b`, `13205cd`, `fa0d387`), with a `rebuild` method on every
   parser to copy a grammar, as dart's `transformParser` does
@@ -451,19 +455,6 @@ streaming. One commit each. The debug tools come before `Indent` (see the next i
   - Done on 2026-12-22 by Claude, at Todd's request, in `src/indent.rs`; CLAUDE.md lists the
     differences from dart. `tests/indent_tests.rs` has dart's 22 tests, which all passed with dart's
     positions, plus `with_parser_takes_any_step` and `traced_during_restores_indentation`.
-- [ ] Streaming (`8c807d8` through `4c70d2f`, final form at `v7.3.0`): parses input that arrives
-  in chunks
-  - Port `parseIterable` as an `Iterator` of results that must follow each other with no gap, with
-    the `onMatch`, `onError` and `onClose` callbacks. Unlike `all_matches`, it reports a gap rather
-    than skipping it.
-  - Port `ParseDecoderSink` as a plain struct with `push(&str) -> Vec<T>` and `finish()`, which
-    carries an unfinished match into the next chunk.
-  - Skip `parseStream`, `parseStreamChunks`, `toConverter` and `Stream.parseWith`: they are glue for
-    Dart's `Stream` and `Converter`, and we have no async.
-  - Upstream returns a match that succeeds at the end of a chunk right away, so `letter().plus()`
-    on `"fo"` then `"o"` gives `"fo"` and `"o"`. Keep that and document it, as upstream does.
-  - Tests: `test/stream/` (53), minus those for the skipped wrappers.
-
 ## Gaps found on 2026-12-21
 
 Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21.
@@ -569,4 +560,11 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
   `5487660`), and class modifiers (`5453720`, `f848cd0`).
 - **Dart only:** `toPattern()` (`lib/src/matcher/pattern.dart`), which makes a parser a Dart `Pattern`.
   Rust's `std::str::pattern::Pattern` is unstable, and `all_matches` already covers the use.
+- **Streaming (`8c807d8` through `4c70d2f`).** Dropped by Todd on 2026-12-22: little value, and
+  parsing in chunks can give a different result than parsing the same string, since upstream
+  returns a match that succeeds at the end of a chunk right away (`letter().plus()` on `"fo"` then
+  `"o"` gives `"fo"` and `"o"`). The plan was `parseIterable` as an `Iterator` of results with no
+  gaps between them (unlike `all_matches`, which skips gaps), and `ParseDecoderSink` as a struct
+  with `push(&str) -> Vec<T>` and `finish()`, skipping the `Stream`/`Converter` glue. Tests would
+  come from `test/stream/` (53).
 - **Nothing to port:** the docs, CI and test-layout commits.

@@ -5,9 +5,9 @@ A Rust port of PetitParser (originally Dart/Java).
 ## Reference Checkout
 The dart-petitparser reference clone at `/home/toddobryan/code/dart/dart-petitparser` is pinned
 to tag `v7.3.0` (detached HEAD at `3cc71f7`, moved from `v7.0.2` on 2026-12-19) — use this as the
-ground truth for parity checks rather than `origin/main`. Until the port below is done, some of our
-code still matches `v7.0.2` (`a8579a0`), so a difference from the clone may just be an unticked item
-in PORTING.md; read the older code with `git show v7.0.2:<path>`.
+ground truth for parity checks rather than `origin/main`. The port below finished on 2026-12-22,
+except for streaming, which Todd dropped (PORTING.md, "Not in this plan"); read the older code
+with `git show v7.0.2:<path>`.
 
 When we adopted `v7.0.2`, we diffed it against our previous reference point (`807dece`, 7 commits
 past `v7.0.1`): almost entirely doc-comment-only changes, except one new
@@ -30,10 +30,10 @@ depends on `petitparser ^7.0.0`; the later `v7.3.0` needs
 port, also read `git show v7.3.0:lib/src/prolog/parser.dart`: it merges grammar and parser into one
 typed definition (closer to `#[grammar]`) and clears the variable scope at the *start* of each
 rule/query, where `ca5b73a` clears it only after a complete rule, so variables can leak between
-queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is in progress; see
+queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is done; see
 "Porting 7.0.2 → 7.3.0" below.
 
-## Porting 7.0.2 → 7.3.0 (started 2026-12-16)
+## Porting 7.0.2 → 7.3.0 (2026-12-16 to 2026-12-22)
 The working checklist, including the bugs reproduced in our code, is [PORTING.md](PORTING.md). Read it
 at the start of a session and tick items there, not here. Order: Prolog example grammar first, then
 the upstream commits in the order PORTING.md lists them, one Rust commit per item. The debug tools,
