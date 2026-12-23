@@ -72,6 +72,7 @@ crate. Single `Cargo.lock` at the root.
 ```
 src/
   prelude.rs    - public re-export surface (see Workspace Layout)
+  indent.rs     - Indent: same and during, for indentation-based grammars (dart's lib/indent.dart)
   core/
     context.rs    - Context, Success, Failure, ParseResult
     location.rs   - TextLocation (1-based line and column), location_at
@@ -350,7 +351,7 @@ hit the compiler error cold):
 - Tests split across multiple files: `character_tests.rs`, `combinator_tests.rs`, `repeater_tests.rs`,
   `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `has_children_tests.rs` (the `HasChildren`
   tree-walk tests — see "Storage model"), `transform_tests.rs`, `trace_tests.rs`, `progress_tests.rs`, `profile_tests.rs`, `backtrack_tests.rs` and
-  `diagnose_tests.rs` (the debug tools)
+  `diagnose_tests.rs` (the debug tools), `indent_tests.rs`
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
@@ -358,7 +359,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1015 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1039 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -469,6 +470,21 @@ hit the compiler error cold):
   `line_and_column_of`, `position_string`, `to_position_string`, `Token::line` and `Token::column`.
   Dart keeps `toPositionString` and only deprecates the rest. Dart's `locationAt` can also resume from an earlier location; nothing
   there uses it, so we left it out.
+- `Indent` (`src/indent.rs`, upstream `30c1f12`/`71cb183`, 2026-12-22): `same()` matches the
+  current indentation, and `during(p)` runs `p` one level deeper, restoring the level after it
+  whether `p` succeeds or fails. Built from combinators as dart's is (`only_if` closures sharing an
+  `Rc<RefCell<..>>` of the stack and current indentation, `and`, a `SELECT_FIRST` choice and
+  `skip`), so the analyzer and lints see ordinary parsers; `only_if` has no fast path, so the
+  state updates under `fast_parse_on` too. Dart's deprecated `increase`/`decrease` aren't public.
+  Differences: `Indent<T = char>` is generic over the step's value, with `new()` (space or tab),
+  `with_char_parser(CharParser, message)` (reads runs with `star_string`/`plus_string`, which the
+  `CharacterRepeater` lint wants) and `with_parser(any parser, message)` (`.star().input_with_message`);
+  the default message is "expected indentation", where dart's is "indented expected"; `same()` and
+  the state readers `current()`/`stack()` are methods; it isn't `Clone`, since a clone would share
+  the state. `FailureParser` is only a `Parser<()>`, so `during`'s rollback alternative maps it to
+  the delegate's type with an `unreachable!`. Dart's indent tests expect an empty linter, which in
+  dart ignores info rules: they also give `DuplicateParser` and `UnusedResult` here, so
+  `indent_tests.rs` filters out `LinterType::Info`.
 - `ExpressionBuilder<T>` / `ExpressionGroup<T>` (`src/expression/`, exported via prelude) —
   precedence-climbing grammar builder ported from dart-petitparser's `lib/expression.dart`:
   the builder's `primitive()`, `wrapper()`, `group()` and `build()`, and the group's `prefix()`,

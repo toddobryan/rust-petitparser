@@ -5,7 +5,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-22)
 
-All 1015 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1039 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
@@ -14,9 +14,9 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 `backtrack` and `diagnose` report through `Action::Hook`.
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
-closures.
-Next: `Indent`, under "New upstream features", then the list sequence under "Gaps found on
-2026-12-21".
+closures. `Indent` is done.
+Next: the list sequence under "Gaps found on 2026-12-21", then streaming under "New upstream
+features".
 
 Replace this section at the end of each session.
 
@@ -440,7 +440,7 @@ streaming. One commit each. The debug tools come before `Indent` (see the next i
   - Tests: the same non-capturing closure from a helper called twice is equal, two identical
     closure expressions aren't, and a capturing closure equals only a clone of its parser, since
     each `only_if` call wraps its closure in a new `Rc`.
-- [ ] `Indent` (`30c1f12`, `71cb183`): parses indentation-based syntax
+- [x] `Indent` (`30c1f12`, `71cb183`): parses indentation-based syntax
   - Port `same` and `during` only. `increase` and `decrease` are deprecated upstream, so leave
     them and their tests out.
   - The stack and current indentation change during a parse, but `parse_on` takes `&self`, so
@@ -449,6 +449,9 @@ streaming. One commit each. The debug tools come before `Indent` (see the next i
   - Document that one `Indent` can't serve two parses at once, and that a parse that panics
     leaves its state dirty, as in dart.
   - Tests: `test/indent/indent_test.dart` (24), minus the deprecated ones.
+  - Done on 2026-12-22 by Claude, at Todd's request, in `src/indent.rs`; CLAUDE.md lists the
+    differences from dart. `tests/indent_tests.rs` has dart's 22 tests, which all passed with dart's
+    positions, plus `with_parser_takes_any_step` and `traced_during_restores_indentation`.
 - [ ] Streaming (`8c807d8` through `4c70d2f`, final form at `v7.3.0`): parses input that arrives
   in chunks
   - Port `parseIterable` as an `Iterator` of results that must follow each other with no gap, with

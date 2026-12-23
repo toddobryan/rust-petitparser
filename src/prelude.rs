@@ -12,6 +12,7 @@ pub use crate::debug::progress::{ProgressFrame, progress, progress_with};
 pub use crate::debug::trace::{TraceEvent, trace, trace_with};
 pub use crate::expression::builder::ExpressionBuilder;
 pub use crate::expression::group::ExpressionGroup;
+pub use crate::indent::Indent;
 pub use crate::parser::action::continuation::Continuation;
 pub use crate::parser::character::*;
 pub use crate::parser::combinator::choice::*;
