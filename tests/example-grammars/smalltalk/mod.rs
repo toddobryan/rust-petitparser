@@ -24,10 +24,8 @@
 // matched spans (`numberToken().value`) back into `num.parse`/`int.parse`.
 // We compute the f64 value directly while parsing instead (no
 // build-a-string-then-reparse round trip) — same result, idiomatic Rust.
-// `exponent()` faithfully requires a literal `-` (ported as-is from dart's
-// `char('-').seq(decimalInteger)`), so a positive exponent like `3e4` is not
-// actually reachable through this grammar; untested upstream too, left as-is
-// per this project's "port bugs faithfully" convention.
+// Since v7.3.0 an exponent's `-` is optional (`2.5e3`), and a scaled decimal
+// tries `mantissa` before `decimalInteger`, so `1.5s2` parses.
 
 mod ast;
 
@@ -108,7 +106,11 @@ pub mod smalltalk_grammar {
     }
 
     fn exponent() -> impl Parser<f64> {
-        seq!(char('-'), decimal_integer() => |_, d| -d)
+        seq!(
+            char('-').opt(),
+            decimal_integer() =>
+            |neg, d| if neg.is_some() { -d } else { d }
+        )
     }
 
     fn mantissa() -> impl Parser<f64> {
@@ -121,15 +123,17 @@ pub mod smalltalk_grammar {
         seq!(
             mantissa(),
             seq!(exponent_letter(), exponent()).opt() =>
+            // `m * 10f64.powf(e)` would round twice: `1.5q-1` would be
+            // 0.15000000000000002. Dart parses the text as one number instead.
             |m, exp| match exp {
-                Some((_, e)) => m * 10f64.powf(e),
+                Some((_, e)) => format!("{m}e{e}").parse::<f64>().unwrap(),
                 None => m,
             }
         )
     }
 
     fn scaled_mantissa() -> impl Parser<f64> {
-        choice!(decimal_integer(), mantissa())
+        choice!(mantissa(), decimal_integer())
     }
 
     fn fractional_digits() -> impl Parser<f64> {
@@ -1004,6 +1008,14 @@ mod tests {
         verify(g.number_literal(), "10r10", Literal::Number(10.0));
         verify(g.number_literal(), "8r777", Literal::Number(511.0));
         verify(g.number_literal(), "16rAF", Literal::Number(175.0));
+        verify(g.number_literal(), "-16rAF", Literal::Number(-175.0));
+        verify(g.number_literal(), "1.5s2", Literal::Number(1.5));
+        verify(g.number_literal(), "10s", Literal::Number(10.0));
+        verify(g.number_literal(), "-1.5s2", Literal::Number(-1.5));
+        verify(g.number_literal(), "1.5d2", Literal::Number(150.0));
+        verify(g.number_literal(), "1.5q-1", Literal::Number(0.15));
+        // Not in dart's tests: a positive exponent, reachable since v7.3.0.
+        verify(g.number_literal(), "2.5e3", Literal::Number(2500.0));
     }
 
     #[gtest]
@@ -1453,6 +1465,93 @@ mod tests {
                 vec![],
             ),
         );
+    }
+
+    #[gtest]
+    fn linter_reports_nothing() {
+        // Dart runs its linter with its info rules left out, as `linter` does by default there.
+        // Dart's "parser linter" test lints the same grammar again with its parser actions;
+        // ours builds the AST in the grammar, so this one test covers both.
+        let rules: Vec<&dyn LinterRule> = ALL_LINTER_RULES
+            .iter()
+            .copied()
+            .filter(|rule| rule.severity() != LinterType::Info)
+            .collect();
+        let issues: Vec<String> = linter(std::rc::Rc::new(SmalltalkGrammar::new()), &rules)
+            .into_iter()
+            .map(|issue| format!("{}: {}", issue.title, issue.description))
+            .collect();
+        expect_that!(issues, is_empty());
+    }
+
+    /// Checks that `parser` fails on all of `inputs`, on both parse paths.
+    fn fails_on<T: Debug + 'static>(parser: &impl Parser<T>, inputs: &[&str]) {
+        for input in inputs {
+            expect_true!(parser.parse(input).is_err(), "parse of {input:?}");
+            expect_true!(
+                parser.fast_parse_on(&Context::new(input, 0)).is_none(),
+                "fast parse of {input:?}"
+            );
+        }
+    }
+
+    // Dart's "negative syntax edge-cases" group.
+
+    #[gtest]
+    fn empty_and_incomplete_methods() {
+        let g = SmalltalkGrammar::new();
+        fails_on(
+            &g,
+            &["", "   ", "123", "foo:", "foo ^", "foo :=", "foo: a bar:"],
+        );
+    }
+
+    #[gtest]
+    fn unclosed_block_closures() {
+        let g = SmalltalkGrammar::new();
+        fails_on(
+            &g,
+            &[
+                "foo [ :x | x + 1",
+                "foo [ 1 + 2",
+                "foo [ | a | a := 1",
+                "foo [ [ 1 + 2 ]",
+            ],
+        );
+    }
+
+    #[gtest]
+    fn unclosed_parenthesized_expressions() {
+        let g = SmalltalkGrammar::new();
+        fails_on(
+            &g,
+            &["foo ( 1 + 2", "foo (( 1 )", "foo ( 1", "foo 1 + (2 * 3"],
+        );
+    }
+
+    #[gtest]
+    fn unclosed_literal_and_byte_arrays() {
+        let g = SmalltalkGrammar::new();
+        fails_on(&g, &["foo #( 1 2", "foo #[ 1 2", "foo #( #a #b"]);
+    }
+
+    #[gtest]
+    fn unclosed_strings_and_comments() {
+        let g = SmalltalkGrammar::new();
+        fails_on(&g, &["foo 'unclosed string", "foo \"unclosed comment"]);
+    }
+
+    #[gtest]
+    fn invalid_numbers() {
+        // Dart builds `number` alone; ours is private, and `number_literal` only adds trimming.
+        let g = SmalltalkGrammar::new();
+        fails_on(&g.number_literal().end(), &["12r", "1.2e", "1.2e+", "1."]);
+    }
+
+    #[gtest]
+    fn malformed_cascades_and_pragmas() {
+        let g = SmalltalkGrammar::new();
+        fails_on(&g, &["; cascadeWithoutReceiver", "foo < pragma"]);
     }
 
     #[gtest]

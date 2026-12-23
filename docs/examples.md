@@ -223,7 +223,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
       alternative (a 3-part `seq3` that needed widening to `seq4`); `factory_constructor_declaration()`
       was missing its final `formalParameterList` part (`seq4` widened to `seq5`).
   - **smalltalk** — done (`tests/example-grammars/smalltalk/{ast,mod}.rs`, ~60 rules via
-    `#[grammar]`, 29 test functions covering all 144 `verify(...)` cases from dart's
+    `#[grammar]`, 37 test functions covering all 150 `verify(...)` cases from dart's
     `test/smalltalk_test.dart` plus the `start`/full-method smoke test). Unlike dart.rs, this
     grammar *does* build a real AST (smalltalk_test.dart's matchers inspect `.value`/`.name`/
     `.receiver`/`.selector`/`.selectorType`/`.arguments`/etc.), so the value-erasure trick doesn't
@@ -266,10 +266,19 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
       *string* assembled from the matched span (`numberToken().value`) back through
       `num.parse`/`int.parse`. Ported as direct `f64` computation while parsing instead (radix
       integers via `i64::from_str_radix`, decimals via `"{int}.{frac}".parse()`) — same result, no
-      round trip. `exponent()` faithfully requires a literal `-` (ported as-is from dart's
-      `char('-').seq(decimalInteger)`), so a positive exponent like `3e4` isn't actually reachable
-      through this grammar — untested upstream too (no `dart_test.dart` case exercises it), left
-      as-is per the "port bugs faithfully" convention rather than silently fixing it.
+      round trip. The one exception is a float with an exponent: `m * 10f64.powf(e)` rounds twice
+      (`1.5q-1` came out 0.15000000000000002), so `float()` formats `"{m}e{e}"` and parses that
+      once, as dart does.
+    - **Updated to `v7.3.0` (2026-12-23).** Two grammar changes: an exponent's `-` is optional now
+      (`seq2(char('-').optional(), decimalInteger)`, so `2.5e3` parses; before, only negative
+      exponents were reachable), and `scaledMantissa` tries `mantissa` before `decimalInteger`, so
+      `1.5s2` parses instead of stopping after `1`. New tests: NumberLiteral13-18, the linter
+      (non-Info rules, which is what dart's `linter` runs by default; dart's "parser linter" lints
+      the same grammar again, so one test covers both), and dart's "negative syntax edge-cases"
+      group, each checking both parse paths. The rewritten dart tests use `checks` matchers
+      (`smalltalk_checks.dart`) that still look only at the logical shape, so the simplified AST
+      stands. Not ported: the `token(123)` test, which throws on a non-string, non-parser argument
+      that static typing rules out.
     - **`binary()` uses `one_of(...)`, not `pattern(...)`.** dart's binary-selector-character rule
       is `anyOf(r'!%&*+,-/<=>?@\|~')` — an exact character *set* (`anyOf`, our `one_of`), not a
       range-based char class. Using `pattern(...)` here instead would have been a real bug: that

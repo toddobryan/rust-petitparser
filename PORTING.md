@@ -2,14 +2,14 @@
 
 ## Where we left off (2026-12-23)
 
-All 1565 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
+All 1573 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
 own code then, and what we left out ("Not in this plan") are in
 [docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, and the
 linter's messages print `kind()` now ([docs/linter.md](docs/linter.md)).
 
 Updating the examples ported before Lisp to `v7.3.0` (Todd decided 2026-12-23): **json, math,
-tabular, uri and bibtex are done** ([docs/examples.md](docs/examples.md)). Next: smalltalk (tests
-rewritten), then Dart and Pascal, which now build ASTs. `git diff
+tabular, uri, bibtex and smalltalk are done** ([docs/examples.md](docs/examples.md)). Next: Dart
+and Pascal, which now build ASTs. `git diff
 --stat ca5b73a v7.3.0 -- lib test` in the examples clone lists what changed. Lisp, regexp,
 markdown and python are already at `v7.3.0`.
 
