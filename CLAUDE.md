@@ -359,8 +359,9 @@ hit the compiler error cold):
   `json.rs` + `expr.rs` + `bibtex.rs` + `pascal.rs` + `dart.rs` + `smalltalk/{ast,mod}.rs`
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
-  `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1049 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+  `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
+  `prolog/` and `lisp/` (interpreters: a `#[grammar]` parser, an evaluator and their tests)
+- 1130 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1062,9 +1063,9 @@ already covered by whole-parser `Rc`; measure before revisiting). What actually 
 - **Done (2026-12-21): `transform` and the debug tools** (see "What's Implemented"). Of what the
   graph copy also enables, `optimize` waits for a benchmark (PORTING.md, "Not in this plan"), and
   dart's `replace`/`resolve` aren't needed: our settables are the recursion, not a step to remove.
-- **Separate initiatives:** the `dart-petitparser-examples` grammars (lisp/prolog interpreters,
-  regexp engine — note `tests/example-grammars/prolog/` may already be in progress); a
-  benchmark-driven look at failure-path perf (lazy messages, not `Rc<str>`).
+- **Separate initiatives:** the rest of the `dart-petitparser-examples` grammars (the regexp
+  engine, markdown, python; prolog and lisp are done); a benchmark-driven look at failure-path
+  perf (lazy messages, not `Rc<str>`).
 
 See the dedicated bullets below for each. Roughly equal priority within a size band.
 
@@ -1226,8 +1227,26 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
        itself reversed (pop terms/ops from the end in lockstep) instead of the repetition shape.
        Caught by two test failures (`pow_error`'s `"1 ^ 2 ^"` case and `builder_epsilon_right`),
        both of which disappeared once the shape was fixed — no other tests regressed.
-  - **lisp**, **prolog** — full interpreters (cons cells, environments, native functions), not
-    just grammars. Substantial scope beyond parsing.
+  - **prolog** — done (`tests/example-grammars/prolog/`; see PORTING.md, step 1).
+  - **lisp** — done (`tests/example-grammars/lisp/`, from `v7.3.0`, 2026-12-22; all of
+    `test/lisp_test.dart` and the two `evalInteractive` tests from `test/bin/lisp_test.dart`).
+    Dart's `dynamic` values became a `Value` enum (`Null`, which is also the empty list, `Bool`,
+    `Number`, `String`, `Name`, `Cons`, `Quote`, `Function`). `Number` is dart's `num`: `Int(i64)`
+    or `Float(f64)`, ints wrap on overflow, `/` always gives a double, `%` is Euclidean, and
+    `1 == 1.0`. Names are interned in a thread-local set, so equal names are the same `Rc`, as
+    dart's `identical` test checks. A `Cons` holds `RefCell`s, for `car!` and `cdr!`. Evaluation
+    returns `Result<Value, LispError>`, with one variant per thing dart throws (`Parse`,
+    `Argument`, `State`, `Type` for dart's `TypeError`s and `NoSuchMethodError`s, and
+    `DivisionByZero`). Natives are plain `fn`s, except `print`, a closure over its `Printer`.
+    `NativeEnvironment`/`StandardEnvironment` are the functions `native_environment(_with)` and
+    `standard_environment`. Dart's `ref2(bracket, ..)` became three rules (`parens`, `brackets`,
+    `braces`) calling a free `bracket` function, so `atom_choice` and `list` share them as dart's
+    cached `ref2`s do, and the rule `string` is `string_value`, since it would hide the prelude's
+    `string()`. A lambda keeps its environment, so an environment that binds a lambda made in it
+    is an `Rc` cycle and leaks; fine for an example. Not ported: the command line around
+    `evalInteractive` (no binary; see the decision at the end of this list) and the `hashCode`
+    check (`Value` isn't `Hash`). The linter test passes with only "Duplicate parser" left out, as
+    in dart.
   - **dart** (the grammar, not this project) — done (`tests/example-grammars/dart.rs`, ~180
     rules via `#[grammar]`, 81 tests ported from dart's own `test/dart_test.dart`). Every rule —
     including leaf lexical tokens — is typed `impl Parser<()>` throughout, a deliberate departure

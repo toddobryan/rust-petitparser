@@ -2,6 +2,7 @@ mod bibtex;
 mod dart;
 mod expr;
 mod json;
+mod lisp;
 mod math;
 mod pascal;
 mod prolog;
