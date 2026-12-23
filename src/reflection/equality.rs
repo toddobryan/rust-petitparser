@@ -225,6 +225,24 @@ mod tests {
     }
 
     #[test]
+    fn sequence_parser_compares_its_parts() {
+        let chars = |text: &str| {
+            SequenceParser::new(
+                text.chars()
+                    .map(|c| Rc::new(char(c)) as Rc<dyn Parser<char>>)
+                    .collect(),
+            )
+        };
+        assert!(equal(chars("ab"), chars("ab")));
+        assert!(equal(chars(""), chars("")));
+        assert!(!equal(chars("ab"), chars("ba")));
+        assert!(!equal(chars("ab"), chars("abc")));
+        // Its kind is a `SeqN`'s, so equal parts make them equal, though one returns a `Vec` and
+        // the other a tuple. Dart's are different classes, and unequal.
+        assert!(equal(chars("ab"), seq2(char('a'), char('b'))));
+    }
+
+    #[test]
     fn opt_compares_its_delegate() {
         assert!(equal(char('a').opt(), char('a').opt()));
         assert!(!equal(char('a').opt(), char('b').opt()));

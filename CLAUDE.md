@@ -84,7 +84,8 @@ src/
     character.rs  - CharParser, PredicateCharParser, any(), char(), letter(), digit(), one_of(), etc.
     combinator/
       choice.rs     - ChoiceParser<T> { choices: Vec<Rc<dyn Parser<T>>>, joiner } (built by choice!)
-      sequence.rs   - Seq2-12 via impl_seqs! macro (generic over value types T1..Tn only)
+      sequence.rs   - Seq2-12 via impl_seqs! macro (generic over value types T1..Tn only), and
+                      SequenceParser<T> (a runtime Vec of parsers, returns Vec<T>)
       settable.rs   - SettableParser<T> / SettableParserRef<T> for recursive grammars
       lookahead.rs  - AndParser<T>, NotParser<T>
       optional.rs   - OptionalParser<T> (opt), OptionalWithParser<T> (opt_with)
@@ -359,7 +360,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1039 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1049 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -390,6 +391,15 @@ hit the compiler error cold):
   have an inherent `then` that returns the next size up, so `a.then(b).then(c)` is a `Seq3` with
   a flat tuple. The inherent method wins over the trait's. It only flattens when the receiver's
   type is a `SeqN`: on `Seq12`, behind `impl Parser`, or on a `#[grammar]` rule it nests.
+- `SequenceParser<T>` (`sequence.rs`, dart's `toSequenceParser()`, 2026-12-22):
+  `SequenceParser::new(Vec<Rc<dyn Parser<T>>>)` runs the parts in order and returns a `Vec<T>`, for
+  sequences built from data (a rule body read from a grammar file), as `ChoiceParser::new` is for
+  alternatives. Any length, including 0, which succeeds with `vec![]`. Its `kind()` is
+  `ParserKind::Seq`, the `SeqN`s' variant, so the analyzer and lints treat it as a sequence with no
+  changes (`Seq` is only matched by `is_sequence` and `always_succeeds`). The cost: it compares equal
+  to a `SeqN` over equal parts, which only `DuplicateParser` (Info) can see; dart's are different
+  classes. An empty one is a terminal to the analyzer, in its own first set, as in dart. We skip
+  dart's untyped `.seq()` and `&`; `.then` replaces them.
 - `ChoiceParser<T>`, normally built with `choice!(a, b, c)`, for 2 or more alternatives. If they all
   fail, the default joiner, `SELECT_FARTHEST`, picks the failure that got farthest;
   `choice!(..).with_joiner(SELECT_FIRST)` picks another way (also `SELECT_LAST`, dart's

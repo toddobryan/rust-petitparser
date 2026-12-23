@@ -5,7 +5,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-22)
 
-All 1039 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1049 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
@@ -14,9 +14,8 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 `backtrack` and `diagnose` report through `Action::Hook`.
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
-closures. `Indent` is done.
-Next: the list sequence under "Gaps found on 2026-12-21", then streaming under "New upstream
-features".
+closures. `Indent` and the list sequence (`SequenceParser`) are done.
+Next: streaming, the last box under "New upstream features".
 
 Replace this section at the end of each session.
 
@@ -469,12 +468,46 @@ streaming. One commit each. The debug tools come before `Indent` (see the next i
 
 Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21.
 
-- [ ] A sequence over a `Vec` of parsers with one value type, as dart's `toSequenceParser()`
+- [x] A sequence over a `Vec` of parsers with one value type, as dart's `toSequenceParser()`
   - `SequenceParser<T>` holds a `Vec<Rc<dyn Parser<T>>>` and returns a `Vec<T>`, so the parts can be
     collected at runtime, as `ChoiceParser::new` does for alternatives. It needs a `fast_parse_on`
     and a `kind()` that the analyzer treats as a sequence (`is_sequence`, `sequence_steps`).
   - Skip dart's untyped `.seq()` and `&`: they build `List<dynamic>`, and `.then` replaces them.
   - Tests: `test/parser/combinator/sequence_test.dart`, minus the untyped `.seq()` and `&` cases.
+  - Why (decided 2026-12-22): dart itself only uses it for the untyped `.seq()`, but it's the one
+    clean way to build a sequence from data, such as a rule body read from a grammar file, where
+    every part produces one common type. Folding `seq2(..).map2(..)` over a `Vec` also works, but it
+    nests N deep and puts a `map` at every level, so the equality lints can't see through it.
+  - **Hints (2026-12-22).** Put it in `src/parser/combinator/sequence.rs`, after the `SeqN`
+    macros, so the prelude's `sequence::*` already exports it. `ChoiceParser`
+    (`src/parser/combinator/choice.rs:12-98`) is the template: a private
+    `parsers: Vec<Rc<dyn Parser<T>>>`, a `pub fn new(parsers)`, the bound-free `Clone`, `children()`
+    as `ChoiceParser`'s, and `rebuild` mapping `r.transformed` over the `Vec`.
+  - `kind()` returns `ParserKind::Seq`, the variant the `SeqN`s return. That's all the analyzer
+    needs: `Seq` is matched only by `is_sequence` (`src/reflection/utilities.rs:177-179`, which
+    `sequence_steps`, `follow_steps` and the cycle sets use) and `always_succeeds.rs:61`, and both
+    treat it as "every child, in order". No new variant, no analyzer changes.
+    - The cost: a `SequenceParser` and a `SeqN` over equal children compare equal, though one
+      returns a `Vec` and the other a tuple. Only `DuplicateParser` (Info) can see it, since the
+      choice lints compare alternatives of one value type. Dart's are different classes, so
+      they're unequal there. Accept it and say so in the doc comment.
+  - `parse_on` is `impl_seq!`'s (`sequence.rs:97-105`) as a loop: thread the context, `?` each
+    failure, push each value into a `Vec::with_capacity(self.parsers.len())`. `fast_parse_on` is
+    `impl_seq!`'s (`:107-113`) as a loop too, calling `context.with_position(position)` for each
+    part.
+  - Unlike `ChoiceParser::new`, don't assert a minimum. dart allows any length, and from data an
+    empty sequence is meaningful (an empty rule body): it succeeds with `vec![]` and consumes
+    nothing. One part is fine too. Check that the analyzer agrees an empty one is nullable and
+    always succeeds; `always_succeeds`' `.all()` is vacuously true, and the first set should get
+    the sentinel because no step is required.
+  - Tests (Claude): dart's 'converter', plus 'two' and 'three' with `SequenceParser` in place of
+    `.seq()` (same positions); empty and one-part sequences; one built from data (a `Vec` of
+    `char` parsers from a string); the analyzer seeing it as a sequence (first set is the first
+    part's, nullable only when every part is); `transform` rebuilding it; the `SeqN` equality.
+  - Done on 2026-12-22 by Claude, at Todd's request, as the hints say. The analyzer needed no
+    changes. Tests: `sequence_parser_*` in `combinator_tests.rs` (5) and `reflection_tests.rs` (3,
+    including `LeftRecursion` through one), `replacing_a_part_of_a_sequence_parser` in
+    `transform_tests.rs` and `sequence_parser_compares_its_parts` in `equality.rs`.
 - [x] `impl std::error::Error for Failure`, our counterpart of dart's `ParserException`
   - `Failure` already had `Display` (`src/core/result.rs`), so a failed parse can now go through
     `?` into a `Box<dyn Error>`. Tested by `failure_is_an_error` in `context_tests.rs`.

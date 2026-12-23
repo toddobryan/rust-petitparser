@@ -798,3 +798,71 @@ fn follow_set_limited_repeater_running_at_most_once() {
         assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
     }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SequenceParser is a sequence to the analyzer, as a `SeqN` is
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn sequence<T: Debug + 'static>(parts: Vec<Rc<dyn Parser<T>>>) -> Rc<dyn HasChildren> {
+    Rc::new(SequenceParser::new(parts))
+}
+
+#[gtest]
+fn sequence_parser_first_set_and_nullability() {
+    let required = sequence::<char>(vec![Rc::new(char('a')), Rc::new(char('b'))]);
+    let analyzer = Analyzer::new(required.clone());
+    assert_that!(first(&analyzer, &required), eq(&labels(&["a"])));
+    assert_that!(analyzer.is_nullable(&required), is_false());
+
+    let optional_first =
+        sequence::<Option<char>>(vec![Rc::new(char('a').opt()), Rc::new(char('b').map(Some))]);
+    let analyzer = Analyzer::new(optional_first.clone());
+    assert_that!(first(&analyzer, &optional_first), eq(&labels(&["a", "b"])));
+    assert_that!(analyzer.is_nullable(&optional_first), is_false());
+
+    let all_optional =
+        sequence::<Option<char>>(vec![Rc::new(char('a').opt()), Rc::new(char('b').opt())]);
+    let analyzer = Analyzer::new(all_optional.clone());
+    assert_that!(
+        first(&analyzer, &all_optional),
+        eq(&labels(&["", "a", "b"]))
+    );
+    assert_that!(analyzer.always_succeeds(&all_optional), is_true());
+}
+
+#[gtest]
+fn sequence_parser_empty_is_nullable_and_always_succeeds() {
+    let empty = sequence::<char>(vec![]);
+    let analyzer = Analyzer::new(empty.clone());
+    assert_that!(analyzer.is_nullable(&empty), is_true());
+    assert_that!(analyzer.always_succeeds(&empty), is_true());
+    // With no children it's a terminal, as dart's `isTerminal` says, so like `epsilon()` it's in
+    // its own first set.
+    assert_that!(first(&analyzer, &empty), eq(&labels(&["", "Seq"])));
+}
+
+#[gtest]
+fn sequence_parser_left_recursion() {
+    let left_recursive = |first_is_rule: bool| {
+        let mut rule = SettableParser::<Vec<()>>::undefined();
+        let mut parts: Vec<Rc<dyn Parser<()>>> =
+            vec![Rc::new(char('a').unit()), Rc::new(rule.borrow().unit())];
+        if first_is_rule {
+            parts.reverse();
+        }
+        rule.set(
+            SequenceParser::new(parts)
+                .opt()
+                .map(Option::unwrap_or_default),
+        );
+        // The kinds of the parsers reported. Like dart, it reports every member of the cycle.
+        let kinds: Vec<String> = linter(Rc::new(rule.clone()), &[&LeftRecursion])
+            .into_iter()
+            .map(|issue| label(&issue.parser))
+            .collect();
+        kinds
+    };
+    let reported = left_recursive(true);
+    assert!(reported.iter().any(|kind| kind == "Seq"), "{reported:?}");
+    assert_that!(left_recursive(false), is_empty());
+}

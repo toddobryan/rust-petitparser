@@ -690,3 +690,73 @@ fn choice_still_runs_only_if_on_the_fast_path() {
     check_fast(&p, "12", 0, Some(2));
     check_fast(&p, "1", 0, None);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SequenceParser, ported from dart's `sequence_test.dart`: 'converter', and 'two' and 'three' with
+// a `SequenceParser` in place of the untyped `.seq()`.
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn chars(text: &str) -> SequenceParser<char> {
+    SequenceParser::new(
+        text.chars()
+            .map(|c| Rc::new(char(c)) as Rc<dyn Parser<char>>)
+            .collect(),
+    )
+}
+
+#[gtest]
+fn sequence_parser_two() {
+    let p = chars("ab");
+    assert_success!(p, "ab", &vec!['a', 'b'], 2);
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "x", "expected 'a', but found 'x'", 0);
+    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
+    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
+}
+
+#[gtest]
+fn sequence_parser_three() {
+    let p = chars("abc");
+    assert_success!(p, "abc", &vec!['a', 'b', 'c'], 3);
+    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "x", "expected 'a', but found 'x'", 0);
+    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
+    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
+    assert_failure!(p, "ab", "expected 'c', but reached end of input", 2);
+    assert_failure!(p, "abx", "expected 'c', but found 'x'", 2);
+}
+
+#[gtest]
+fn sequence_parser_empty_succeeds_without_consuming() {
+    let p = chars("");
+    assert_success!(p, "", &vec![], 0);
+    assert_success!(p, "abc", &vec![], 0);
+}
+
+#[gtest]
+fn sequence_parser_one_part() {
+    let p = chars("a");
+    assert_success!(p, "ab", &vec!['a'], 1);
+    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
+}
+
+/// The use it exists for: parts chosen at runtime, here from a format string, with different
+/// parsers producing one type.
+#[gtest]
+fn sequence_parser_built_from_data() {
+    let field = |kind: char| -> Rc<dyn Parser<String>> {
+        match kind {
+            'd' => Rc::new(digit().plus_string()),
+            'w' => Rc::new(letter().plus_string()),
+            other => Rc::new(char(other).map(String::from)),
+        }
+    };
+    let p = SequenceParser::new("w-d".chars().map(field).collect()).end();
+    assert_success!(
+        p,
+        "abc-123",
+        &vec!["abc".to_string(), "-".to_string(), "123".to_string()],
+        7
+    );
+    assert_failure!(p, "abc-x", "expected digit, but found 'x'", 4);
+}

@@ -144,3 +144,21 @@ fn copied_flat_map_keeps_its_closure() {
     );
     assert_that!(copy.parse("2abc").is_err(), eq(true));
 }
+
+/// `rebuild` transforms each part of a `SequenceParser`.
+#[gtest]
+fn replacing_a_part_of_a_sequence_parser() {
+    let parts: Vec<Rc<dyn Parser<char>>> = vec![Rc::new(char('a')), Rc::new(char('b'))];
+    let original: Rc<dyn Parser<Vec<char>>> = Rc::new(SequenceParser::new(parts));
+    let x: Rc<dyn Parser<char>> = Rc::new(char('x'));
+    let copy = transform(&original, |node| {
+        if node.kind() == char('b').kind() {
+            Action::replace(x.clone())
+        } else {
+            Action::Keep
+        }
+    });
+
+    assert_that!(value(copy.parse("ax")), some(eq(&vec!['a', 'x'])));
+    assert_that!(value(original.parse("ab")), some(eq(&vec!['a', 'b'])));
+}

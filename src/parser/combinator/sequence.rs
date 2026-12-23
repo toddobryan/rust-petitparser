@@ -145,3 +145,89 @@ impl_seqs!(
     Seq11 seq11 (P11, T11, p11)
     Seq12 seq12 (P12, T12, p12)
 );
+
+/// Runs its parsers one after another, and returns their values in a `Vec`: dart's
+/// `toSequenceParser()`. The parts all produce one value type, and the `Vec` can be built at
+/// runtime, such as from a grammar read from a file, as [`ChoiceParser::new`] does for
+/// alternatives. Where the parts are known when writing the grammar, `seqN` or `seq!` keeps each
+/// part's own type.
+///
+/// It can have any number of parts. With none, it succeeds with `vec![]` and consumes nothing.
+///
+/// ```
+/// use rust_petitparser::prelude::*;
+/// use std::rc::Rc;
+///
+/// let parts: Vec<Rc<dyn Parser<char>>> = "abc".chars().map(|c| Rc::new(char(c)) as _).collect();
+/// let parser = SequenceParser::new(parts);
+/// assert_eq!(parser.parse("abc").unwrap().value, ['a', 'b', 'c']);
+/// assert_eq!(parser.parse("abx").unwrap_err().position(), 2);
+/// ```
+///
+/// To the analyzer it's a sequence like a `SeqN`, of the same kind, so a `SequenceParser` and a
+/// `SeqN` over equal parsers compare equal, though one returns a `Vec` and the other a tuple. In
+/// dart they're different classes, and unequal.
+///
+/// [`ChoiceParser::new`]: crate::prelude::ChoiceParser::new
+#[derive(Debug)]
+pub struct SequenceParser<T> {
+    parsers: Vec<Rc<dyn Parser<T>>>,
+}
+
+impl<T> SequenceParser<T> {
+    pub fn new(parsers: Vec<Rc<dyn Parser<T>>>) -> Self {
+        Self { parsers }
+    }
+}
+
+// Manual `Clone`, as for the `SeqN`s, so `T` needn't be `Clone`.
+impl<T> Clone for SequenceParser<T> {
+    fn clone(&self) -> Self {
+        Self {
+            parsers: self.parsers.clone(),
+        }
+    }
+}
+
+impl<T: Debug + 'static> HasChildren for SequenceParser<T> {
+    fn kind(&self) -> ParserKind<'_> {
+        ParserKind::Seq
+    }
+
+    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+        self.parsers
+            .iter()
+            .map(|parser| parser.clone() as Rc<dyn HasChildren>)
+            .collect()
+    }
+}
+
+impl<T: Debug + 'static> Parser<Vec<T>> for SequenceParser<T> {
+    fn parse_on(&self, context: &Context) -> ParseResult<Vec<T>> {
+        let mut current = context.clone();
+        let mut values = Vec::with_capacity(self.parsers.len());
+        for parser in &self.parsers {
+            let success = parser.parse_on(&current)?;
+            values.push(success.value);
+            current = success.context;
+        }
+        Ok(Success {
+            context: current,
+            value: values,
+        })
+    }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        let mut position = context.position();
+        for parser in &self.parsers {
+            position = parser.fast_parse_on(&context.with_position(position))?;
+        }
+        Some(position)
+    }
+
+    fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<Vec<T>>> {
+        Rc::new(Self {
+            parsers: self.parsers.iter().map(|p| r.transformed(p)).collect(),
+        })
+    }
+}
