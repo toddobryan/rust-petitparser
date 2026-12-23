@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 fn addr(node: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(node) as *const ()
+    node.identity()
 }
 
 /// Diagnoses `root` with `predicate`, and returns the parser and the frames it will report.

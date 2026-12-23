@@ -1,9 +1,9 @@
 //! Tests for `backtrack` and `backtrack_with`, ported from dart's `test/debug/backtrack_test.dart`,
 //! plus our own.
 //!
-//! Dart shares a parser between choices by using the same object twice. `seq3(.., p.clone(), ..)`
-//! would wrap each clone in a new `Rc`, a node of its own with its own frame, so these tests share
-//! through the struct literal, `Seq3 { p2: p.clone(), .. }`, instead.
+//! Dart shares a parser between choices by using the same object twice. Here `seq3(.., p.clone(),
+//! ..)` wraps each clone in an `Rc` of its own, but a wrapper has its parser's identity, so it's
+//! still one node with one frame.
 
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 fn addr(node: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(node) as *const ()
+    node.identity()
 }
 
 /// Counts `root`'s repeated calls with `predicate`, and returns the parser and the frames it will
@@ -53,20 +53,9 @@ fn linear_parse_produces_no_frames() {
 fn detects_reparsed_shared_subparser() {
     let atom: Rc<dyn Parser<Vec<char>>> = Rc::new(word().plus().labeled("atom"));
     let root: Rc<dyn Parser<()>> = Rc::new(choice_unit!(
-        Seq3 {
-            p1: Rc::new(char('a')),
-            p2: atom.clone(),
-            p3: Rc::new(char('!')),
-        },
-        Seq3 {
-            p1: Rc::new(char('a')),
-            p2: atom.clone(),
-            p3: Rc::new(char('?')),
-        },
-        Seq2 {
-            p1: Rc::new(char('b')),
-            p2: atom.clone(),
-        },
+        seq3(char('a'), atom.clone(), char('!')),
+        seq3(char('a'), atom.clone(), char('?')),
+        seq2(char('b'), atom.clone()),
     ));
     let (parser, frames) = counted(&root, |_| true);
     assert!(parser.parse("a12?").is_ok());
@@ -97,20 +86,11 @@ fn sorts_by_duplicate_count_then_max_hits_with_predicate() {
     let hot: Rc<dyn Parser<char>> = Rc::new(char('b').labeled("hot"));
     let tie: Rc<dyn Parser<char>> = Rc::new(char('a').labeled("tie"));
     let top: Rc<dyn Parser<char>> = Rc::new(char('z').labeled("top"));
-    let two = |first: &Rc<dyn Parser<char>>, then: char| Seq2 {
-        p1: first.clone(),
-        p2: Rc::new(char(then)),
-    };
-    let after_a = |middle: &Rc<dyn Parser<char>>, then: char| Seq3 {
-        p1: Rc::new(char('a')),
-        p2: middle.clone(),
-        p3: Rc::new(char(then)),
-    };
-    let after_ab = |last: &Rc<dyn Parser<char>>, then: char| Seq4 {
-        p1: Rc::new(char('a')),
-        p2: Rc::new(char('b')),
-        p3: last.clone(),
-        p4: Rc::new(char(then)),
+    let two = |first: &Rc<dyn Parser<char>>, then: char| seq2(first.clone(), char(then));
+    let after_a =
+        |middle: &Rc<dyn Parser<char>>, then: char| seq3(char('a'), middle.clone(), char(then));
+    let after_ab = |last: &Rc<dyn Parser<char>>, then: char| {
+        seq4(char('a'), char('b'), last.clone(), char(then))
     };
     // On "ab!":
     // - `top` at 0 four times: 4 calls, 1 position, 3 repeated, 4@0;
@@ -178,11 +158,12 @@ fn resets_between_parses() {
 // Ours
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Sharing with `seq3(.., atom.clone(), ..)` wraps each clone in an `Rc` of its own, so each use
-/// is its own node, called once, and nothing is reported for the label. The `word` inside is
-/// still shared.
+/// `seq3(.., atom.clone(), ..)` wraps each clone in an `Rc` of its own, but the wrappers have
+/// `atom`'s identity, so `transform` hooks `atom` once and its repeated call is reported. Before
+/// `HasChildren::identity`, each wrapper was its own node, called once, and the label had no
+/// frame.
 #[gtest]
-fn sharing_through_seq3_splits_the_frames() {
+fn sharing_through_seq3_shares_the_frame() {
     let atom: Rc<dyn Parser<Vec<char>>> = Rc::new(word().plus().labeled("atom"));
     let root: Rc<dyn Parser<(char, Vec<char>, char)>> = Rc::new(choice!(
         seq3(char('a'), atom.clone(), char('!')),
@@ -191,17 +172,14 @@ fn sharing_through_seq3_splits_the_frames() {
     let (parser, frames) = counted(&root, |_| true);
     assert!(parser.parse("a12?").is_ok());
     let frames = frames.borrow();
-    assert!(
-        !frames
-            .iter()
-            .any(|f| matches!(f.node.kind(), ParserKind::Labeled { .. })),
-        "{}",
-        frames
-            .iter()
-            .map(|f| f.to_string())
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    let atom_frames: Vec<&BacktrackFrame> = frames
+        .iter()
+        .filter(|f| matches!(f.node.kind(), ParserKind::Labeled { .. }))
+        .collect();
+    assert_eq!(atom_frames.len(), 1);
+    let atom: Rc<dyn HasChildren> = atom;
+    assert_eq!(addr(&atom_frames[0].node), addr(&atom));
+    assert_eq!(numbers(atom_frames[0]), (2, 1, 1, 2, 1));
 }
 
 #[grammar]

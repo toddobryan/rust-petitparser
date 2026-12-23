@@ -14,7 +14,7 @@ fn identifier() -> Rc<dyn Parser<(char, Vec<char>)>> {
 }
 
 fn addr(node: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(node) as *const ()
+    node.identity()
 }
 
 /// Traces `root` with `predicate`, and returns the traced parser and the events it will collect.

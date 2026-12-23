@@ -81,3 +81,34 @@ fn grammar_root_child_is_its_start_rule() {
     //   -> char('a'); plus the grammar node itself.
     assert_that!(count_nodes(&root), ge(4));
 }
+
+/// An `Rc` passes everything through to its parser, so it has its parser's identity.
+/// `seq2(a.clone(), a.clone())` wraps each clone in an `Rc` of its own, and both are still `a`.
+#[gtest]
+fn an_rc_has_its_parsers_identity() {
+    let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    let wrapped: Rc<dyn Parser<char>> = Rc::new(a.clone());
+    let twice: Rc<dyn Parser<char>> = Rc::new(Rc::new(a.clone()));
+    assert_that!(wrapped.identity(), eq(a.identity()));
+    assert_that!(twice.identity(), eq(a.identity()));
+
+    let kids = seq2(a.clone(), a.clone()).children();
+    assert!(!Rc::ptr_eq(&kids[0], &kids[1]), "two allocations");
+    assert_that!(kids[0].identity(), eq(a.identity()));
+    assert_that!(kids[1].identity(), eq(a.identity()));
+}
+
+#[gtest]
+fn equal_parsers_have_different_identities() {
+    let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    let b: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    assert_that!(a.identity(), not(eq(b.identity())));
+}
+
+/// A grammar's kind is its start rule's, but it lists the start rule as a child, so it's a node
+/// of its own.
+#[gtest]
+fn a_grammar_is_not_its_start_rule() {
+    let root: Rc<dyn HasChildren> = Rc::new(TinyGrammar::new());
+    assert_that!(root.identity(), not(eq(root.children()[0].identity())));
+}

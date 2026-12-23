@@ -1,5 +1,6 @@
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
+use std::cell::Cell;
 use std::rc::Rc;
 
 fn keep(_: &Rc<dyn HasChildren>) -> Action {
@@ -100,4 +101,27 @@ fn transforming_a_transformed_parser() {
     drop((grammar, first));
 
     assert_that!(value(second.parse("(a)")), some(eq('a')));
+}
+
+/// Two `Rc`s around one parser have its identity, so the handler sees it once, and the copy has
+/// one node where the original had two wrappers.
+#[gtest]
+fn wrappers_of_one_parser_become_one_node() {
+    let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    let pair: Rc<dyn Parser<(char, char)>> = Rc::new(seq2(a.clone(), a.clone()));
+    let calls = Cell::new(0);
+    let copy = transform(&pair, |node| {
+        if matches!(node.kind(), ParserKind::Char { .. }) {
+            calls.set(calls.get() + 1);
+        }
+        Action::Keep
+    });
+    assert_that!(calls.get(), eq(1));
+    assert_that!(value(copy.parse("aa")), some(eq(('a', 'a'))));
+
+    let copy: Rc<dyn HasChildren> = Rc::new(copy);
+    let kids = copy.children()[0].children();
+    assert!(Rc::ptr_eq(&kids[0], &kids[1]), "one node, used twice");
+    // A leaf's `rebuild` returns the leaf, so it's `a` itself.
+    assert_that!(kids[0].identity(), eq(a.identity()));
 }

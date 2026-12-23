@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::kind::ParserKind;
+use crate::core::kind::{ParserKind, PtrKey};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -61,6 +61,18 @@ pub trait HasChildren: Debug {
                 | ParserKind::OnlyIf { .. }
         )
     }
+
+    /// What tells one node of a graph from another: the analyzer, the path searches, `transform`
+    /// and so the debug tools treat two parsers with the same identity as one node. By default it's
+    /// the parser's address.
+    ///
+    /// An `Rc` passes everything through to the parser inside, so it has that parser's identity.
+    /// That's why `seq2(p.clone(), p.clone())` shares `p`, though `seq2` wraps each argument in an
+    /// `Rc` of its own. Override this only in a parser that passes both [`kind`](HasChildren::kind)
+    /// and [`children`](HasChildren::children) through to another.
+    fn identity(&self) -> PtrKey {
+        (self as *const Self).cast()
+    }
 }
 
 impl<T: Debug + 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P> {
@@ -84,5 +96,9 @@ impl<P: HasChildren + ?Sized> HasChildren for Rc<P> {
 
     fn kind(&self) -> ParserKind<'_> {
         (**self).kind()
+    }
+
+    fn identity(&self) -> PtrKey {
+        (**self).identity()
     }
 }

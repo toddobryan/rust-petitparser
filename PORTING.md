@@ -3,18 +3,20 @@
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
 upstream fixes and features go in, in upstream order unless an item says otherwise.
 
-## Where we left off (2026-12-21)
+## Where we left off (2026-12-22)
 
-All 1004 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1010 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
 The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `rebuild`,
 `transform` copies a grammar, `Parser<T>` requires `T: Debug`, and `trace`, `progress`, `profile`,
 `backtrack` and `diagnose` report through `Action::Hook`.
-Next: `Indent`, under "New upstream features".
-Also open: a lazy `find_all_paths` and the `Rc`-wrapper identity problem under "Our own bugs", and
-the list sequence under "Gaps found on 2026-12-21".
+An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
+`seq3(.., p.clone(), ..)` is one node.
+Next, in Todd's order: a lazy `find_all_paths` (under "Our own bugs"), then `flat_map` taking
+closures (under "Ideas for after the port"); the hints for both are written. Then `Indent`, under
+"New upstream features", and the list sequence under "Gaps found on 2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -290,15 +292,21 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
     `.collect::<Vec<_>>()`. Claude will add one that takes only the first path from the deep
     diamond, with a predicate that counts its calls, to show the rest isn't searched.
 
-- [ ] Give an `Rc` wrapper its inner parser's identity
+- [x] Give an `Rc` wrapper its inner parser's identity
   - `seq3(.., p.clone(), ..)` and `choice!(.., p.clone(), ..)` wrap each clone of an
     `Rc<dyn Parser<T>>` in a new `Rc`, and every tool that tells nodes apart by address sees each
     wrapper as a node of its own: the analyzer (`parsers_raw_rc_share_does_not_dedupe` in
     `linter_tests.rs` documents it), `transform`, and so the debug tools, where `backtrack` misses a
     shared parser being called again (`sharing_through_seq3_splits_the_frames` in
     `backtrack_tests.rs`). Dart has no wrappers: a shared parser is one object.
-  - Until then, share through a `SeqN` struct literal or a rule. Found on 2026-12-21 while porting
-    `backtrack`.
+  - Found on 2026-12-21 while porting `backtrack`. Fixed on 2026-12-22 as the hints below say: the
+    analyzer now sees `seq2(a.clone(), a.clone())` as 2 nodes, `backtrack` reports a parser shared
+    through `seq3`, and `DuplicateParser` no longer reports the wrappers of one parser. Tested by
+    `an_rc_has_its_parsers_identity` (`has_children_tests.rs`),
+    `wrappers_of_one_parser_become_one_node` (`transform_tests.rs`),
+    `analyzer_takes_the_callers_rc_for_a_wrapped_parser` (`reflection_tests.rs`),
+    `duplicate_parser_ignores_a_shared_rc` (`linter_tests.rs`) and
+    `sharing_through_seq3_shares_the_frame` (`backtrack_tests.rs`).
   - **Hints (2026-12-22).** Add a provided method to `HasChildren` (`src/core/parser.rs:42`):
     `fn identity(&self) -> PtrKey`, the address of `self` as a thin pointer. `Self` is `?Sized`
     in a trait, so cast with `(self as *const Self).cast()` (or `as *const ()`): dropping a fat

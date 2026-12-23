@@ -19,7 +19,7 @@ use crate::{
 pub(crate) type PtrKey = *const ();
 
 pub(crate) fn ptr(p: &Rc<dyn HasChildren>) -> PtrKey {
-    Rc::as_ptr(p) as PtrKey
+    p.identity()
 }
 
 pub struct Analyzer {

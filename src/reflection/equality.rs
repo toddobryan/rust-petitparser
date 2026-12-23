@@ -14,7 +14,7 @@ fn structurally_eq(
     p2: Rc<dyn HasChildren>,
     seen: &mut HashSet<(PtrKey, PtrKey)>,
 ) -> bool {
-    if Rc::ptr_eq(&p1, &p2) {
+    if ptr(&p1) == ptr(&p2) {
         return true;
     }
     if p1.kind() != p2.kind() {

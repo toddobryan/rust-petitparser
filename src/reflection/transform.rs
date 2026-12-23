@@ -44,7 +44,7 @@ impl Rebuilder<'_> {
         parser: &Rc<dyn Parser<U>>,
     ) -> Rc<dyn Parser<U>> {
         // 1. Already done? A node shared by two parents must become one new node, not two.
-        let key = Rc::as_ptr(parser) as *const ();
+        let key = parser.identity();
         if let Some(done) = self.rebuilt.get(&key) {
             return done
                 .downcast_ref::<Rc<dyn Parser<U>>>()

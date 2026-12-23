@@ -189,9 +189,13 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
 - `SettableParser`/`SettableParserRef` return their current wrapped delegate; the `#[grammar]` macro
   emits `children()` for the generated grammar struct (returns the start rule — a linter walks
   transitively from there). Exported from the prelude.
-- **A real linter walk must dedupe by `Rc::as_ptr` identity** — recursive grammars are cyclic via
-  `SettableParserRef`, so naive recursion loops forever. `tests/has_children_tests.rs` only deep-walks
-  *acyclic* parsers for this reason.
+- **A real linter walk must dedupe by `HasChildren::identity()`** — recursive grammars are cyclic
+  via `SettableParserRef`, so naive recursion loops forever. `tests/has_children_tests.rs` only
+  deep-walks *acyclic* parsers for this reason. `identity()` is a parser's address, except that an
+  `Rc` forwards it to the parser inside (since 2026-12-22), so the wrapper `seq2`/`choice!` put
+  around each argument is the same node as what it wraps. Don't use `Rc::as_ptr` or `Rc::ptr_eq`
+  for nodes: they tell a wrapper apart from its parser. Only a parser that passes both `kind()` and
+  `children()` through may override `identity()`.
 - **Custom `Parser` authors must impl `HasChildren`** (the one obligation the supertrait imposes).
   The only hand-written custom parser in the examples, `TabularDefinition` (`tabular.rs`), has a
   manual impl returning its four config sub-parsers — the template to follow.
@@ -354,7 +358,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1004 tests passing (2026-12-21) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1010 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1006,12 +1010,11 @@ hit the compiler error cold):
   after each parse), `backtrack` (nodes called more than once at a position, per parse) and
   `diagnose` (the farthest failures with their stacks, when a parse fails). A `HookedParser` is an
   extra node of kind `Hooked`, so lint the original, not a traced copy.
-  **Known gap, the `Rc`-wrapper identity problem:** `seq3(.., p.clone(), ..)` and `choice!(..,
-  p.clone(), ..)` wrap each clone of an `Rc<dyn Parser<T>>` in a new `Rc`, and each wrapper is a
-  node of its own, to the analyzer, to `transform` and so to the tools: `backtrack` doesn't see a
-  parser shared that way being called again, and each use gets its own hook. Share through a
-  `SeqN` struct literal (`Seq3 { p2: p.clone(), .. }`) or a rule instead. The fix is an open box
-  under "Our own bugs" in PORTING.md.
+  `seq3(.., p.clone(), ..)` and `choice!(.., p.clone(), ..)` wrap each clone of an
+  `Rc<dyn Parser<T>>` in a new `Rc`, but a wrapper has its parser's identity (2026-12-22), so `p`
+  is one node to the analyzer, `transform` copies and hooks it once, and `backtrack` sees it called
+  again. The analyzer keeps the first `Rc` it meets for each node, which may be a wrapper, so
+  compare its results with `identity()`, not `Rc::ptr_eq`.
 
 ## What's Next
 
@@ -1404,11 +1407,12 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
       impl fix above (the borrow gives `Ref<Rc<dyn Parser<T>>>`, and calling `is_undefined()` on
       `Rc<dyn Parser<T>>` now correctly delegates through to the underlying type).
     - `cycle_set()` public method was missing. Added.
-  - **Structural deduplication gotcha (documented in tests):** `seq2(a.clone(), a.clone())` where
-    `a: Rc<dyn Parser<T>>` does NOT deduplicate. `seq2`/`choice!` wrap each argument in
-    `Rc::new(arg)`, creating a new outer allocation for each. Two clones of `a` → two distinct
-    outer Rcs with different ptrs → DFS sees 3 nodes (seq2 + 2 wrappers), not 2. True structural
-    sharing only works with `SettableParser`/`.borrow()` weak refs (no wrapping in `Rc::new`).
+  - **Structural deduplication (fixed 2026-12-22):** `seq2(a.clone(), a.clone())` where
+    `a: Rc<dyn Parser<T>>` used to give 3 nodes, since `seq2`/`choice!` wrap each argument in
+    `Rc::new(arg)` and the analyzer told nodes apart by `Rc::as_ptr`. It now uses
+    `HasChildren::identity()`, which an `Rc` forwards to its parser, so it's 2 nodes, as in dart
+    (`parsers_rc_share_dedupes`). It also stopped `DuplicateParser` from reporting the two
+    wrappers as duplicates.
   - **First-set semantics:** a leaf parser (including `EpsilonParser`) IS inserted into its own
     first_set as a "start parser" (just like a char parser). When epsilon is a child of a
     choice, its own ptr propagates as a non-sentinel entry in the parent's first_set. The

@@ -66,33 +66,31 @@ fn parsers_branched() {
 }
 
 #[gtest]
-fn parsers_raw_rc_share_does_not_dedupe() {
-    // seq2(a, a) where a is the same Rc. seq2's macro wraps each argument in Rc::new(),
-    // so even though both args come from the same Rc clone, they end up as two distinct
-    // outer allocations (each Rc<Rc<dyn Parser<char>>> is a fresh pointer). DFS sees 3
-    // distinct nodes: seq2 + the two distinct outer Rcs. True structural sharing only
-    // happens with SettableParser/.borrow() weak-ref cycles, not seq2/choice! arguments.
-    //
-    // This is a real divergence from dart's `allParser` 'duplicated' test
-    // (`parser2.seq(parser2)` -> {parser1, parser2}, 2 nodes, not 3) -- dart's Parser
-    // objects are plain object references, so reusing the same reference twice is
-    // structural sharing for free; our Rc<dyn Parser<T>> delegates get re-boxed by every
-    // combinator constructor, which defeats it. See `parsers_grammar_shared_rule_dedupes`
-    // below for the idiom that *does* dedupe (SettableParser/.borrow(), as used by
-    // `#[grammar]`).
+fn parsers_rc_share_dedupes() {
+    // seq2(a, a) where a is the same Rc. seq2 wraps each argument in an Rc of its own, but a
+    // wrapper has the identity of the parser inside it (`HasChildren::identity`), so the
+    // analyzer sees 2 nodes, seq2 and the char, as dart's `allParser` 'duplicated' test does
+    // (`parser2.seq(parser2)` -> {parser1, parser2}).
     let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
     let p: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), a.clone()));
     let a = Analyzer::new(p);
-    assert_that!(a.parsers.len(), eq(3));
+    assert_that!(a.parsers.len(), eq(2));
+}
+
+#[gtest]
+fn duplicate_parser_ignores_a_shared_rc() {
+    // Before wrappers took their parser's identity, each wrapper was a node of its own, equal to
+    // the other, so DuplicateParser reported 2 instances of a parser that was already shared.
+    let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    let p: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), a.clone()));
+    assert_no_issues(p, &[&DuplicateParser]);
 }
 
 #[grammar]
 mod shared_rule_grammar {
     // `shared()` is called twice from `start()`'s body; the #[grammar] macro rewrites both
     // call sites to `shared.borrow()` (a SettableParserRef weak ref into the same
-    // SettableParser slot), not a fresh `Rc::new()` wrap of the parser itself -- so unlike
-    // `seq2(a.clone(), a.clone())` above, the *underlying* `char('a')` leaf is the same Rc
-    // both times.
+    // SettableParser slot), so the *underlying* `char('a')` leaf is the same Rc both times.
     pub fn start() -> impl Parser<(char, char)> {
         seq2(shared(), shared())
     }

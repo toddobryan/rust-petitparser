@@ -17,7 +17,7 @@ use std::{collections::BTreeSet, rc::Rc};
 
 /// Thin data-pointer identity of a node, for order-independent set membership.
 fn addr(p: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(p) as *const ()
+    p.identity()
 }
 
 fn contains(nodes: &[Rc<dyn HasChildren>], target: &Rc<dyn HasChildren>) -> bool {
@@ -336,6 +336,27 @@ fn first(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
         labels.insert(String::new());
     }
     labels
+}
+
+/// The analyzer keeps one `Rc` for each node, which may be a wrapper, but it finds the caller's own
+/// `Rc` by its identity.
+#[gtest]
+fn analyzer_takes_the_callers_rc_for_a_wrapped_parser() {
+    let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
+    let root: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), char('b')));
+    let analyzer = Analyzer::new(root.clone());
+    let a: Rc<dyn HasChildren> = a;
+
+    let first_set = analyzer.first_set(&a);
+    assert_that!(first_set.len(), eq(1));
+    assert_that!(addr(&first_set[0]), eq(addr(&a)));
+    // The analyzer's `Rc` is `seq2`'s wrapper, so `Rc::ptr_eq` can't tell they're one node.
+    assert!(!Rc::ptr_eq(&first_set[0], &a));
+
+    let follow: Vec<String> = analyzer.follow_set(&a).iter().map(label).collect();
+    assert_that!(follow, elements_are![eq("b")]);
+    let path = analyzer.find_path_to(&root, &a).expect("a is reachable");
+    assert_that!(path.parsers.len(), eq(2));
 }
 
 #[gtest]

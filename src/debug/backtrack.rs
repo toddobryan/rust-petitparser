@@ -149,8 +149,8 @@ impl Hook for BacktrackReport {
 ///
 /// let atom: Rc<dyn Parser<Vec<char>>> = Rc::new(word().plus());
 /// let parser: Rc<dyn Parser<(char, Vec<char>, char)>> = Rc::new(choice!(
-///     Seq3 { p1: Rc::new(char('a')), p2: atom.clone(), p3: Rc::new(char('!')) },
-///     Seq3 { p1: Rc::new(char('a')), p2: atom.clone(), p3: Rc::new(char('?')) },
+///     seq3(char('a'), atom.clone(), char('!')),
+///     seq3(char('a'), atom.clone(), char('?')),
 /// ));
 /// assert!(backtrack(&parser).parse("a12?").is_ok());
 /// ```
@@ -161,9 +161,6 @@ impl Hook for BacktrackReport {
 /// 6   3   3   2@1   Char { kind: Word, message: None }
 /// 2   1   1   2@1   PossessiveRepeating { min: 1, max: None }
 /// ```
-///
-/// `atom` is shared through `Seq3`'s fields, not with `seq3(.., atom.clone(), ..)`: that would wrap
-/// each clone in a new `Rc`, and each wrapper would be a node of its own, with its own frame.
 pub fn backtrack<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> {
     backtrack_with(root, |frame| println!("{frame}"), skips_settables)
 }

@@ -16,7 +16,7 @@ fn identifier() -> Rc<dyn Parser<(char, Vec<char>)>> {
 }
 
 fn addr(node: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(node) as *const ()
+    node.identity()
 }
 
 fn skips_settables(node: &Rc<dyn HasChildren>) -> bool {

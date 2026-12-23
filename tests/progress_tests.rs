@@ -15,7 +15,7 @@ fn identifier() -> Rc<dyn Parser<(char, Vec<char>)>> {
 }
 
 fn addr(node: &Rc<dyn HasChildren>) -> *const () {
-    Rc::as_ptr(node) as *const ()
+    node.identity()
 }
 
 /// Reports `root`'s progress with `predicate`, and returns the parser and the frames it will collect.
