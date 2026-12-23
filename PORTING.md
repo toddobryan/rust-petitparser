@@ -2,17 +2,20 @@
 
 ## Where we left off (2026-12-23)
 
-All 1609 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
-own code then, and what we left out ("Not in this plan") are in
-[docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, and the
-linter's messages print `kind()` now ([docs/linter.md](docs/linter.md)).
+All 1616 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
+then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
 
-Updating the examples ported before Lisp to `v7.3.0` (Todd decided 2026-12-23): **json, math,
-tabular, uri, bibtex, smalltalk and pascal are done** ([docs/examples.md](docs/examples.md)).
-Next: Dart, which now builds an AST: upstream split it into an AST and six grammar files, with a
-test file each. `git diff
---stat ca5b73a v7.3.0 -- lib test` in the examples clone lists what changed. Lisp, regexp,
-markdown and python are already at `v7.3.0`.
+Every example from dart-petitparser-examples is now at `v7.3.0`: json, math, tabular, uri, bibtex,
+smalltalk, pascal and, last, Dart, which now builds an AST ([docs/examples.md](docs/examples.md));
+lisp, regexp, markdown, python and prolog were ported from `v7.3.0` to begin with. The Dart port is
+on `wip/dart-7.3.0` until Todd approves it.
+
+Decisions for Todd:
+- Dart's file test fetches the Dart grammar's own source from GitHub on every run, as the BibTeX
+  test does, since this repository has no `.dart` files to parse. The alternative is a few sample
+  files checked in under `tests/`.
+- Our `only_if`'s default message quotes the value with `{:?}`, so a `String` comes out as
+  `unexpected ""begin""` where Dart says `unexpected "begin"` (found in the Pascal port).
 
 The JSON port found two small gaps with Dart, both fixed: `end()`'s and `string()`'s messages are
 Dart's now, and `failure()` takes its value type from where it's used, as Dart's `failure<R>()`

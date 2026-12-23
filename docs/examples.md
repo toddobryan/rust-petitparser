@@ -190,40 +190,48 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `evalInteractive` (no binary; see the decision at the end of this list) and the `hashCode`
     check (`Value` isn't `Hash`). The linter test passes with only "Duplicate parser" left out, as
     in dart.
-  - **dart** (the grammar, not this project) — done (`tests/example-grammars/dart.rs`, ~180
-    rules via `#[grammar]`, 81 tests ported from dart's own `test/dart_test.dart`). Every rule —
-    including leaf lexical tokens — is typed `impl Parser<()>` throughout, a deliberate departure
-    from pascal.rs's partial value-preservation: confirmed exhaustively that
-    `dart_test.dart`'s ~570 lines never inspect any extracted parse value, only call
-    `isSuccess(input)`/`isFailure(input)` (implicit end-of-input + no-exception checks), so a
-    full erasure design loses no test coverage while sidestepping type-juggling across ~100+
-    productions. **Erasure convention: every rule body ends in `.unit()`**,
-    unless it's a bare call to a rule that already returns `()`. A choice's
-    alternatives must share one type, so use `choice_unit!` if any of them isn't `()`, not `.unit()` on
-    each. A part of a sequence that ends in `.unit()` doesn't need its own. Use `.unit()` in place of
-    `.map(|_| ())` or `.constant(())` everywhere in this codebase, not just here: only `.unit()`
-    compares equal to another one over an equal delegate, and only it isn't a result to `UnusedResult`.
-    The `UnitConstant` lint (not in dart) reports `.constant(())`.
-    - Rust-keyword collision: dart's rule named `type` → `dart_type` (mirrors pascal's `type` →
-      `pascal_type`).
-    - `token_str`/`token_parser` (the free helper functions outside the `#[grammar]` module) have
-      only one code path here — unlike pascal.rs's keyword-vs-plain-literal branching
-      (`Rc<dyn Parser<String>>` return type, `is_keyword` check) — because checking dart's actual
-      `grammar.dart` source confirmed its own `token()` has no keyword/word-boundary guard at all
-      (unlike dart's *pascal* grammar, which does — verified by reading both upstream sources side
-      by side before deciding, rather than assuming one dart grammar's conventions apply to
-      another). Faithfully ported as the simpler one-path version; not an improvement over
-      upstream, a fidelity check.
-    - Two transcription bugs self-caught while writing (not found via tests, since this grammar
-      has no recursive-value assertions to catch them — caught by re-reading the freshly-written
-      code against dart's source): `import_directive()`'s show/hide clause
-      (`((show|hide) selector) identifier.plusSeparated(',')).optional()`) was initially written
-      as nonsense placeholder code, and was entirely *missing* from the sibling `export`
-      alternative (a 3-part `seq3` that needed widening to `seq4`); `factory_constructor_declaration()`
-      was missing its final `formalParameterList` part (`seq4` widened to `seq5`).
+  - **dart** (the grammar, not this project) — ported again from `v7.3.0` (2026-12-23), where it
+    became a Dart 3 grammar that builds an AST. Upstream split it into `ast.dart`, `grammar.dart`
+    and six mixins (`lexical`, `types`, `patterns`, `expressions`, `statements`, `declarations`).
+    Ours is `tests/example-grammars/dart/`: `ast.rs`, `parser.rs` (one `#[grammar]`,
+    `dart_grammar_definition` → `DartGrammarDefinition`, with the rules in Dart's order, file by
+    file, and `parse_dart`), `ast_tests.rs` and `parser_tests.rs` (the six grammar test files,
+    `linter_test.dart` and `file_test.dart`). The first port, from `ca5b73a`, recognised the
+    older grammar and returned `()` from every rule.
+    - **AST**: a struct per node with Dart's field names in snake case (`type` is `r#type`), and
+      an enum for each sealed base class (`DeclarationNode`, `DirectiveNode`, `StatementNode`,
+      `PatternNode`, `ExpressionNode`, `CollectionElementNode`, ...), from the `node_enum!` macro
+      that also gives `From` and `Display`. `ParameterNode`'s shared fields are accessors on the
+      enum (`parameter_field!`), as are `FunctionBodyNode::is_async` and `TypeNode::is_nullable`.
+      `Display` is Dart's `toString`.
+    - **Grammar**: `type` → `dart_type` (a Rust keyword) is the only rename. Dart's rules that
+      take arguments (`token`, `keyword`, `_optionalTypeListClause`) are functions outside the
+      module, given the rules they use; Dart's records are small structs or type
+      aliases in `parser.rs`. Where Dart pads a `seqN` with `epsilon()` or nests one to stay
+      within 8 parts, ours lists the parts flat. The expression grammar is an `ExpressionBuilder`
+      built inside the `expression_builder_parser` rule; its callbacks get references, so they
+      clone their operands, which is quadratic on long postfix chains.
+    - **Dart's quirks, checked against Dart itself:** a function or method declaration drops its
+      `async`/`async*`/`sync*` modifier, and so does `function_expression`, so `is_async` is
+      always false; adjacent simple strings join into one with `is_raw: false`; a plain `'abc'`
+      comes through `interpolated_string` with its escapes unprocessed.
+    - The file test can't parse this repository's Dart files, as Dart's does, since there are
+      none: it fetches the Dart grammar's own eight source files at `v7.3.0` from GitHub on every
+      run, as the BibTeX test fetches `scg.bib`. Not ported: "token helper rejects invalid token
+      input", which checks that Dart's untyped `token(123)` throws. Dart's `3.14` in the AST test
+      is `2.75`, since clippy takes it for pi.
+    - All 152 `.dart` files of the examples repository at `v7.3.0` parse, as in Dart. The benchmark
+      (`benches/parse_grammars.rs`) parses its input about twice as fast as the first port did
+      (40/160/320 ms at 40/160/320 units), though it now builds an AST; its `catch (a b, c d)`
+      became `catch (a, b)`, which Dart 3 requires.
+    - **The `.unit()` convention**, from the first port and still the rule everywhere: use
+      `.unit()` in place of `.map(|_| ())` or `.constant(())`. Only `.unit()` compares equal to
+      another one over an equal delegate, and only it isn't a result to `UnusedResult`. The
+      `UnitConstant` lint (not in dart) reports `.constant(())`. A choice whose alternatives
+      aren't all `()` is `choice_unit!`, not `.unit()` on each.
   - **smalltalk** — done (`tests/example-grammars/smalltalk/{ast,mod}.rs`, ~60 rules via
     `#[grammar]`, 37 test functions covering all 150 `verify(...)` cases from dart's
-    `test/smalltalk_test.dart` plus the `start`/full-method smoke test). Unlike dart.rs, this
+    `test/smalltalk_test.dart` plus the `start`/full-method smoke test). Unlike the first Dart port, this
     grammar *does* build a real AST (smalltalk_test.dart's matchers inspect `.value`/`.name`/
     `.receiver`/`.selector`/`.selectorType`/`.arguments`/etc.), so the value-erasure trick doesn't
     apply here.
@@ -257,10 +265,10 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     - **`token(source, message)`'s dynamic dispatch became two statically-typed helpers.** dart's
       single `token()` checks at runtime whether its argument is a `String` or a `Parser`
       (`ArgumentError` otherwise — not ported, unreachable under static typing). Split into
-      `token_str` (literal punctuation/keywords, always erased to `()`, same shape as dart.rs's
-      helper of the same name) and `token_parser` (value-preserving generalization dart.rs never
-      needed, since dart.rs erases everything to `()` but smalltalk's AST needs real values out of
-      identifier/selector/number/string tokens).
+      `token_str` (literal punctuation/keywords, always erased to `()`, same shape as the first
+      Dart port's helper of the same name) and `token_parser` (value-preserving generalization
+      that port never needed, since it erased everything to `()` but smalltalk's AST needs real
+      values out of identifier/selector/number/string tokens).
     - **Numbers computed directly, not string-built-then-reparsed.** dart's `buildNumber` parses a
       *string* assembled from the matched span (`numberToken().value`) back through
       `num.parse`/`int.parse`. Ported as direct `f64` computation while parsing instead (radix

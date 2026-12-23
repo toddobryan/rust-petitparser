@@ -19,7 +19,9 @@ exponential backtracking some grammars exhibit (e.g. the Dart grammar on real-wo
 *orthogonal* no-memoization (non-packrat) property — `ref0`-style object sharing (our
 `SettableParser`/`#[grammar]`) avoids combinatorial explosion at graph *construction*, not at
 *evaluation*; the `Rc` change does not affect evaluation count at all. Bench harness:
-`benches/parse_grammars.rs` (run `cargo bench`; uses criterion, a dev-dependency).
+`benches/parse_grammars.rs` (run `cargo bench`; uses criterion, a dev-dependency). The Dart figures
+are for the first port's recognizer; since 2026-12-23 the bench runs the `v7.3.0` grammar, which
+builds an AST and takes 40/160/320 ms, so don't compare across that change.
 
 
 ## The abandoned alternative

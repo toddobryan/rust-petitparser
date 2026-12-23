@@ -10,7 +10,7 @@
 //! in verbatim via `#[path]`. Their rule bodies use only the public combinator
 //! API, so they compile unchanged on both branches — which is what makes the
 //! before/after comparison apples-to-apples. The `#[grammar]` modules were made
-//! `pub` so the generated `DartGrammar` / `SmalltalkGrammar` structs are
+//! `pub` so the generated `DartGrammarDefinition` / `SmalltalkGrammar` structs are
 //! reachable from here; everything else (the `#[gtest]` test fns dragged in by
 //! the include) is dead code in this binary, hence the broad `allow`.
 
@@ -18,7 +18,7 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use rust_petitparser::prelude::*;
 use std::hint::black_box;
 
-#[path = "../tests/example-grammars/dart.rs"]
+#[path = "../tests/example-grammars/dart/mod.rs"]
 #[allow(dead_code, unused_imports, unused_macros, clippy::all)]
 mod dart;
 
@@ -26,7 +26,7 @@ mod dart;
 #[allow(dead_code, unused_imports, unused_macros, clippy::all)]
 mod smalltalk;
 
-use dart::DartGrammar;
+use dart::parser::DartGrammarDefinition;
 use smalltalk::SmalltalkGrammar;
 
 /// A valid Dart compilation unit assembled from grammar-tested snippets, repeated
@@ -43,7 +43,7 @@ void unit() {
   for (var a = b, c = d; e; f++) {}
   for (a in b) {}
   switch (a) { case b: {} default: {}}
-  try {} catch (a b, c d) {} finally {}
+  try {} catch (a, b) {} finally {}
   a(b, c, d);
   return a + b;
 }
@@ -68,7 +68,7 @@ fn smalltalk_source(stmts: usize) -> String {
 }
 
 fn bench_dart(c: &mut Criterion) {
-    let g = DartGrammar::new();
+    let g = DartGrammarDefinition::new();
     let mut group = c.benchmark_group("dart");
 
     // Parse at a few input sizes (in "units"; one unit ~= one class + one function) to see
@@ -85,7 +85,9 @@ fn bench_dart(c: &mut Criterion) {
         });
     }
 
-    group.bench_function("build", |b| b.iter(|| black_box(DartGrammar::new())));
+    group.bench_function("build", |b| {
+        b.iter(|| black_box(DartGrammarDefinition::new()))
+    });
     group.finish();
 }
 

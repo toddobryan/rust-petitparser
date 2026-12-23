@@ -353,7 +353,7 @@ hit the compiler error cold):
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
-  `json.rs` + `expr.rs` + `bibtex/` + `pascal/` + `dart.rs` + `smalltalk/{ast,mod}.rs`
+  `json.rs` + `expr.rs` + `bibtex/` + `pascal/` + `dart/` + `smalltalk/{ast,mod}.rs`
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
@@ -361,14 +361,16 @@ hit the compiler error cold):
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
   indentation-based suites)
-- 1609 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
+- 1616 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
-  (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
+  (~3s, judged worth it for the coverage; not `#[ignore]`d), and
+  `dart::parser_tests::parses_the_dart_grammar_source`, which fetches the Dart grammar's eight
+  source files at `v7.3.0` (~2s). Both need `ureq` (dev-dependency).
 
 
 ## What's Next
-PORTING.md's "Where we left off" is the authority. Larger candidates: the rest of the
-`dart-petitparser-examples` grammars (updating the earlier examples to `v7.3.0`), the
+PORTING.md's "Where we left off" is the authority. Every `dart-petitparser-examples` grammar is
+ported at `v7.3.0` (2026-12-23). Larger candidates: the
 `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)), and failure-path performance (lazy
 messages, benchmark first; [docs/linter.md](docs/linter.md), "Deferred refactor 2").
 
