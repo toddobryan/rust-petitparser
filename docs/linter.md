@@ -240,3 +240,14 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   the linter). Dart's `expectParserInvariants` test helper and `optimize`/`replace`/`resolve` are
   not ported. Regex char parsers are
   no longer in this deferred list — see "Ported dart's regex-backed `PatternParser`" above.
+
+- **Two Info rules are slow on a big grammar (found 2026-12-23, not fixed).** On the Python
+  example's grammar (2443 parsers, debug build), `Analyzer::new` takes 0.64 s, "Duplicate parser"
+  5.7 s and "Unused result" 4.4 s; every other rule takes under 4 ms. "Duplicate parser" compares
+  each parser with every other with `parsers_equal`, as dart's does, so it grows with the square of
+  the parser count. "Unused result" runs a breadth-first search from the discarded children of
+  each parser. Dart's Python grammar shares a `ref1(token, ',')` where ours builds a parser per
+  call, so ours has more parsers. The Python linter test runs only the non-Info rules, which gives
+  the same result, since the tests drop Info issues anyway. If this matters for a real user: group
+  parsers by a cheap key (`kind()`'s variant and the child count) before comparing them, and
+  remember which parsers reach a result-producing one instead of searching again from each.

@@ -353,6 +353,31 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `defaultParser`, so its blocks' spans count from the blockquote's text, and the highlighter
     misplaces them, as dart's does. The linter test passes with Info issues left out. Not ported:
     dart's `web/` page.
+  - **python** — done (`tests/example-grammars/python/`, from `v7.3.0`, 2026-12-23; all of
+    `test/python/` but one test, 150 tests). Dart's five grammar mixins are one `#[grammar]`, rules
+    in dart's order, file by file. Dart keeps the `Indent` and the bracket nesting depth in
+    fields; a `#[grammar]` module holds only rules, so here they're thread-locals, shared by every
+    `PythonGrammar` on a thread. A parse leaves both as it found them, even when it fails: `ignore`
+    leaves the brackets in a drop guard, as dart's does in a `finally`. Dart's `ref1` rules
+    (`token`, `keyword`, `delimitedString`, `_parameterList`, `_buildParamItem`, ...) are free
+    functions given the rules they use, such as the whitespace rule. So each `tok(",", &ws)` is a
+    new parser where dart shares one, and the grammar has about 2400 parsers. Dart's
+    `ExpressionNode Function(ExpressionNode)` selectors are a `Selector` enum, because a value must
+    be `Debug`; its records are small structs and enums (`CallArguments`, `CallArg`, `ParamItem`,
+    `PatternArguments`, `MappingItem`). The AST is a struct per node with dart's field names in
+    snake case (`type` is `r#type`), with the enums `StatementNode`, `ExpressionNode`,
+    `PatternNode` (variants without dart's `Match` prefix) and `TypeParamNode`, no builders, and
+    `Display` as dart's `toString`. `ConstantNode`'s `Object?` is `ConstantValue` (`None`, `Bool`,
+    `Int(i64)`, `Float`, `Str`); a complex number keeps its text as a `Str`, as in dart, and a
+    float shows as Rust's `Debug` writes it. `parse_python` returns `Result<ModuleNode, Failure>`
+    where dart throws. An integer that doesn't fit 64 bits panics, as dart's `int.parse` throws.
+    Dart's quirks are kept, and the tests pin them: `Point()` reads as a capture (an `.optional()`
+    of an `.optional()` can't tell no arguments from no brackets), `from . import x` has level 2
+    (the dots' text includes the whitespace after them), `assert x, "m"` and `with a, b:` read
+    the comma into a tuple, and an `except*` handler is marked by a name starting with `*`. The
+    linter test runs only the non-Info rules: "Duplicate parser" and "Unused result" take about 6
+    and 4 seconds on this grammar ([linter.md](linter.md)). Not ported: the test that `token(123)`
+    throws, since `token` takes a parser.
   - Decided: keep self-contained grammar+test examples (tabular-shaped) in
     `tests/example-grammars/`; revisit a separate `rust-petitparser-examples` workspace crate only
     when something needs a real binary (lisp/prolog REPLs) or its own dependencies.

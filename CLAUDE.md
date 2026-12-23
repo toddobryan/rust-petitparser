@@ -358,15 +358,16 @@ hit the compiler error cold):
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
   `prolog/` and `lisp/` (interpreters: a `#[grammar]` parser, an evaluator and their tests) +
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
-  AST, an HTML renderer and a highlighter)
-- 1288 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+  AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
+  indentation-based suites)
+- 1438 tests passing (2026-12-23) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
 
 ## What's Next
 PORTING.md's "Where we left off" is the authority. Larger candidates: the rest of the
-`dart-petitparser-examples` grammars (python; then updating the earlier examples to `v7.3.0`), the
+`dart-petitparser-examples` grammars (updating the earlier examples to `v7.3.0`), the
 `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)), and failure-path performance (lazy
 messages, benchmark first; [docs/linter.md](docs/linter.md), "Deferred refactor 2").
 

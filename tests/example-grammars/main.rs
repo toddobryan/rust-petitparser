@@ -7,6 +7,7 @@ mod markdown;
 mod math;
 mod pascal;
 mod prolog;
+mod python;
 mod regexp;
 mod smalltalk;
 mod tabular;

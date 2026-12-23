@@ -2,18 +2,17 @@
 
 ## Where we left off (2026-12-23)
 
-All 1288 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
+All 1438 tests pass on `main`. The 7.3.0 port is finished; its checklist, the bugs we found in our
 own code then, and what we left out ("Not in this plan") are in
-[docs/porting-7.3.0.md](docs/porting-7.3.0.md). `ChoiceParser::new` now takes any number of
-alternatives, including none.
+[docs/porting-7.3.0.md](docs/porting-7.3.0.md). The Python example from `v7.3.0` is done, as
+`tests/example-grammars/python/` ([docs/examples.md](docs/examples.md)). Its linter test showed
+that two Info lint rules take seconds on a grammar of 2400 parsers; that's noted, not fixed, in
+[docs/linter.md](docs/linter.md).
 
-**Next: the Python example** from `v7.3.0` of the examples (`lib/src/python/`,
-`test/python/`), as `tests/example-grammars/python/`; nothing is written yet. Then update the
-examples ported before Lisp to `v7.3.0`: `git diff --stat ca5b73a v7.3.0 -- lib test` in the
-examples clone shows 128 files changed. The Dart and Pascal grammars now build ASTs, bibtex gained
-a normalizer, and the json, math, smalltalk, tabular and uri tests were rewritten (Todd decided
-2026-12-23). Lisp, regexp and markdown are already at `v7.3.0`
-([docs/examples.md](docs/examples.md)).
+**Next: update the examples ported before Lisp to `v7.3.0`.** `git diff --stat ca5b73a v7.3.0 --
+lib test` in the examples clone shows 128 files changed. The Dart and Pascal grammars now build
+ASTs, bibtex gained a normalizer, and the json, math, smalltalk, tabular and uri tests were
+rewritten (Todd decided 2026-12-23). Lisp, regexp, markdown and python are already at `v7.3.0`.
 
 Replace this section at the end of each session.
 
