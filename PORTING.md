@@ -22,6 +22,11 @@ closures. `Indent` and the list sequence (`SequenceParser`) are done.
 are under "Ideas for after the port": `ChoiceParser::new` with any number of alternatives, and
 the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the markdown and python
 examples, the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
+**Decision for Todd:** every example ported before Lisp follows the examples at `ca5b73a`, and
+`v7.3.0` reworked most of them (`git diff --stat ca5b73a v7.3.0 -- lib test` in the examples
+clone: 128 files, 26,000 lines added). The Dart and Pascal grammars now build ASTs, bibtex gained
+a normalizer, and the json, math, smalltalk, tabular and uri tests were rewritten. Re-port them,
+or stay on `ca5b73a` for those?
 
 Replace this section at the end of each session.
 
