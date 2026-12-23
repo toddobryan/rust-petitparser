@@ -39,42 +39,41 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     directly (`parse_authority`/`parse_query` helpers called from `uri()`'s `.map()`), so no
     recursion or cross-rule sharing was needed there either. Ported all 8 field-checking dart tests
     plus the full 36-URL "url-regex" smoke-test list as one parameterized test.
-  - **pascal** done (`tests/example-grammars/pascal.rs`, ~50 rules via `#[grammar]`; `block`,
-    `factor`, and `comment` are genuinely recursive). Key adaptations from dart's
-    `PascalGrammarDefinition`:
-    - Dart's rule named `type` had to become `pascal_type` (Rust keyword).
-    - Dart's parameterized `ref1(token, source)` helper (which can't be a macro-managed zero-arg
-      rule since it takes an argument) became two free functions *outside* the `#[grammar]`
-      module: `token_parser(p, spacer)` and `token_str(literal, spacer)`, both taking the
-      `spacer()` rule's `SettableParserRef<()>` as an explicit `P: Parser<S> + Clone` parameter,
-      called from rule bodies as `token_str("program", spacer())` — nested zero-arg rule-calls
-      inside a non-rule function's argument list are still correctly rewritten by the macro's
-      `VisitMut` (it falls through to default recursive traversal for non-matching call exprs).
-    - `token_str` returns `Rc<dyn Parser<String>>`, not `impl Parser<String>` — its two branches
-      (keyword vs plain literal) are different concrete types, and `impl Trait` return position
-      requires one concrete type across all paths.
-    - Dart's `_keywords` set (populated as a side effect of constructing `token()` calls) became a
-      static `const KEYWORDS: &[&str]` of the 36 keywords actually used in the grammar (grepped
-      from `grammar.dart`), checked by a plain `is_keyword()` — no need to replicate the stateful
-      collection trick.
-    - **Gotcha (the one real bug during porting), since fixed at the root:** `spacer()` itself is
-      `.plus()` (one-or-more whitespace/comment units, matching dart exactly), but dart's
-      `TrimmingParser.trim(spacer)` loops it internally so the *trim* is effectively
-      zero-or-more even though a single application of `spacer()` requires ≥1. Our `trim_with`
-      originally had no such loop, so `token_parser` passed `spacer.star()` as a workaround (the
-      bare rule made every token require leading/trailing whitespace). `trim_with` now loops like
-      dart's (issue #1), so `token_parser` passes bare `spacer` again — a `.star()` trimmer would
-      now panic with "must always consume".
-    - `statement()`'s relational-operator choice (`<, <=, =, <>, >=, >, in`) is ported in dart's
-      exact (PEG-ordered, `<` before `<=`) order — for input `<=` this would wrongly match just
-      `<` and backtrack out the whole optional relational clause. This is a latent bug inherited
-      from upstream; dart's own test suite never exercises `<=`/`<>`/`>=` standalone either, so
-      test parity doesn't require fixing it. Left as-is rather than silently "improving" upstream
-      behavior.
-    - The `comparestrings` full-program test uses a cleaned-up (properly newline-separated)
-      version of dart's fixture rather than a byte-for-byte port — dart's original relies on
-      adjacent string-literal concatenation (two `join('\n')` list entries with no comma between
-      them) that has no Rust equivalent and wasn't meaningful test content on its own.
+  - **pascal** — ported again from `v7.3.0` (2026-12-23), as `tests/example-grammars/pascal/`:
+    `ast.rs`, `parser.rs` (Dart's `PascalParserDefinition`, which now builds the AST), and one
+    test file per Dart test file, all of both. (The first port, from `ca5b73a`, recognised the
+    language only.)
+    - **AST**: a struct per node with Dart's field names in snake case, and the enums `TypeNode`,
+      `StatementNode` and `ExpressionNode` for Dart's sealed classes, plus `SubroutineNode` for
+      `BlockNode.subroutines`, which Dart types as `List<PascalNode>`. A literal's `Object?` is
+      `LiteralValue` (`Nil`, `Bool`, `Int`, `Float`, `Str`); a number is an `Int` when its text
+      is one, as Dart's `num.parse` gives an `int`. A statement's label is a field of each
+      statement struct, read from any of them with `StatementNode::label`.
+    - **Visitor**: Dart's `PascalNode` base class is `PascalNode<'a>`, an enum of references with
+      a variant per node, so `children` can return a `Vec<PascalNode>` without cloning; derived
+      `PartialEq` compares what the references point at, which is what Dart's `deepEquals` checks.
+      `PascalVisitor<R, C>` has a method per node taking `&mut self` (so a visitor can collect)
+      and the context as `Option<&C>`. Each node has `accept` and `children`, and so does
+      `PascalNode`. The `nodes!` macro writes the enum, the trait and each `accept`; `children!`
+      gathers a node's children from fields that hold a node, an `Option` of one or a `Vec`.
+    - **Grammar**: rules in Dart's order; `type` is `pascal_type` (a Rust keyword) and `constant`
+      is `pascal_constant` (`ParserExt::constant` would be found first). Dart's `token(String)` is
+      a function outside the module given `spacer`. Dart collects the words passed to `token`
+      into `_keywords`; here they're the list `KEYWORDS`, and `token` panics on a word missing
+      from it. Dart's records are small types (`Accessor` for a variable's `[..]`, `.field` and
+      `^`). An integer that doesn't fit 64 bits panics, as Dart's `int.parse` throws.
+    - **Dart's quirks, checked against Dart itself and pinned by tests:** `simple_expression`
+      joins its optionally signed terms with `+` and keeps each sign as a unary node, so `a - b`
+      is `a + (-b)`, `1 + 2` is `1 + (+2)`, and `a b` is `a + b`; `or` binds tighter than the
+      signs. Keyword tokens match in any case, but `identifier` rejects only the lowercase
+      keywords, so `BEGIN` is a name: `begin END.` fails (`END` is read as a call), and so does
+      `x := 1 END` (read as `1 + END`).
+    - Unchanged from the first port: `trim_with` repeats each trimmer, as Dart's `trim` does, so
+      `token` passes the bare `spacer` (a `.star()` would panic with "must always consume"). The
+      relational operators are now in Dart's new order, `<=` and `<>` before `<`, which fixes the
+      old one's `<` shadowing `<=`.
+    - `comparestrings` keeps Dart's adjacent string literals as written: two lines join without a
+      newline (`t: string;begin`), which Pascal accepts.
   - **`ExpressionBuilder`/`ExpressionGroup` core feature: done** (`src/expression/{builder,group}.rs`,
     exported via prelude). dart-petitparser's `ExpressionBuilder` (`primitive`/`group`/`wrapper`/
     `prefix`/`postfix`/`left`/`right`/`optional` precedence-climbing API) — a real new abstraction,

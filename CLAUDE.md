@@ -21,7 +21,7 @@ the value-receiver trait method (`ParserExt::constant<V>(self, value: V)`) befor
 receiver inherent accessor the `#[grammar]` macro generates — same root cause, same fix, as the
 pre-existing `type` → `pascal_type` rename (a Rust keyword collision, not a trait collision, but
 the resolution mechanics that make renaming necessary are the same). Fixed by renaming the rule
-to `pascal_constant` in `tests/example-grammars/pascal.rs`, mirroring `pascal_type`.
+to `pascal_constant` (now in `tests/example-grammars/pascal/parser.rs`), mirroring `pascal_type`.
 
 The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is pinned to `ca5b73a`
 (2026-02-15, detached HEAD), the last Prolog change before upstream's August 2026 rework. It
@@ -353,7 +353,7 @@ hit the compiler error cold):
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`
   macros that check both `parse_on` and `fast_parse_on`
 - Example grammars: `tests/example-grammars/main.rs` (entry point) +
-  `json.rs` + `expr.rs` + `bibtex/` + `pascal.rs` + `dart.rs` + `smalltalk/{ast,mod}.rs`
+  `json.rs` + `expr.rs` + `bibtex/` + `pascal/` + `dart.rs` + `smalltalk/{ast,mod}.rs`
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own) +
@@ -361,7 +361,7 @@ hit the compiler error cold):
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
   indentation-based suites)
-- 1573 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
+- 1609 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
