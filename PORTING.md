@@ -5,7 +5,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-22)
 
-All 1010 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1011 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
@@ -13,9 +13,9 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 `transform` copies a grammar, `Parser<T>` requires `T: Debug`, and `trace`, `progress`, `profile`,
 `backtrack` and `diagnose` report through `Action::Hook`.
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
-`seq3(.., p.clone(), ..)` is one node.
-Next, in Todd's order: a lazy `find_all_paths` (under "Our own bugs"), then `flat_map` taking
-closures (under "Ideas for after the port"); the hints for both are written. Then `Indent`, under
+`seq3(.., p.clone(), ..)` is one node, and `find_all_paths` is a lazy iterator.
+Next, in Todd's order: `flat_map` taking closures (under "Ideas for after the port"); the hints
+are written. Then `Indent`, under
 "New upstream features", and the list sequence under "Gaps found on 2026-12-21".
 
 Replace this section at the end of each session.
@@ -259,10 +259,15 @@ several.
 
 These are not upstream bugs. The open ones come first; the rest were reproduced, and are fixed.
 
-- [ ] Make `find_all_paths` lazy, as dart's `depthFirstSearch` (a `sync*` generator) is
+- [x] Make `find_all_paths` lazy, as dart's `depthFirstSearch` (a `sync*` generator) is
   - `depth_first_search` in `src/reflection/internal/path.rs` collects every path into a `Vec`
     before returning, and there can be exponentially many. Return an `Iterator` that finds the
     next path only when asked. Todd raised it on 2026-12-21.
+  - Done on 2026-12-22, by Claude at Todd's request, as the hints below say: `depth_first_search`
+    in `internal/path.rs` returns an iterator, a private `DepthFirstSearch`. `find_all_paths` and `find_all_paths_to` return
+    `impl Iterator<Item = ParserPath>`. Tested by `find_all_paths_is_lazy` in
+    `reflection_tests.rs`, which takes two of the deep diamond's 2^25 paths and counts the
+    predicate's calls.
   - **Hints (2026-12-22).** Rust has no stable generators, so turn the recursion
     (`src/reflection/internal/path.rs:11-28`) into a struct that holds its stack, and implement
     `Iterator<Item = ParserPath>` for it:

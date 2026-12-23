@@ -358,7 +358,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1010 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1011 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -1368,7 +1368,10 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
     `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
     `src/reflection/internal/path.rs`, as in dart's `internal/path.dart`: breadth-first for the two
-    that return one path, depth-first for the two that return all. `find_path`'s predicate sees the
+    that return one path, depth-first for the two that return all. The depth-first two return a
+    lazy iterator (`depth_first_search`, since 2026-12-22, dart's `sync*` generator), which finds each
+    path only when asked and borrows neither the analyzer nor `source`, so their predicate is owned
+    (`P: Fn(&ParserPath) -> bool`). `find_path`'s predicate sees the
     whole path, so it can't skip visited nodes and is exponential on a much-shared graph when
     nothing matches; `find_path_to` visits each node once, so prefer it for a known target.
     `always_succeeds` (`always_succeeds.rs`, not in dart) means "never fails", where `is_nullable`

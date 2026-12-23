@@ -13,7 +13,7 @@
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
 use std::fmt::Debug;
-use std::{collections::BTreeSet, rc::Rc};
+use std::{cell::Cell, collections::BTreeSet, rc::Rc};
 
 /// Thin data-pointer identity of a node, for order-independent set membership.
 fn addr(p: &Rc<dyn HasChildren>) -> *const () {
@@ -133,7 +133,7 @@ fn find_path_simple() {
     assert_that!(path.parsers.len(), eq(1));
     assert_that!(path.indexes.len(), eq(0));
 
-    let paths = a.find_all_paths(&root, &is_root);
+    let paths: Vec<_> = a.find_all_paths(&root, &is_root).collect();
     assert_that!(paths.len(), eq(1));
     assert_that!(paths[0].parsers.len(), eq(1));
     assert_that!(paths[0].indexes.len(), eq(0));
@@ -157,7 +157,7 @@ fn find_path_choice() {
     assert_eq!(path.indexes, vec![0]);
 
     let is_char = |p: &ParserPath| matches!(p.target().kind(), ParserKind::Char { .. });
-    let paths = a.find_all_paths(&parser, &is_char);
+    let paths: Vec<_> = a.find_all_paths(&parser, &is_char).collect();
     assert_that!(paths.len(), eq(2));
     assert_eq!(paths[0].indexes, vec![0]);
     assert_eq!(paths[1].indexes, vec![1]);
@@ -172,7 +172,7 @@ fn find_path_finds_shortest() {
     let a = Analyzer::new(parser.clone());
     let is_char = |p: &ParserPath| matches!(p.target().kind(), ParserKind::Char { .. });
 
-    let all = a.find_all_paths(&parser, &is_char);
+    let all: Vec<_> = a.find_all_paths(&parser, &is_char).collect();
     assert_that!(all.len(), eq(2)); // [parser, char('a')] and [parser, star, char('b')]
 
     let shortest = a.find_path(&parser, &is_char).unwrap();
@@ -188,7 +188,7 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
     s.set(s_ref);
     let root: Rc<dyn HasChildren> = Rc::new(s);
     let a = Analyzer::new(root.clone());
-    let paths = a.find_all_paths(&root, &|_| false);
+    let paths: Vec<_> = a.find_all_paths(&root, |_: &ParserPath| false).collect();
     assert_that!(paths.is_empty(), is_true());
 }
 
@@ -240,7 +240,7 @@ fn find_all_paths_to_finds_every_route() {
     let root: Rc<dyn HasChildren> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
     let a = Analyzer::new(root.clone());
     let target = body(&rule);
-    let paths = a.find_all_paths_to(&root, &target);
+    let paths: Vec<_> = a.find_all_paths_to(&root, &target).collect();
     assert_eq!(paths.len(), 2);
     assert!(paths.iter().all(|p| Rc::ptr_eq(&p.target(), &target)));
     assert_eq!(paths[0].indexes, vec![0, 0, 0]); // [root, star, reference, body]
@@ -273,9 +273,9 @@ fn find_path_terminates_on_a_cycle() {
 #[gtest]
 fn find_path_deep_diamond() {
     // 25 nested choices, each with the same parser as both children, so there are 2^25 paths to the
-    // leaf. Collecting them all to pick the shortest hangs; a breadth-first search doesn't. Our
-    // choice! wraps each child in its own Rc, so a level has two nodes, but both lead to the same two
-    // nodes below.
+    // leaf. Collecting them all to pick the shortest hangs; a breadth-first search doesn't. choice!
+    // wraps each child in its own Rc, but both have the identity of the node below, so a level is one
+    // node, as in dart.
     let mut node: Rc<dyn Parser<char>> = Rc::new(char('x'));
     for _ in 0..25 {
         node = Rc::new(choice!(node.clone(), node));
@@ -296,6 +296,36 @@ fn find_path_deep_diamond() {
         .find_path(&root, &|p| Rc::ptr_eq(&p.target(), &second))
         .unwrap();
     assert_eq!(path.indexes, vec![1]);
+}
+
+/// `find_all_paths` finds each path only when asked: on the deep diamond above, with its 2^25 paths
+/// to the leaf, taking the first two checks only the parsers on the way to them.
+#[gtest]
+fn find_all_paths_is_lazy() {
+    let mut node: Rc<dyn Parser<char>> = Rc::new(char('x'));
+    for _ in 0..25 {
+        node = Rc::new(choice!(node.clone(), node));
+    }
+    let root: Rc<dyn HasChildren> = node;
+    let a = Analyzer::new(root.clone());
+    let calls = Cell::new(0);
+    let is_char = |p: &ParserPath| {
+        calls.set(calls.get() + 1);
+        matches!(p.target().kind(), ParserKind::Char { .. })
+    };
+
+    let mut paths = a.find_all_paths(&root, is_char);
+    let first = paths.next().unwrap();
+    assert_eq!(first.len(), 26);
+    assert_eq!(first.indexes, vec![0; 25]);
+    assert_eq!(calls.get(), 26); // the root, 24 choices and the leaf
+
+    // Back up one level, then down the other way to the leaf again.
+    let second = paths.next().unwrap();
+    let mut expected = vec![0; 25];
+    expected[24] = 1;
+    assert_eq!(second.indexes, expected);
+    assert_eq!(calls.get(), 27);
 }
 
 #[gtest]

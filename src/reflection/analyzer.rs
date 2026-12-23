@@ -127,30 +127,31 @@ impl Analyzer {
         breadth_first_search_target(source, |p| ptr(p) == ptr(target))
     }
 
-    /// Returns all paths from `source` that satisfy `predicate`, depth first.
+    /// Returns the paths from `source` that satisfy `predicate`, depth first.
     ///
     /// No path visits a parser twice, so this ends on recursive grammars, and a path that matches is
-    /// not extended further. There can still be exponentially many paths: use
-    /// [`find_path`](Self::find_path) if you only need one.
+    /// not extended further. The search is lazy: each path is found only when the iterator is asked
+    /// for it, so taking the first few is cheap. Collecting them all can still take exponentially
+    /// long, since there can be exponentially many: use [`find_path`](Self::find_path) for the
+    /// shortest.
+    ///
+    /// The iterator doesn't borrow the analyzer or `source`.
     ///
     /// # Panics
     /// If `source` is not part of this analyzer.
-    pub fn find_all_paths(
+    pub fn find_all_paths<P: Fn(&ParserPath) -> bool>(
         &self,
         source: &Rc<dyn HasChildren>,
-        predicate: &impl Fn(&ParserPath) -> bool,
-    ) -> Vec<ParserPath> {
+        predicate: P,
+    ) -> impl Iterator<Item = ParserPath> + use<P> {
         assert!(
             self.by_ptr.contains_key(&ptr(source)),
             "source is not part of this analyzer"
         );
-        depth_first_search(
-            &mut ParserPath::new(vec![source.clone()], Vec::new()),
-            predicate,
-        )
+        depth_first_search(source.clone(), predicate)
     }
 
-    /// Returns all paths from `source` to `target`, depth first. See
+    /// Returns the paths from `source` to `target`, depth first. See
     /// [`find_all_paths`](Self::find_all_paths) for the cost.
     ///
     /// # Panics
@@ -159,12 +160,15 @@ impl Analyzer {
         &self,
         source: &Rc<dyn HasChildren>,
         target: &Rc<dyn HasChildren>,
-    ) -> Vec<ParserPath> {
+    ) -> impl Iterator<Item = ParserPath> + use<> {
         assert!(
             self.by_ptr.contains_key(&ptr(target)),
             "target is not part of this analyzer"
         );
-        self.find_all_paths(source, &(|path| ptr(&path.target()) == ptr(target)))
+        let target = ptr(target);
+        self.find_all_paths(source, move |path: &ParserPath| {
+            ptr(&path.target()) == target
+        })
     }
 
     pub fn first_set(&self, p: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
