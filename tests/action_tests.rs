@@ -524,6 +524,42 @@ fn flat_map() {
 }
 
 #[gtest]
+fn flat_map_takes_capturing_closures() {
+    // A `fn` pointer couldn't capture `width`.
+    let width = 2;
+    let p = digit().flat_map::<_, Vec<char>>(move |n| {
+        letter().times(n.to_digit(10).unwrap() as usize * width)
+    });
+    assert_success!(p, "2abcd", &vec!['a', 'b', 'c', 'd'], 5);
+    assert_failure!(p, "2abc", "expected letter, but reached end of input", 4);
+}
+
+#[gtest]
+fn flat_map_fast_parse_on_skips_the_second_value() {
+    // The closure still runs, since it needs the first value, but the parser it returns only
+    // finds a position.
+    let choices = Rc::new(RefCell::new(0));
+    let maps = Rc::new(RefCell::new(0));
+    let (choices_in_closure, maps_in_closure) = (choices.clone(), maps.clone());
+    let p = digit().flat_map::<_, char>(move |_| {
+        *choices_in_closure.borrow_mut() += 1;
+        let maps = maps_in_closure.clone();
+        letter().map(move |c| {
+            *maps.borrow_mut() += 1;
+            c
+        })
+    });
+
+    assert_that!(p.fast_parse_on(&Context::new("1a", 0)), eq(Some(2)));
+    assert_that!(p.fast_parse_on(&Context::new("1*", 0)), eq(None));
+    assert_that!(p.fast_parse_on(&Context::new("*", 0)), eq(None));
+    assert_that!((*choices.borrow(), *maps.borrow()), eq((2, 0)));
+
+    assert_success!(p, "1a", 'a', 2);
+    assert_that!(*maps.borrow(), eq(1));
+}
+
+#[gtest]
 fn flat_map_continues_correctly() {
     let p = seq!(
         digit().flat_map::<_, Vec<char>>(|n| letter().times(n.to_digit(10).unwrap() as usize)),

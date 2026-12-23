@@ -1,4 +1,5 @@
 use crate::core::context::Context;
+use crate::core::kind::keyed_fn;
 use crate::core::parser::Parser;
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::matcher::matches::MatchesIterable;
@@ -418,13 +419,30 @@ where
         self.skip_right(eof())
     }
 
-    fn flat_map<P2, T2: Clone + Debug + 'static>(
+    /// Parses with this parser, then with the parser `f` makes from its value, and returns the
+    /// second parser's value. `f` can capture, as with [`only_if`](Self::only_if), and two
+    /// `flat_map`s compare equal only when they have the same function and it captures nothing.
+    ///
+    /// A named function that returns `impl Parser<..>` needs `+ use<>` on that type: in Edition
+    /// 2024 it would otherwise capture the argument's lifetime, and `f` has to return one parser
+    /// type for every lifetime.
+    ///
+    /// ```
+    /// use rust_petitparser::prelude::*;
+    ///
+    /// fn letters(n: &char) -> impl Parser<Vec<char>> + use<> {
+    ///     letter().times(n.to_digit(10).unwrap() as usize)
+    /// }
+    /// let p = digit().flat_map::<_, Vec<char>>(letters);
+    /// assert_eq!(p.parse("2ab").unwrap().value, vec!['a', 'b']);
+    /// ```
+    fn flat_map<P2, T2: Debug + 'static>(
         self,
-        f: fn(&T) -> P2,
+        f: impl Fn(&T) -> P2 + 'static,
     ) -> FlatMapParser<P2, T, T2> {
         FlatMapParser {
             delegate: Rc::new(self),
-            f,
+            f: keyed_fn!(f),
             result_type: PhantomData,
         }
     }

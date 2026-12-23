@@ -202,6 +202,28 @@ mod tests {
         assert!(equal(p.clone(), p));
     }
 
+    // `flat_map` keys its function as `only_if` does. A named function needs `use<>` on its
+    // `impl Parser`: without it, the type captures the argument's lifetime, and `flat_map` needs one
+    // parser type for all of them.
+    #[test]
+    fn flat_map_compares_its_function() {
+        fn letters(c: &char) -> impl Parser<Vec<char>> + use<> {
+            letter().times(c.to_digit(10).unwrap() as usize)
+        }
+        fn digits(c: &char) -> impl Parser<Vec<char>> + use<> {
+            digit().times(c.to_digit(10).unwrap() as usize)
+        }
+        let p = || digit().flat_map::<_, Vec<char>>(letters);
+        assert!(equal(p(), p()));
+        assert!(!equal(p(), digit().flat_map::<_, Vec<char>>(digits)));
+        assert!(!equal(p(), letter().flat_map::<_, Vec<char>>(letters)));
+
+        let times = |n: usize| digit().flat_map::<_, Vec<char>>(move |_| letter().times(n));
+        assert!(!equal(times(2), times(2)));
+        let q = times(2);
+        assert!(equal(q.clone(), q));
+    }
+
     #[test]
     fn opt_compares_its_delegate() {
         assert!(equal(char('a').opt(), char('a').opt()));

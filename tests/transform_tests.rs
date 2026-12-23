@@ -125,3 +125,22 @@ fn wrappers_of_one_parser_become_one_node() {
     // A leaf's `rebuild` returns the leaf, so it's `a` itself.
     assert_that!(kids[0].identity(), eq(a.identity()));
 }
+
+/// `rebuild` keeps a `flat_map`'s closure, captures and all: the copy parses as the original does,
+/// and its kind has the same `FnKey`.
+#[gtest]
+fn copied_flat_map_keeps_its_closure() {
+    let width = 2;
+    let original: Rc<dyn Parser<Vec<char>>> = Rc::new(digit().flat_map::<_, Vec<char>>(move |n| {
+        letter().times(n.to_digit(10).unwrap() as usize * width)
+    }));
+    let copy = transform(&original, keep);
+    assert!(copy.kind() == original.kind());
+    drop(original);
+
+    assert_that!(
+        value(copy.parse("2abcd")),
+        some(eq(&vec!['a', 'b', 'c', 'd']))
+    );
+    assert_that!(copy.parse("2abc").is_err(), eq(true));
+}

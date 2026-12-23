@@ -5,7 +5,7 @@ upstream fixes and features go in, in upstream order unless an item says otherwi
 
 ## Where we left off (2026-12-22)
 
-All 1011 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
+All 1015 tests pass on `main`. "Expressions" is merged, and the missing v7.3.0 tests are ported.
 Todd decided the three new upstream features (see "New upstream features"); `.then` is done, and
 `only_if`, `char_if`, `PredicateParser` and the string repeaters compare functions by `FnKey`.
 `Failure` implements `Error`.
@@ -13,10 +13,10 @@ The debug tools are done ([DEBUG_TOOLS.md](DEBUG_TOOLS.md)): every parser has `r
 `transform` copies a grammar, `Parser<T>` requires `T: Debug`, and `trace`, `progress`, `profile`,
 `backtrack` and `diagnose` report through `Action::Hook`.
 An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
-`seq3(.., p.clone(), ..)` is one node, and `find_all_paths` is a lazy iterator.
-Next, in Todd's order: `flat_map` taking closures (under "Ideas for after the port"); the hints
-are written. Then `Indent`, under
-"New upstream features", and the list sequence under "Gaps found on 2026-12-21".
+`seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
+closures.
+Next: `Indent`, under "New upstream features", then the list sequence under "Gaps found on
+2026-12-21".
 
 Replace this section at the end of each session.
 
@@ -478,10 +478,16 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
 
 ## Ideas for after the port
 
-- [ ] Let `flat_map` take closures, as `only_if` does
+- [x] Let `flat_map` take closures, as `only_if` does
   - `FlatMapParser.f` is a `fn(&T) -> P2`, so it can't capture anything. Todd raised it on
     2026-12-21 while writing `rebuild`. It would store a `KeyedFn` (so `rebuild` clones an `Rc`),
     and `ParserKind::FlatMap` could then compare its `FnKey` instead of being `NeverEq`.
+  - Done on 2026-12-22 as the hints below say, with the optional `fast_parse_on`. Found while
+    testing: a named function returning `impl Parser<..>` needs `+ use<>`, or its type captures the
+    argument's lifetime (`flat_map`'s doc comment says so). Tested by
+    `flat_map_takes_capturing_closures` and `flat_map_fast_parse_on_skips_the_second_value`
+    (`action_tests.rs`), `flat_map_compares_its_function` (`equality.rs`) and
+    `copied_flat_map_keeps_its_closure` (`transform_tests.rs`).
   - **Hints (2026-12-22).** Copy `only_if` (`src/parser/action/only_if.rs:34-53`):
     - The field (`src/parser/action/flat_map.rs:15`) becomes `f: KeyedFn<dyn Fn(&T) -> P2>`. Keep
       `P2` generic: erasing it to `Rc<dyn Parser<T2>>` would cost an allocation on every parse.

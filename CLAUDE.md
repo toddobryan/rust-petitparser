@@ -358,7 +358,7 @@ hit the compiler error cold):
   (written with the `#[grammar]` proc macro — each has genuinely recursive rules) + `tabular.rs` +
   `uri.rs` (hand-written — no recursion, so no macro/`SettableParser` needed) + `math.rs` (uses
   `ExpressionBuilder`, no `#[grammar]` needed since it has no recursive rules of its own)
-- 1011 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
+- 1015 tests passing (2026-12-22) — includes `bibtex::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d). Needs `ureq` (dev-dependency).
 
@@ -422,6 +422,10 @@ hit the compiler error cold):
   parser shares the `Rc`. That's the safe direction for the lints (a missed duplicate, never a false
   one). If a grammar ever needs it, add an `only_if_shared(Rc<F>)`: one trait for both `F: Fn` and
   `Rc<F>` fails coherence, and an `impl Into<..>` parameter breaks closure inference.
+- `flat_map(f)` stores `f` as a `KeyedFn` too (since 2026-12-22; it was a `fn` pointer), so it can
+  capture, and `ParserKind::FlatMap { f }` compares its `FnKey`. A named function that returns
+  `impl Parser<..>` from its `&T` needs `+ use<>`: in Edition 2024 the type would otherwise capture
+  the argument's lifetime, and `f` has to return one parser type for every lifetime.
 - `and()`, `not()` lookaheads
 - `rep_sep`, `star_sep`, `plus_sep` (separated repeaters)
 - `rep_lazy`, `star_lazy`, `plus_lazy` (lazy repeaters with limit parser)
@@ -1439,8 +1443,8 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
     (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants
-    (`Map`/`Constant`/`Epsilon`/`FlatMap`/`Continuation`/`Success`/`Other`), and `FnKey`s for the
-    variants that store a function (`OnlyIf`/`PredicateChar`/`Predicate`/`CharacterRepeating`; see
+    (`Map`/`Constant`/`Epsilon`/`Continuation`/`Success`/`Other`), and `FnKey`s for the
+    variants that store a function (`OnlyIf`/`FlatMap`/`PredicateChar`/`Predicate`/`CharacterRepeating`; see
     `only_if` in "What's Implemented"). Build a `KeyedFn` with the crate-private `keyed_fn!`, which
     takes the key before coercing to `dyn`. `structural_eq` + `parsers_equal` (fresh-`seen` wrapper) +
     `is_parser_iterable_equal` in `src/reflection/equality.rs`, porting dart's `isEqualTo`. The
@@ -1489,8 +1493,8 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
     `Regex { pattern: String, message }` (via `regex.as_str()` — `Regex` isn't `PartialEq`),
     `{Possessive,Greedy,Lazy}Repeating { min, max }`, `SeparatedRepeating { min, max, trailing }`
     (`Trailing` derives `PartialEq`). `FnKey`: `OnlyIf { predicate,
-    factory, message }` (its message compares by text). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
-    `Epsilon`, `FlatMap`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
+    factory, message }` (its message compares by text), `FlatMap { f }` (since 2026-12-22). Opaque (`NeverEq` marker, always compare unequal): `Constant`, `Continuation`,
+    `Epsilon`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
     `opt()` (`None`, so equal when the delegates are) and `opt_with()` (`Some`, never equal). Unit: `And`, `Position`, `Sequence`, `Skip`,
     `Settable`, `Token`, `Unit`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a
@@ -1750,11 +1754,12 @@ See the dedicated bullets below for each. Roughly equal priority within a size b
   function`, `constant_fast_parse_on_skips_cloning_the_replacement_value`,
   `token_fast_parse_on_skips_building_the_token_and_inner_side_effects` — the last one chains
   `digit().map(...).token()` to prove the skip composes through both layers).
-  **`OnlyIfParser`/`FlatMapParser` deliberately left unchanged** — confirmed dart's `WhereParser`
+  **`OnlyIfParser` deliberately left unchanged** — confirmed dart's `WhereParser`
   (= our `only_if`) *also* doesn't override `fastParseOn`, because it can't: the predicate's
   result determines success/failure, so the value must be computed to know the outcome.
-  `FlatMapParser` has no dart equivalent, but the same reasoning applies even more directly — the
-  second parser is *chosen by* the first value, so there's no position to compute without it.
+  `FlatMapParser` has no dart equivalent. Its second parser is *chosen by* the first value, so its
+  `fast_parse_on` (since 2026-12-22) still builds the first value with `parse_on`, but finds only
+  the second parser's position (`flat_map_fast_parse_on_skips_the_second_value`).
 - **Deliberately NOT ported:** dart's `cast` / `castList` parsers. Rust has no easy runtime
   cast, and the idiomatic equivalent is for callers to `impl From<T>` and use `.map(Into::into)`
   / `.into()`. Don't add these even for test parity.

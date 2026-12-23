@@ -107,7 +107,9 @@ pub enum ParserKind<'a> {
     Failure {
         message: Option<&'a str>,
     },
-    FlatMap(NeverEq),
+    FlatMap {
+        f: FnKey,
+    },
     GreedyRepeating {
         min: usize,
         max: Option<usize>,

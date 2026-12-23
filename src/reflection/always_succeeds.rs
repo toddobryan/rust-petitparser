@@ -89,7 +89,7 @@ fn succeeds_always(parser: &Rc<dyn HasChildren>, set_so_far: &HashSet<PtrKey>) -
         | ParserKind::Continuation(_)
         | ParserKind::EndOfInput { .. }
         | ParserKind::Failure { .. }
-        | ParserKind::FlatMap(_)
+        | ParserKind::FlatMap { .. }
         | ParserKind::Newline { .. }
         | ParserKind::Not { .. }
         | ParserKind::OnlyIf { .. }
