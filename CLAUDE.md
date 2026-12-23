@@ -23,15 +23,12 @@ pre-existing `type` → `pascal_type` rename (a Rust keyword collision, not a tr
 the resolution mechanics that make renaming necessary are the same). Fixed by renaming the rule
 to `pascal_constant` (now in `tests/example-grammars/pascal/parser.rs`), mirroring `pascal_type`.
 
-The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is pinned to `ca5b73a`
-(2026-02-15, detached HEAD), the last Prolog change before upstream's August 2026 rework. It
-depends on `petitparser ^7.0.0`; the later `v7.3.0` needs
-`petitparser ^7.3.0` and Dart 3.14 (3.14.3 is installed here since 2026-12-16). For the Prolog
-port, also read `git show v7.3.0:lib/src/prolog/parser.dart`: it merges grammar and parser into one
-typed definition (closer to `#[grammar]`) and clears the variable scope at the *start* of each
-rule/query, where `ca5b73a` clears it only after a complete rule, so variables can leak between
-queries or out of a failed parse. Porting core `v7.0.2` → `v7.3.0` is done; see
-"Porting 7.0.2 → 7.3.0" below.
+The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is on a local branch
+`latest` at `2b96e69`, the `v7.3.0` tag (moved there from `ca5b73a` on 2026-12-22), which needs
+`petitparser ^7.3.0` and Dart 3.14 (3.14.3 is installed here since 2026-12-16). Every example
+but Prolog is ported from `v7.3.0`; the ones first ported from `ca5b73a` were redone by
+2026-12-23, and [docs/examples.md](docs/examples.md) says what changed. Prolog is still the
+`ca5b73a` port, with a few `v7.3.0` details. Read the older code with `git show ca5b73a:<path>`.
 
 
 ## Porting, plans and docs
@@ -369,8 +366,8 @@ hit the compiler error cold):
 
 
 ## What's Next
-PORTING.md's "Where we left off" is the authority. Every `dart-petitparser-examples` grammar is
-ported at `v7.3.0` (2026-12-23). Larger candidates: the
+PORTING.md's "Where we left off" is the authority. Every `dart-petitparser-examples` grammar but
+Prolog is ported at `v7.3.0` (2026-12-23). Larger candidates: updating Prolog, the
 `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)), and failure-path performance (lazy
 messages, benchmark first; [docs/linter.md](docs/linter.md), "Deferred refactor 2").
 

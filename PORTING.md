@@ -5,10 +5,15 @@
 All 1616 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
 then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
 
-Every example from dart-petitparser-examples is now at `v7.3.0`: json, math, tabular, uri, bibtex,
-smalltalk, pascal and, last, Dart, which now builds an AST ([docs/examples.md](docs/examples.md));
-lisp, regexp, markdown, python and prolog were ported from `v7.3.0` to begin with. The Dart port is
-on `wip/dart-7.3.0` until Todd approves it.
+Every example from dart-petitparser-examples but Prolog is now at `v7.3.0`: json, math, tabular,
+uri, bibtex, smalltalk, pascal and, last, Dart, which now builds an AST
+([docs/examples.md](docs/examples.md)); lisp, regexp, markdown and python were ported from `v7.3.0`
+to begin with.
+
+Next: Prolog. It was ported from `ca5b73a` (docs/porting-7.3.0.md, step 1), taking only a few
+`v7.3.0` details: `/* */` comments and numbering variables once per rule. Upstream reworked it
+since: `git diff --stat ca5b73a v7.3.0 -- lib/src/prolog lib/prolog.dart test/prolog_test.dart`
+in the examples clone shows +327/−207 lines in the evaluator, the parser and the tests.
 
 Decisions for Todd:
 - Dart's file test fetches the Dart grammar's own source from GitHub on every run, as the BibTeX

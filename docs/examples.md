@@ -165,7 +165,9 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
        itself reversed (pop terms/ops from the end in lockstep) instead of the repetition shape.
        Caught by two test failures (`pow_error`'s `"1 ^ 2 ^"` case and `builder_epsilon_right`),
        both of which disappeared once the shape was fixed — no other tests regressed.
-  - **prolog** — done (`tests/example-grammars/prolog/`; see [porting-7.3.0.md](porting-7.3.0.md), step 1).
+  - **prolog** — done from `ca5b73a` (`tests/example-grammars/prolog/`; see
+    [porting-7.3.0.md](porting-7.3.0.md), step 1), with a few `v7.3.0` details; not yet updated to
+    `v7.3.0`, which reworked the evaluator, the parser and the tests.
   - **lisp** — done (`tests/example-grammars/lisp/`, from `v7.3.0`, 2026-12-22; all of
     `test/lisp_test.dart` and the two `evalInteractive` tests from `test/bin/lisp_test.dart`).
     Dart's `dynamic` values became a `Value` enum (`Null`, which is also the empty list, `Bool`,
