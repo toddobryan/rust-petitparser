@@ -32,13 +32,13 @@ fn choice_macro_takes_many_parsers() {
     for c in 'a'..='m' {
         assert_success!(p, &c.to_string(), c, 1);
     }
-    assert_failure!(p, "n", "expected 'm', but found 'n'", 0);
+    assert_failure!(p, "n", "expected `m`, but found `n`", 0);
 }
 
 #[gtest]
 fn choice_macro_fails_when_no_alternative_matches() {
     let p = choice!(char('a'), char('b'), char('c'));
-    assert_failure!(p, "x", "expected 'c', but found 'x'", 0);
+    assert_failure!(p, "x", "expected `c`, but found `x`", 0);
 }
 
 #[gtest]

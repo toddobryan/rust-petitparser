@@ -15,7 +15,7 @@ fn plus_test() {
     let p = char('a').plus();
     assert_success!(p, "abc", &vec!['a'], 1);
     assert_success!(p, "aaabc", &vec!['a', 'a', 'a'], 3);
-    assert_failure!(p, "bc", "expected 'a', but found 'b'", 0);
+    assert_failure!(p, "bc", "expected `a`, but found `b`", 0);
 }
 
 #[gtest]
@@ -94,7 +94,7 @@ fn times_sep_matches_exact_count() {
 #[gtest]
 fn times_sep_fails_when_too_few() {
     let p = letter().times_sep(3, char(','), Trailing::Disallowed);
-    assert_failure!(p, "a,b", "expected ',', but reached end of input", 3);
+    assert_failure!(p, "a,b", "expected `,`, but reached end of input", 3);
 }
 
 #[gtest]
@@ -142,7 +142,7 @@ fn plus_sep_matches_single() {
 #[gtest]
 fn plus_sep_fails_on_empty() {
     let p = letter().plus_sep(char(','), Trailing::Disallowed);
-    assert_failure!(p, "123", "expected letter, but found '1'", 0);
+    assert_failure!(p, "123", "expected letter, but found `1`", 0);
 }
 
 #[gtest]
@@ -184,7 +184,7 @@ fn sep_trailing_required_consumes_trailing_separator() {
 #[gtest]
 fn sep_trailing_required_fails_without_trailing_separator() {
     let p = letter().plus_sep(char(','), Trailing::Required);
-    assert_failure!(p, "a,b,c", "expected ',', but reached end of input", 5);
+    assert_failure!(p, "a,b,c", "expected `,`, but reached end of input", 5);
 }
 
 #[gtest]
@@ -204,7 +204,7 @@ fn sep_trailing_allowed_on_times_at_exact_count() {
 #[gtest]
 fn sep_trailing_required_on_times_at_exact_count_fails_without_separator() {
     let p = letter().times_sep(2, char(','), Trailing::Required);
-    assert_failure!(p, "a,b", "expected ',', but reached end of input", 3);
+    assert_failure!(p, "a,b", "expected `,`, but reached end of input", 3);
 }
 
 // with_sep (SeparatedList-returning family)
@@ -295,7 +295,7 @@ fn star_with_sep_test() {
 fn plus_with_sep_test() {
     let p = digit().plus_with_sep(letter(), Trailing::Disallowed);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
     assert_success!(
         p,
         "1",
@@ -329,7 +329,7 @@ fn plus_with_sep_test() {
 fn times_with_sep_test() {
     let p = digit().times_with_sep(3, letter(), Trailing::Disallowed);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
     assert_failure!(p, "1", "expected letter, but reached end of input", 1);
     assert_failure!(p, "1a", "expected digit, but reached end of input", 2);
     assert_failure!(p, "1a2", "expected letter, but reached end of input", 3);
@@ -358,7 +358,7 @@ fn times_with_sep_test() {
 fn rep_with_sep_test() {
     let p = digit().rep_with_sep(letter(), 2, Some(3), Trailing::Disallowed);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
     assert_failure!(p, "1", "expected letter, but reached end of input", 1);
     assert_failure!(p, "1a", "expected digit, but reached end of input", 2);
     assert_success!(
@@ -463,7 +463,7 @@ fn with_sep_trailing_required_consumes_trailing_separator() {
 #[gtest]
 fn with_sep_trailing_required_fails_without_trailing_separator() {
     let p = letter().star_with_sep(char(','), Trailing::Required);
-    assert_failure!(p, "a,b,c", "expected ',', but reached end of input", 5);
+    assert_failure!(p, "a,b,c", "expected `,`, but reached end of input", 5);
 }
 
 #[gtest]
@@ -503,7 +503,7 @@ fn with_sep_trailing_allowed_on_times_at_exact_count() {
 #[gtest]
 fn with_sep_trailing_required_on_times_at_exact_count_fails_without_separator() {
     let p = letter().times_with_sep(2, char(','), Trailing::Required);
-    assert_failure!(p, "a,b", "expected ',', but reached end of input", 3);
+    assert_failure!(p, "a,b", "expected `,`, but reached end of input", 3);
 }
 
 // Ported from upstream 40737ff. A separated repeater only loops forever when the element *and*
@@ -585,7 +585,7 @@ fn plus_lazy() {
     assert_failure!(
         p,
         "",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         0
     );
     assert_failure!(p, "a", "expected digit, but reached end of input", 1);
@@ -606,42 +606,42 @@ fn repeat_lazy() {
     assert_failure!(
         p,
         "",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         0
     );
     assert_failure!(
         p,
         "a",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         1
     );
     assert_failure!(p, "ab", "expected digit, but reached end of input", 2);
     assert_failure!(p, "abc", "expected digit, but reached end of input", 3);
     assert_failure!(p, "abcd", "expected digit, but reached end of input", 4);
-    assert_failure!(p, "abcde", "expected digit, but found 'e'", 4);
+    assert_failure!(p, "abcde", "expected digit, but found `e`", 4);
     assert_failure!(
         p,
         "1",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         1
     );
     assert_failure!(p, "a1", "expected digit, but reached end of input", 2);
     assert_success!(p, "ab1", &vec!['a', 'b'], 2);
     assert_success!(p, "abc1", &vec!['a', 'b', 'c'], 3);
     assert_success!(p, "abcd1", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde1", "expected digit, but found 'e'", 4);
+    assert_failure!(p, "abcde1", "expected digit, but found `e`", 4);
     assert_failure!(p, "12", "expected digit, but reached end of input", 2);
     assert_success!(p, "a12", &vec!['a', '1'], 2);
     assert_success!(p, "ab12", &vec!['a', 'b'], 2);
     assert_success!(p, "abc12", &vec!['a', 'b', 'c'], 3);
     assert_success!(p, "abcd12", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde12", "expected digit, but found 'e'", 4);
+    assert_failure!(p, "abcde12", "expected digit, but found `e`", 4);
     assert_success!(p, "123", &vec!['1', '2'], 2);
     assert_success!(p, "a123", &vec!['a', '1'], 2);
     assert_success!(p, "ab123", &vec!['a', 'b'], 2);
     assert_success!(p, "abc123", &vec!['a', 'b', 'c'], 3);
     assert_success!(p, "abcd123", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde123", "expected digit, but found 'e'", 4);
+    assert_failure!(p, "abcde123", "expected digit, but found `e`", 4);
 }
 
 #[gtest]
@@ -726,8 +726,8 @@ fn possessive_repeat_unbounded() {
 fn star_greedy() {
     let p = word().star_greedy(digit());
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
-    assert_failure!(p, "ab", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
+    assert_failure!(p, "ab", "expected digit, but found `a`", 0);
     assert_success!(p, "1", &vec![], 0);
     assert_success!(p, "a1", &vec!['a'], 1);
     assert_success!(p, "ab1", &vec!['a', 'b'], 2);
@@ -748,11 +748,11 @@ fn plus_greedy() {
     assert_failure!(
         p,
         "",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         0
     );
     assert_failure!(p, "a", "expected digit, but reached end of input", 1);
-    assert_failure!(p, "ab", "expected digit, but found 'b'", 1);
+    assert_failure!(p, "ab", "expected digit, but found `b`", 1);
     assert_failure!(p, "1", "expected digit, but reached end of input", 1);
     assert_success!(p, "a1", &vec!['a'], 1);
     assert_success!(p, "ab1", &vec!['a', 'b'], 2);
@@ -773,42 +773,42 @@ fn repeat_greedy() {
     assert_failure!(
         p,
         "",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         0
     );
     assert_failure!(
         p,
         "a",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         1
     );
     assert_failure!(p, "ab", "expected digit, but reached end of input", 2);
-    assert_failure!(p, "abc", "expected digit, but found 'c'", 2);
-    assert_failure!(p, "abcd", "expected digit, but found 'c'", 2);
-    assert_failure!(p, "abcde", "expected digit, but found 'c'", 2);
+    assert_failure!(p, "abc", "expected digit, but found `c`", 2);
+    assert_failure!(p, "abcd", "expected digit, but found `c`", 2);
+    assert_failure!(p, "abcde", "expected digit, but found `c`", 2);
     assert_failure!(
         p,
         "1",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         1
     );
     assert_failure!(p, "a1", "expected digit, but reached end of input", 2);
     assert_success!(p, "ab1", &vec!['a', 'b'], 2);
     assert_success!(p, "abc1", &vec!['a', 'b', 'c'], 3);
     assert_success!(p, "abcd1", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde1", "expected digit, but found 'c'", 2);
+    assert_failure!(p, "abcde1", "expected digit, but found `c`", 2);
     assert_failure!(p, "12", "expected digit, but reached end of input", 2);
     assert_success!(p, "a12", &vec!['a', '1'], 2);
     assert_success!(p, "ab12", &vec!['a', 'b', '1'], 3);
     assert_success!(p, "abc12", &vec!['a', 'b', 'c', '1'], 4);
     assert_success!(p, "abcd12", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde12", "expected digit, but found 'c'", 2);
+    assert_failure!(p, "abcde12", "expected digit, but found `c`", 2);
     assert_success!(p, "123", &vec!['1', '2'], 2);
     assert_success!(p, "a123", &vec!['a', '1', '2'], 3);
     assert_success!(p, "ab123", &vec!['a', 'b', '1', '2'], 4);
     assert_success!(p, "abc123", &vec!['a', 'b', 'c', '1'], 4);
     assert_success!(p, "abcd123", &vec!['a', 'b', 'c', 'd'], 4);
-    assert_failure!(p, "abcde123", "expected digit, but found 'c'", 2);
+    assert_failure!(p, "abcde123", "expected digit, but found `c`", 2);
 }
 
 #[gtest]
@@ -830,16 +830,16 @@ fn greedy_limit_can_have_any_value_type() {
     // The limit's value is discarded, and its input isn't consumed.
     let pair = any().star_greedy(seq2(char('-'), digit()));
     assert_success!(pair, "a-1-2b", &vec!['a', '-', '1'], 3);
-    assert_failure!(pair, "a-b", "expected '-', but found 'a'", 0);
+    assert_failure!(pair, "a-b", "expected `-`, but found `a`", 0);
 
     let not_clone = any().plus_greedy(char(';').map(|_| NotClone));
     assert_success!(not_clone, "a;b;c", &vec!['a', ';', 'b'], 3);
-    assert_failure!(not_clone, "a", "expected ';', but reached end of input", 1);
+    assert_failure!(not_clone, "a", "expected `;`, but reached end of input", 1);
 
     // Another greedy repeater, so the limit has the same type as the parser it limits.
     let nested = digit().rep_greedy(any().star_greedy(char('!')), 1, Some(2));
     assert_success!(nested, "123!", &vec!['1', '2'], 2);
-    assert_failure!(nested, "123", "expected '!', but found '2'", 1);
+    assert_failure!(nested, "123", "expected `!`, but found `2`", 1);
 }
 
 #[gtest]
@@ -916,7 +916,7 @@ fn star_string_test() {
 #[gtest]
 fn plus_string_test() {
     let p = char('a').plus_string();
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
     assert_success!(p, "a", "a", 1);
     assert_success!(p, "aa", "aa", 2);
     assert_success!(p, "aaa", "aaa", 3);
@@ -925,8 +925,8 @@ fn plus_string_test() {
 #[gtest]
 fn times_string_test() {
     let p = char('a').times_string(2);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "a", "expected 'a', but reached end of input", 1);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "a", "expected `a`, but reached end of input", 1);
     assert_success!(p, "aa", "aa", 2);
     assert_success!(p, "aaa", "aa", 2);
 }
@@ -934,8 +934,8 @@ fn times_string_test() {
 #[gtest]
 fn rep_string_test() {
     let p = char('a').rep_string(2, Some(3));
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "a", "expected 'a', but reached end of input", 1);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "a", "expected `a`, but reached end of input", 1);
     assert_success!(p, "aa", "aa", 2);
     assert_success!(p, "aaa", "aaa", 3);
     assert_success!(p, "aaaa", "aaa", 3);
@@ -964,7 +964,7 @@ fn plus_string_fallback_test() {
     // inherent fast path — exercised here via .map(), which produces a MapParser, not a
     // CharParser.
     let p = char('a').map(|c| c).plus_string();
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
     assert_success!(p, "a", "a", 1);
     assert_success!(p, "aa", "aa", 2);
     assert_success!(p, "aaa", "aaa", 3);
@@ -1265,9 +1265,9 @@ fn separated_list_display() {
 // owned `Vec`.
 #[gtest]
 fn repeaters_with_min_fail_at_zero_and_one_matches() {
-    let no_a = "expected 'a', but reached end of input";
-    let no_comma = "expected ',', but reached end of input";
-    let found_1 = "expected 'a', but found '1'";
+    let no_a = "expected `a`, but reached end of input";
+    let no_comma = "expected `,`, but reached end of input";
+    let found_1 = "expected `a`, but found `1`";
     let a = || char('a');
 
     assert_failure!(a().plus(), "", no_a, 0);

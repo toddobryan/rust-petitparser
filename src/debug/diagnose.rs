@@ -184,7 +184,7 @@ impl Hook for DiagnoseReport {
 /// prints the failure the label hid (the joiner is shown as its address, left out here):
 ///
 /// ```text
-/// 1:4: expected ')', but found 'x' (Labeled { label: "value" } > Choice { joiner: .. } > Input { message: None } > Seq > Char { kind: Exact(')'), message: None })
+/// 1:4: expected `)`, but found `x` (Labeled { label: "value" } > Choice { joiner: .. } > Input { message: None } > Seq > Char { kind: Exact(')'), message: None })
 /// ```
 pub fn diagnose<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> {
     diagnose_with(root, |frame| println!("{frame}"), skips_settables)

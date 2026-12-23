@@ -12,12 +12,27 @@ fn char_matches() {
 
 #[gtest]
 fn char_fails_on_wrong_char() {
-    assert_failure!(char('a'), "bc", "expected 'a', but found 'b'", 0);
+    assert_failure!(char('a'), "bc", "expected `a`, but found `b`", 0);
 }
 
 #[gtest]
 fn char_fails_at_end_of_input() {
-    assert_failure!(char('a'), "", "expected 'a', but reached end of input", 0);
+    assert_failure!(char('a'), "", "expected `a`, but reached end of input", 0);
+}
+
+/// Ours: messages quote chars in backticks, with control characters escaped.
+#[gtest]
+fn messages_escape_control_characters() {
+    assert_failure!(char('a'), "\n", "expected `a`, but found `\\n`", 0);
+    assert_failure!(char('\t'), "a", "expected `\\t`, but found `a`", 0);
+    assert_failure!(
+        one_of("ab\n"),
+        "c",
+        "expected any of `ab\\n`, but found `c`",
+        0
+    );
+    assert_failure!(string("a\nb"), "ab", "`a\\nb` expected", 0);
+    assert_failure!(char('"'), "\\", "expected `\"`, but found `\\`", 0);
 }
 
 #[gtest]
@@ -56,7 +71,7 @@ fn letter_matches_letter() {
 
 #[gtest]
 fn letter_fails_on_digit() {
-    assert_failure!(letter(), "1bc", "expected letter, but found '1'", 0);
+    assert_failure!(letter(), "1bc", "expected letter, but found `1`", 0);
 }
 
 #[gtest]
@@ -73,7 +88,7 @@ fn digit_matches_decimal() {
 
 #[gtest]
 fn digit_fails_on_letter() {
-    assert_failure!(digit(), "abc", "expected digit, but found 'a'", 0);
+    assert_failure!(digit(), "abc", "expected digit, but found `a`", 0);
 }
 
 #[gtest]
@@ -86,7 +101,7 @@ fn digit_hex_fails_on_non_hex() {
     assert_failure!(
         digit_with_radix(16),
         "gz",
-        "expected digit (radix 16), but found 'g'",
+        "expected digit (radix 16), but found `g`",
         0
     );
 }
@@ -140,7 +155,7 @@ fn lowercase_fails_on_uppercase() {
     assert_failure!(
         lowercase(),
         "Abc",
-        "expected lowercase letter, but found 'A'",
+        "expected lowercase letter, but found `A`",
         0
     );
 }
@@ -155,7 +170,7 @@ fn uppercase_fails_on_lowercase() {
     assert_failure!(
         uppercase(),
         "abc",
-        "expected uppercase letter, but found 'a'",
+        "expected uppercase letter, but found `a`",
         0
     );
 }
@@ -165,12 +180,12 @@ fn uppercase_fails_on_lowercase() {
 fn single_character_pattern() {
     let p = pattern("y");
     assert_success!(p, "y", 'y', 1);
-    assert_failure!(p, "x", "expected 'y', but found 'x'", 0);
-    assert_failure!(p, "z", "expected 'y', but found 'z'", 0);
-    assert_failure!(p, "5", "expected 'y', but found '5'", 0);
-    assert_failure!(p, "Y", "expected 'y', but found 'Y'", 0);
-    assert_failure!(p, "\0", "expected 'y', but found '\0'", 0);
-    assert_failure!(p, "😮", "expected 'y', but found '😮'", 0);
+    assert_failure!(p, "x", "expected `y`, but found `x`", 0);
+    assert_failure!(p, "z", "expected `y`, but found `z`", 0);
+    assert_failure!(p, "5", "expected `y`, but found `5`", 0);
+    assert_failure!(p, "Y", "expected `y`, but found `Y`", 0);
+    assert_failure!(p, "\0", "expected `y`, but found `\\0`", 0);
+    assert_failure!(p, "😮", "expected `y`, but found `😮`", 0);
 }
 
 #[gtest]
@@ -178,26 +193,26 @@ fn single_character_pattern_ci() {
     let p = pattern_ci("a");
     assert_success!(p, "a", 'a', 1);
     assert_success!(p, "A", 'A', 1);
-    assert_failure!(p, "b", "expected 'a' (case-insensitive), but found 'b'", 0);
-    assert_failure!(p, "B", "expected 'a' (case-insensitive), but found 'B'", 0);
+    assert_failure!(p, "b", "expected `a` (case-insensitive), but found `b`", 0);
+    assert_failure!(p, "B", "expected `a` (case-insensitive), but found `B`", 0);
     assert_failure!(
         p,
         "\0",
-        "expected 'a' (case-insensitive), but found '\0'",
+        "expected `a` (case-insensitive), but found `\\0`",
         0
     );
-    assert_failure!(p, "&", "expected 'a' (case-insensitive), but found '&'", 0);
+    assert_failure!(p, "&", "expected `a` (case-insensitive), but found `&`", 0);
 }
 
 #[gtest]
 fn unicode() {
     let p = pattern("😮");
     assert_success!(p, "😮", '😮', 1);
-    assert_failure!(p, "x", "expected '😮', but found 'x'", 0);
-    assert_failure!(p, "z", "expected '😮', but found 'z'", 0);
-    assert_failure!(p, "5", "expected '😮', but found '5'", 0);
-    assert_failure!(p, "\0", "expected '😮', but found '\0'", 0);
-    assert_failure!(p, "😃", "expected '😮', but found '😃'", 0);
+    assert_failure!(p, "x", "expected `😮`, but found `x`", 0);
+    assert_failure!(p, "z", "expected `😮`, but found `z`", 0);
+    assert_failure!(p, "5", "expected `😮`, but found `5`", 0);
+    assert_failure!(p, "\0", "expected `😮`, but found `\\0`", 0);
+    assert_failure!(p, "😃", "expected `😮`, but found `😃`", 0);
 }
 
 #[gtest]
@@ -207,7 +222,7 @@ fn negated_pattern() {
     assert_success!(p, "z", 'z', 1);
     assert_success!(p, "5", '5', 1);
     assert_success!(p, "\0", '\0', 1);
-    assert_failure!(p, "y", "expected ^'y', but found 'y'", 0);
+    assert_failure!(p, "y", "expected ^`y`, but found `y`", 0);
 }
 
 #[gtest]
@@ -216,11 +231,11 @@ fn default_multi_character_pattern() {
     assert_success!(p, "a", 'a', 1);
     assert_success!(p, "b", 'b', 1);
     assert_success!(p, "-", '-', 1);
-    assert_failure!(p, "d", "expected [ab-], but found 'd'", 0);
-    assert_failure!(p, "e", "expected [ab-], but found 'e'", 0);
-    assert_failure!(p, "A", "expected [ab-], but found 'A'", 0);
-    assert_failure!(p, "B", "expected [ab-], but found 'B'", 0);
-    assert_failure!(p, "f", "expected [ab-], but found 'f'", 0);
+    assert_failure!(p, "d", "expected [ab-], but found `d`", 0);
+    assert_failure!(p, "e", "expected [ab-], but found `e`", 0);
+    assert_failure!(p, "A", "expected [ab-], but found `A`", 0);
+    assert_failure!(p, "B", "expected [ab-], but found `B`", 0);
+    assert_failure!(p, "f", "expected [ab-], but found `f`", 0);
 }
 
 #[gtest]
@@ -229,9 +244,9 @@ fn unicode_multi_character_pattern() {
     assert_success!(p, "y", 'y', 1);
     assert_success!(p, "😃", '😃', 1);
     assert_success!(p, "💕", '💕', 1);
-    assert_failure!(p, "x", "expected [y😃💕], but found 'x'", 0);
-    assert_failure!(p, "z", "expected [y😃💕], but found 'z'", 0);
-    assert_failure!(p, "💞", "expected [y😃💕], but found '💞'", 0);
+    assert_failure!(p, "x", "expected [y😃💕], but found `x`", 0);
+    assert_failure!(p, "z", "expected [y😃💕], but found `z`", 0);
+    assert_failure!(p, "💞", "expected [y😃💕], but found `💞`", 0);
 }
 
 #[gtest]
@@ -240,9 +255,9 @@ fn negated_multi_character_pattern() {
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
     assert_success!(p, "f", 'f', 1);
-    assert_failure!(p, "a", "expected [^ab-], but found 'a'", 0);
-    assert_failure!(p, "b", "expected [^ab-], but found 'b'", 0);
-    assert_failure!(p, "-", "expected [^ab-], but found '-'", 0);
+    assert_failure!(p, "a", "expected [^ab-], but found `a`", 0);
+    assert_failure!(p, "b", "expected [^ab-], but found `b`", 0);
+    assert_failure!(p, "-", "expected [^ab-], but found `-`", 0);
 }
 
 #[gtest]
@@ -251,9 +266,9 @@ fn range() {
     assert_success!(p, "a", 'a', 1);
     assert_success!(p, "b", 'b', 1);
     assert_success!(p, "c", 'c', 1);
-    assert_failure!(p, "d", "expected [a-c], but found 'd'", 0);
-    assert_failure!(p, "e", "expected [a-c], but found 'e'", 0);
-    assert_failure!(p, "f", "expected [a-c], but found 'f'", 0);
+    assert_failure!(p, "d", "expected [a-c], but found `d`", 0);
+    assert_failure!(p, "e", "expected [a-c], but found `e`", 0);
+    assert_failure!(p, "f", "expected [a-c], but found `f`", 0);
 }
 
 #[gtest]
@@ -262,9 +277,9 @@ fn negated_range() {
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
     assert_success!(p, "f", 'f', 1);
-    assert_failure!(p, "a", "expected [^a-c], but found 'a'", 0);
-    assert_failure!(p, "b", "expected [^a-c], but found 'b'", 0);
-    assert_failure!(p, "c", "expected [^a-c], but found 'c'", 0);
+    assert_failure!(p, "a", "expected [^a-c], but found `a`", 0);
+    assert_failure!(p, "b", "expected [^a-c], but found `b`", 0);
+    assert_failure!(p, "c", "expected [^a-c], but found `c`", 0);
 }
 
 #[gtest]
@@ -274,9 +289,9 @@ fn overlapping_range() {
     assert_success!(p, "b", 'b', 1);
     assert_success!(p, "c", 'c', 1);
     assert_success!(p, "d", 'd', 1);
-    assert_failure!(p, "e", "expected [b-da-c], but found 'e'", 0);
-    assert_failure!(p, "f", "expected [b-da-c], but found 'f'", 0);
-    assert_failure!(p, "g", "expected [b-da-c], but found 'g'", 0);
+    assert_failure!(p, "e", "expected [b-da-c], but found `e`", 0);
+    assert_failure!(p, "f", "expected [b-da-c], but found `f`", 0);
+    assert_failure!(p, "g", "expected [b-da-c], but found `g`", 0);
 }
 
 #[gtest]
@@ -287,7 +302,7 @@ fn adjacent_range() {
     assert_success!(p, "c", 'c', 1);
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
-    assert_failure!(p, "f", "expected [c-ea-c], but found 'f'", 0);
+    assert_failure!(p, "f", "expected [c-ea-c], but found `f`", 0);
 }
 
 #[gtest]
@@ -298,7 +313,7 @@ fn prefix_range() {
     assert_success!(p, "c", 'c', 1);
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
-    assert_failure!(p, "f", "expected [a-ea-c], but found 'f'", 0);
+    assert_failure!(p, "f", "expected [a-ea-c], but found `f`", 0);
 }
 
 #[gtest]
@@ -309,7 +324,7 @@ fn postfix_range() {
     assert_success!(p, "c", 'c', 1);
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
-    assert_failure!(p, "f", "expected [a-ec-e], but found 'f'", 0);
+    assert_failure!(p, "f", "expected [a-ec-e], but found `f`", 0);
 }
 
 #[gtest]
@@ -320,7 +335,7 @@ fn repeated_range() {
     assert_success!(p, "c", 'c', 1);
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "e", 'e', 1);
-    assert_failure!(p, "f", "expected [a-ea-e], but found 'f'", 0);
+    assert_failure!(p, "f", "expected [a-ea-e], but found `f`", 0);
 }
 
 #[gtest]
@@ -331,9 +346,9 @@ fn composed_range() {
     assert_success!(p, "d", 'd', 1);
     assert_success!(p, "f", 'f', 1);
     assert_success!(p, "-", '-', 1);
-    assert_failure!(p, "b", "expected [ac-df-], but found 'b'", 0);
-    assert_failure!(p, "e", "expected [ac-df-], but found 'e'", 0);
-    assert_failure!(p, "g", "expected [ac-df-], but found 'g'", 0);
+    assert_failure!(p, "b", "expected [ac-df-], but found `b`", 0);
+    assert_failure!(p, "e", "expected [ac-df-], but found `e`", 0);
+    assert_failure!(p, "g", "expected [ac-df-], but found `g`", 0);
 }
 
 #[gtest]
@@ -347,25 +362,25 @@ fn multiple_pattern_ci() {
     assert_failure!(
         p,
         "c",
-        "expected [ab-] (case-insensitive), but found 'c'",
+        "expected [ab-] (case-insensitive), but found `c`",
         0
     );
     assert_failure!(
         p,
         "C",
-        "expected [ab-] (case-insensitive), but found 'C'",
+        "expected [ab-] (case-insensitive), but found `C`",
         0
     );
     assert_failure!(
         p,
         "\0",
-        "expected [ab-] (case-insensitive), but found '\0'",
+        "expected [ab-] (case-insensitive), but found `\\0`",
         0
     );
     assert_failure!(
         p,
         "&",
-        "expected [ab-] (case-insensitive), but found '&'",
+        "expected [ab-] (case-insensitive), but found `&`",
         0
     );
 }
@@ -379,7 +394,7 @@ fn check_chars<P: Parser<char>>(p: &P, description: &str, accept: &[char], rejec
     }
     for &c in reject {
         let input = c.to_string();
-        let message = format!("expected {description}, but found {c:?}");
+        let message = format!("expected {description}, but found `{c}`");
         assert_failure!(p, &input, message.as_str(), 0);
     }
 }
@@ -464,17 +479,17 @@ fn everything_range() {
 #[gtest]
 fn negated_everything_range() {
     let p = pattern("^\u{0}-\u{10ffff}");
-    assert_failure!(p, "\0", "expected [^\0-\u{10ffff}], but found '\0'", 0);
+    assert_failure!(p, "\0", "expected [^\0-\u{10ffff}], but found `\\0`", 0);
     assert_failure!(
         p,
         "\u{ffff}",
-        "expected [^\0-\u{10ffff}], but found '\u{ffff}'",
+        "expected [^\0-\u{10ffff}], but found `\u{ffff}`",
         0
     );
     assert_failure!(
         p,
         "\u{10ffff}",
-        "expected [^\0-\u{10ffff}], but found '\u{10ffff}'",
+        "expected [^\0-\u{10ffff}], but found `\u{10ffff}`",
         0
     );
 }
@@ -482,8 +497,8 @@ fn negated_everything_range() {
 #[gtest]
 fn nothing_pattern() {
     let p = pattern("");
-    assert_failure!(p, "\0", "expected [], but found '\0'", 0);
-    assert_failure!(p, "\u{ffff}", "expected [], but found '\u{ffff}'", 0);
+    assert_failure!(p, "\0", "expected [], but found `\\0`", 0);
+    assert_failure!(p, "\u{ffff}", "expected [], but found `\u{ffff}`", 0);
 }
 
 #[gtest]
@@ -502,19 +517,19 @@ fn large_range() {
     assert_failure!(
         p,
         "a",
-        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found 'a'",
+        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found `a`",
         0
     );
     assert_failure!(
         p,
         "9",
-        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found '9'",
+        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found `9`",
         0
     );
     assert_failure!(
         p,
         "*",
-        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found '*'",
+        "expected [\u{2200}-\u{22ff}\u{27c0}-\u{27ef}\u{2980}-\u{29ff}], but found `*`",
         0
     );
 }
@@ -525,9 +540,9 @@ fn large_range() {
 #[gtest]
 fn reversed_range_matches_nothing() {
     let p = pattern("c-a");
-    assert_failure!(p, "a", "expected [c-a], but found 'a'", 0);
-    assert_failure!(p, "b", "expected [c-a], but found 'b'", 0);
-    assert_failure!(p, "c", "expected [c-a], but found 'c'", 0);
+    assert_failure!(p, "a", "expected [c-a], but found `a`", 0);
+    assert_failure!(p, "b", "expected [c-a], but found `b`", 0);
+    assert_failure!(p, "c", "expected [c-a], but found `c`", 0);
 }
 
 // range
@@ -542,7 +557,7 @@ fn range_default() {
         assert_failure!(
             p,
             c.to_string().as_str(),
-            format!("expected [e-o], but found '{}'", c).as_str(),
+            format!("expected [e-o], but found `{}`", c).as_str(),
             0
         );
     }
@@ -569,7 +584,7 @@ fn range_unicode() {
         assert_failure!(
             p,
             c.to_string().as_str(),
-            format!("expected [😁-😄], but found '{}'", c).as_str(),
+            format!("expected [😁-😄], but found `{}`", c).as_str(),
             0,
         );
     }
@@ -625,7 +640,7 @@ fn whitespace_matches_tab() {
 
 #[gtest]
 fn whitespace_fails_on_letter() {
-    assert_failure!(whitespace(), "abc", "expected whitespace, but found 'a'", 0);
+    assert_failure!(whitespace(), "abc", "expected whitespace, but found `a`", 0);
 }
 
 // word
@@ -650,7 +665,7 @@ fn word_fails_on_space() {
     assert_failure!(
         word(),
         " abc",
-        "expected word character (letter, digit, or '_'), but found ' '",
+        "expected word character (letter, digit, or `_`), but found ` `",
         0
     );
 }
@@ -666,7 +681,7 @@ fn predicate_matches() {
 #[gtest]
 fn predicate_fails() {
     let p = char_if(|c| c == 'x' || c == 'y', "x or y");
-    assert_failure!(p, "az", "expected x or y, but found 'a'", 0);
+    assert_failure!(p, "az", "expected x or y, but found `a`", 0);
 }
 
 // char_ci
@@ -691,7 +706,7 @@ fn char_ci_fails_on_different_char() {
     assert_failure!(
         char_ci('a'),
         "bcd",
-        "expected 'a' (case-insensitive), but found 'b'",
+        "expected `a` (case-insensitive), but found `b`",
         0
     );
 }
@@ -701,7 +716,7 @@ fn char_ci_fails_at_end_of_input() {
     assert_failure!(
         char_ci('a'),
         "",
-        "expected 'a' (case-insensitive), but reached end of input",
+        "expected `a` (case-insensitive), but reached end of input",
         0
     );
 }
@@ -785,7 +800,7 @@ fn none_of_ci_folds_non_ascii() {
 fn pattern_ci_folds_non_ascii() {
     check_chars(
         &pattern_ci("ä"),
-        "'ä' (case-insensitive)",
+        "`ä` (case-insensitive)",
         &['ä', 'Ä'],
         &['a', 'A', 'ö'],
     );
@@ -795,7 +810,7 @@ fn pattern_ci_folds_non_ascii() {
 fn negated_pattern_ci_folds_non_ascii() {
     check_chars(
         &pattern_ci("^ä"),
-        "^'ä' (case-insensitive)",
+        "^`ä` (case-insensitive)",
         &['a', 'A', 'ö', 'Ö'],
         &['ä', 'Ä'],
     );
@@ -804,8 +819,8 @@ fn negated_pattern_ci_folds_non_ascii() {
 // The case-insensitive change must leave the case-sensitive negated pattern alone.
 #[gtest]
 fn negated_pattern_is_case_sensitive() {
-    check_chars(&pattern("^y"), "^'y'", &['Y', 'x'], &['y']);
-    check_chars(&pattern("^ä"), "^'ä'", &['Ä', 'a'], &['ä']);
+    check_chars(&pattern("^y"), "^`y`", &['Y', 'x'], &['y']);
+    check_chars(&pattern("^ä"), "^`ä`", &['Ä', 'a'], &['ä']);
 }
 
 // A case mapping to several chars is skipped: 'ß' uppercases to "SS" and 'İ' lowercases to
@@ -814,19 +829,19 @@ fn negated_pattern_is_case_sensitive() {
 fn pattern_ci_skips_multi_char_case_mappings() {
     check_chars(
         &pattern_ci("s"),
-        "'s' (case-insensitive)",
+        "`s` (case-insensitive)",
         &['s', 'S'],
         &['ß'],
     );
     check_chars(
         &pattern_ci("i"),
-        "'i' (case-insensitive)",
+        "`i` (case-insensitive)",
         &['i', 'I'],
         &['İ'],
     );
     check_chars(
         &pattern_ci("^s"),
-        "^'s' (case-insensitive)",
+        "^`s` (case-insensitive)",
         &['ß'],
         &['s', 'S'],
     );
@@ -873,7 +888,7 @@ fn char_ci_and_pattern_ci_disagree_on_final_sigma() {
     assert_success!(char_ci('Σ'), "σ", 'σ', 1);
     check_chars(
         &pattern_ci("Σ"),
-        "'Σ' (case-insensitive)",
+        "`Σ` (case-insensitive)",
         &['Σ', 'σ', 'ς'],
         &[],
     );
@@ -951,7 +966,7 @@ fn word_fails_at_end_of_input() {
     assert_failure!(
         word(),
         "",
-        "expected word character (letter, digit, or '_'), but reached end of input",
+        "expected word character (letter, digit, or `_`), but reached end of input",
         0
     );
 }
@@ -980,7 +995,7 @@ fn whitespace_matches_vertical_tab() {
 
 #[gtest]
 fn whitespace_fails_on_digit() {
-    assert_failure!(whitespace(), "1x", "expected whitespace, but found '1'", 0);
+    assert_failure!(whitespace(), "1x", "expected whitespace, but found `1`", 0);
 }
 
 // per-parser custom messages (with_message)
@@ -1134,5 +1149,5 @@ fn regex_bare_constructor_builds_default_message() {
     let p = regex(r"\d+");
     assert_success!(p, "12", &re_match("12", 0, 2, vec!()), 2);
     let failure = p.parse("a").unwrap_err();
-    assert_that!(failure.message, eq(&format!("regex {:?} to match", r"\d+")));
+    assert_that!(failure.message, eq(r"regex `\d+` to match"));
 }

@@ -81,8 +81,8 @@ fn invalid_identifier() {
         "expected letter, but reached end of input",
         0
     );
-    assert_failure!(tv.identifier, "1", "expected letter, but found '1'", 0);
-    assert_failure!(tv.identifier, "1a", "expected letter, but found '1'", 0);
+    assert_failure!(tv.identifier, "1", "expected letter, but found `1`", 0);
+    assert_failure!(tv.identifier, "1a", "expected letter, but found `1`", 0);
 }
 
 #[gtest]
@@ -122,9 +122,9 @@ fn invalid_number() {
         "expected digit, but reached end of input",
         1
     );
-    assert_failure!(tv.number, "-x", "expected digit, but found 'x'", 1);
-    assert_failure!(tv.number, ".", "expected digit, but found '.'", 0);
-    assert_failure!(tv.number, ".1", "expected digit, but found '.'", 0);
+    assert_failure!(tv.number, "-x", "expected digit, but found `x`", 1);
+    assert_failure!(tv.number, ".", "expected digit, but found `.`", 0);
+    assert_failure!(tv.number, ".1", "expected digit, but found `.`", 0);
 }
 
 #[gtest]
@@ -151,23 +151,23 @@ fn invalid_string() {
     assert_failure!(
         tv.quoted,
         "\"",
-        "expected '\"', but reached end of input",
+        "expected `\"`, but reached end of input",
         1
     );
     assert_failure!(
         tv.quoted,
         "\"a",
-        "expected '\"', but reached end of input",
+        "expected `\"`, but reached end of input",
         2
     );
     assert_failure!(
         tv.quoted,
         "\"ab",
-        "expected '\"', but reached end of input",
+        "expected `\"`, but reached end of input",
         3
     );
-    assert_failure!(tv.quoted, "a\"", "expected '\"', but found 'a'", 0);
-    assert_failure!(tv.quoted, "ab\"", "expected '\"', but found 'a'", 0);
+    assert_failure!(tv.quoted, "a\"", "expected `\"`, but found `a`", 0);
+    assert_failure!(tv.quoted, "ab\"", "expected `\"`, but found `a`", 0);
 }
 
 #[gtest]
@@ -188,14 +188,14 @@ fn return_statement() {
 #[gtest]
 fn invalid_statement() {
     let tv = TestVals::new();
-    assert_failure!(tv.keyword, "retur f", "\"return\" expected", 0);
+    assert_failure!(tv.keyword, "retur f", "`return` expected", 0);
     assert_failure!(
         tv.keyword,
         "return1",
-        "expected whitespace, but found '1'",
+        "expected whitespace, but found `1`",
         6
     );
-    assert_failure!(tv.keyword, "return  _", "expected '\"', but found '_'", 8);
+    assert_failure!(tv.keyword, "return  _", "expected `\"`, but found `_`", 8);
 }
 
 #[gtest]

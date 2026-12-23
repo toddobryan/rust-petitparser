@@ -77,20 +77,20 @@ fn deep_failure_hidden_by_outer_choice() {
         &frames[0],
         &digit,
         3,
-        "expected digit, but found 'x'",
+        "expected digit, but found `x`",
         &[&root, &choice, &unit, &group, &seq, &plus, &digit],
     );
     check_frame(
         &frames[1],
         &close,
         3,
-        "expected ')', but found 'x'",
+        "expected `)`, but found `x`",
         &[&root, &choice, &unit, &group, &seq, &close],
     );
     assert_eq!(frames[1].location().to_string(), "1:4");
     let text = frames[1].to_string();
     assert!(
-        text.starts_with("1:4: expected ')', but found 'x' ("),
+        text.starts_with("1:4: expected `)`, but found `x` ("),
         "{text}"
     );
     assert!(text.contains("root") && text.contains("group"), "{text}");
@@ -120,14 +120,14 @@ fn multiple_failures_at_farthest_position() {
         &frames[0],
         &b,
         1,
-        "expected 'b', but found 'x'",
+        "expected `b`, but found `x`",
         &[&root, &wrapper, &left, &b],
     );
     check_frame(
         &frames[1],
         &c,
         1,
-        "expected 'c', but found 'x'",
+        "expected `c`, but found `x`",
         &[&root, &wrapper, &right, &c],
     );
 }

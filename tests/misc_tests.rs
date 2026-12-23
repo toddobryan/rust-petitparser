@@ -35,7 +35,7 @@ fn string_fails_on_mismatch() {
 #[gtest]
 fn string_mismatch_reports_message() {
     // same length, wrong content -> the literal-expected message (not the short-input one)
-    assert_failure!(string("foo"), "bar", "\"foo\" expected", 0);
+    assert_failure!(string("foo"), "bar", "`foo` expected", 0);
 }
 
 // string_ignore_case
@@ -57,7 +57,7 @@ fn string_ignore_case_fails_on_mismatch() {
     assert_failure!(
         string_ignore_case("foo"),
         "bar",
-        "\"foo\" (case-insensitive) expected",
+        "`foo` (case-insensitive) expected",
         0
     );
 }
@@ -96,7 +96,7 @@ fn string_emoji() {
 #[gtest]
 fn string_default() {
     let p = string("foo");
-    let message = "\"foo\" expected";
+    let message = "`foo` expected";
     assert_success!(p, "foo", "foo");
     assert_failure!(p, "", message, 0);
     assert_failure!(p, "f", message, 0);
@@ -117,7 +117,7 @@ fn string_message() {
 #[gtest]
 fn string_ignore_case_default() {
     let p = string_ignore_case("foo");
-    let message = "\"foo\" (case-insensitive) expected";
+    let message = "`foo` (case-insensitive) expected";
     assert_success!(p, "foo", "foo");
     assert_success!(p, "FOO", "FOO");
     assert_success!(p, "fOo", "fOo");
@@ -166,7 +166,7 @@ fn string_ignore_case_folds_non_ascii() {
 #[gtest]
 fn string_ignore_case_ascii_boundaries() {
     let p = string_ignore_case("@[`{");
-    let message = "\"@[`{\" (case-insensitive) expected";
+    let message = "`@[`{` (case-insensitive) expected";
     assert_success!(p, "@[`{", "@[`{");
     assert_failure!(p, "`{`{", message, 0);
     assert_failure!(p, "@[@{", message, 0);

@@ -1,3 +1,4 @@
+use crate::core::quote::quoted_char;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -24,7 +25,11 @@ impl CharacterRepeatingParser {
             m.clone()
         } else {
             match found {
-                Some(c) => format!("expected {}, but found '{}'", self.description, c),
+                Some(c) => format!(
+                    "expected {}, but found {}",
+                    self.description,
+                    quoted_char(c)
+                ),
                 None => format!("expected {}, but reached end of input", self.description),
             }
         }

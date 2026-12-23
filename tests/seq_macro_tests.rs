@@ -179,13 +179,13 @@ fn seq_macro_fuses_trailing_closure_from_ten_to_twelve() {
         }
     );
     assert_success!(p12, "012345678901", &"012345678901".to_string());
-    assert_failure!(p12, "01234567890x", "expected digit, but found 'x'", 11);
+    assert_failure!(p12, "01234567890x", "expected digit, but found `x`", 11);
 }
 
 #[gtest]
 fn seq_macro_propagates_failure_from_a_member_parser() {
     let p = seq!(char('a'), char('b'), char('c'));
-    assert_failure!(p, "abx", "expected 'c', but found 'x'", 2);
+    assert_failure!(p, "abx", "expected `c`, but found `x`", 2);
 }
 
 #[gtest]
@@ -213,5 +213,5 @@ fn seq_macro_fused_closure_failure_still_propagates() {
     let p = seq!(char('a'), char('b'), char('c') => |a, b, c| format!(
         "{a}{b}{c}"
     ));
-    assert_failure!(p, "abx", "expected 'c', but found 'x'", 2);
+    assert_failure!(p, "abx", "expected `c`, but found `x`", 2);
 }

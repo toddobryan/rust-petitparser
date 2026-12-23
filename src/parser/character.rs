@@ -1,6 +1,7 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{HasChildren, Parser};
+use crate::core::quote::{quoted, quoted_char};
 use crate::core::result::ParseResult;
 use crate::parser::repeater::character::CharacterRepeatingParser;
 use crate::reflection::transform::Rebuilder;
@@ -67,8 +68,8 @@ impl CharKind {
         use CharKind::*;
         match self {
             Any => "any character".to_string(),
-            Exact(c) => format!("'{}'", c),
-            ExactCi(c) => format!("'{}' (case-insensitive)", c),
+            Exact(c) => quoted_char(*c),
+            ExactCi(c) => format!("{} (case-insensitive)", quoted_char(*c)),
             Letter => "letter".to_string(),
             Digit(radix) => {
                 if *radix == 10 {
@@ -77,10 +78,10 @@ impl CharKind {
                     format!("digit (radix {})", radix)
                 }
             }
-            OneOf(chars) => format!("any of {:?}", chars),
-            OneOfCi(chars) => format!("any of {:?} (case-insensitive)", chars),
-            NoneOf(chars) => format!("none of {:?}", chars),
-            NoneOfCi(chars) => format!("none of {:?} (case-insensitive)", chars),
+            OneOf(chars) => format!("any of {}", quoted_chars(chars)),
+            OneOfCi(chars) => format!("any of {} (case-insensitive)", quoted_chars(chars)),
+            NoneOf(chars) => format!("none of {}", quoted_chars(chars)),
+            NoneOfCi(chars) => format!("none of {} (case-insensitive)", quoted_chars(chars)),
             Range(start, end) => format!("[{}-{}]", start, end),
             RangeCi(start, end) => format!("[{}-{}] (case-insensitive)", start, end),
             Lowercase => "lowercase letter".to_string(),
@@ -90,7 +91,7 @@ impl CharKind {
             NegatedPattern(ranges) => ranges_to_string(ranges, true, false),
             NegatedPatternCi(ranges) => ranges_to_string(ranges, true, true),
             Whitespace => "whitespace".to_string(),
-            Word => "word character (letter, digit, or '_')".to_string(),
+            Word => "word character (letter, digit, or `_`)".to_string(),
         }
     }
 
@@ -99,6 +100,11 @@ impl CharKind {
     pub(crate) fn subsumes(&self, other: &CharKind) -> bool {
         ('\0'..=char::MAX).all(|c| !other.matches(c) || self.matches(c))
     }
+}
+
+/// The chars of `one_of` and its kin, in backticks.
+fn quoted_chars(chars: &[char]) -> String {
+    quoted(&chars.iter().collect::<String>())
 }
 
 fn ranges_to_string(
@@ -120,7 +126,12 @@ fn ranges_to_string(
         ""
     };
     if ranges.len() == 1 && ranges[0].start == ranges[0].last {
-        format!("{}{:?}{}", caret, ranges[0].start, case_insenstive)
+        format!(
+            "{}{}{}",
+            caret,
+            quoted_char(ranges[0].start),
+            case_insenstive
+        )
     } else {
         let concat_ranges = ranges
             .iter()
@@ -144,7 +155,7 @@ impl CharParser {
         }
         let expected = self.kind.default_description();
         match found {
-            Some(c) => format!("expected {}, but found '{}'", expected, c),
+            Some(c) => format!("expected {}, but found {}", expected, quoted_char(c)),
             None => format!("expected {}, but reached end of input", expected),
         }
     }
@@ -225,7 +236,11 @@ impl PredicateCharParser {
             return m.clone();
         }
         match found {
-            Some(c) => format!("expected {}, but found '{}'", self.description, c),
+            Some(c) => format!(
+                "expected {}, but found {}",
+                self.description,
+                quoted_char(c)
+            ),
             None => format!("expected {}, but reached end of input", self.description),
         }
     }

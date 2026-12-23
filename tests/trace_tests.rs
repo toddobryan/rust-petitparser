@@ -91,7 +91,7 @@ fn check_events(events: &[TraceEvent], expected: &[Expected<'_>]) {
 }
 
 const WORD_AT_END: &str =
-    "expected word character (letter, digit, or '_'), but reached end of input";
+    "expected word character (letter, digit, or `_`), but reached end of input";
 
 #[gtest]
 fn success() {
@@ -151,7 +151,7 @@ fn failure() {
 
     let root: Rc<dyn HasChildren> = root;
     let letter = root.children()[0].clone();
-    let message = "expected letter, but found '1'";
+    let message = "expected letter, but found `1`";
     check_events(
         &events.borrow(),
         &[

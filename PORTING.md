@@ -2,13 +2,16 @@
 
 ## Where we left off (2026-12-23)
 
-All 1627 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
+All 1630 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
 then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
 
 Every example from dart-petitparser-examples is now at `v7.3.0` ([docs/examples.md](docs/examples.md)):
 json, math, tabular, uri, bibtex, smalltalk, pascal, Dart and, last, Prolog, whose terms now keep
 Dart's `True`, `Value` and `Conjunction` apart; lisp, regexp, markdown and python were ported from
-`v7.3.0` to begin with. The Prolog port is on `wip/prolog-7.3.0` until Todd approves it.
+`v7.3.0` to begin with.
+
+Default messages now quote in backticks, not Dart's double quotes (Todd decided 2026-12-23), which
+also fixed `only_if`'s doubled quotes ([docs/features.md](docs/features.md)).
 
 Next, Todd to choose: the `Shape` item below, which waited for the port to finish; the
 `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)); or failure-path performance
@@ -18,8 +21,6 @@ Decisions for Todd:
 - Dart's file test fetches the Dart grammar's own source from GitHub on every run, as the BibTeX
   test does, since this repository has no `.dart` files to parse. The alternative is a few sample
   files checked in under `tests/`.
-- Our `only_if`'s default message quotes the value with `{:?}`, so a `String` comes out as
-  `unexpected ""begin""` where Dart says `unexpected "begin"` (found in the Pascal port).
 
 The JSON port found two small gaps with Dart, both fixed: `end()`'s and `string()`'s messages are
 Dart's now, and `failure()` takes its value type from where it's used, as Dart's `failure<R>()`

@@ -9,7 +9,7 @@ use std::rc::Rc;
 fn map_test() {
     let p = char('a').map(String::from);
     assert_success!(p, "abc", "a", 1);
-    assert_failure!(p, "bc", "expected 'a', but found 'b'", 0);
+    assert_failure!(p, "bc", "expected `a`, but found `b`", 0);
 }
 
 #[gtest]
@@ -19,7 +19,7 @@ fn map_digit_to_value() {
     assert_success!(p, "4", 4u32, 1);
     assert_success!(p, "9", 9u32, 1);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
 }
 
 #[gtest]
@@ -47,7 +47,7 @@ fn elements_at_parser() {
     assert_success!(p, "2b", &vec!['b', '2'], 2);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
     assert_failure!(p, "1", "expected letter, but reached end of input", 1);
-    assert_failure!(p, "12", "expected letter, but found '2'", 1);
+    assert_failure!(p, "12", "expected letter, but found `2`", 1);
 }
 
 #[gtest]
@@ -57,7 +57,7 @@ fn pick_from_start() {
     assert_success!(p, "2b", 'b', 2);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
     assert_failure!(p, "1", "expected letter, but reached end of input", 1);
-    assert_failure!(p, "12", "expected letter, but found '2'", 1);
+    assert_failure!(p, "12", "expected letter, but found `2`", 1);
 }
 
 #[gtest]
@@ -67,7 +67,7 @@ fn pick_from_end() {
     assert_success!(p, "2b", 'b', 2);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
     assert_failure!(p, "1", "expected letter, but reached end of input", 1);
-    assert_failure!(p, "12", "expected letter, but found '2'", 1);
+    assert_failure!(p, "12", "expected letter, but found `2`", 1);
 }
 
 #[derive(Debug)]
@@ -358,10 +358,10 @@ fn trim_default() {
     assert_success!(p, "  a", 'a');
     assert_success!(p, "a  ", 'a');
     assert_success!(p, "  a  ", 'a');
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
-    assert_failure!(p, " b", "expected 'a', but found 'b'", 1);
-    assert_failure!(p, "  b", "expected 'a', but found 'b'", 2);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "b", "expected `a`, but found `b`", 0);
+    assert_failure!(p, " b", "expected `a`, but found `b`", 1);
+    assert_failure!(p, "  b", "expected `a`, but found `b`", 2);
 }
 
 #[gtest]
@@ -374,10 +374,10 @@ fn trim_with_custom_both_sides() {
     assert_success!(p, "**a", 'a');
     assert_success!(p, "a**", 'a');
     assert_success!(p, "**a**", 'a');
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
-    assert_failure!(p, "*b", "expected 'a', but found 'b'", 1);
-    assert_failure!(p, "**b", "expected 'a', but found 'b'", 2);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "b", "expected `a`, but found `b`", 0);
+    assert_failure!(p, "*b", "expected `a`, but found `b`", 1);
+    assert_failure!(p, "**b", "expected `a`, but found `b`", 2);
 }
 
 #[gtest]
@@ -390,11 +390,11 @@ fn trim_with_distinct_left_and_right() {
     assert_success!(p, "**a", 'a');
     assert_success!(p, "a##", 'a');
     assert_success!(p, "**a##", 'a');
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
-    assert_failure!(p, "*b", "expected 'a', but found 'b'", 1);
-    assert_failure!(p, "**b", "expected 'a', but found 'b'", 2);
-    assert_failure!(p, "#a", "expected 'a', but found '#'", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "b", "expected `a`, but found `b`", 0);
+    assert_failure!(p, "*b", "expected `a`, but found `b`", 1);
+    assert_failure!(p, "**b", "expected `a`, but found `b`", 2);
+    assert_failure!(p, "#a", "expected `a`, but found `#`", 0);
     // The right trimmer is '#', so a trailing '*' is left unconsumed.
     assert_success!(p, "a*", 'a', 1);
 }
@@ -428,7 +428,7 @@ fn trim_with_non_consuming_trimmer_panics_in_fast_parse_on() {
 fn input_test() {
     let p = letter().plus().input();
     assert_success!(p, "abc", "abc");
-    assert_failure!(p, "123", "expected letter, but found '1'", 0);
+    assert_failure!(p, "123", "expected letter, but found `1`", 0);
 }
 
 #[gtest]
@@ -462,7 +462,18 @@ fn only_if() {
         .map(|s| s.parse::<u32>().unwrap())
         .only_if(|n| *n < 100);
     assert_success!(p, "99", 99u32, 2);
-    assert_failure!(p, "123", "unexpected \"123\"", 0);
+    assert_failure!(p, "123", "unexpected `123`", 0);
+}
+
+/// Ours: the default message shows the value's `Debug` in backticks, so a string keeps its quotes
+/// and isn't quoted twice, as it was inside Dart's double quotes.
+#[gtest]
+fn only_if_default_message_shows_debug_in_backticks() {
+    let p = letter().plus().input().only_if(|s| s != "begin");
+    assert_success!(p, "end", &"end".to_string(), 3);
+    assert_failure!(p, "begin", "unexpected `\"begin\"`", 0);
+    let p = any().only_if(|c| *c != '\n');
+    assert_failure!(p, "\n", "unexpected `'\\n'`", 0);
 }
 
 #[gtest]
@@ -519,8 +530,8 @@ fn flat_map() {
     let p = digit().flat_map::<_, Vec<char>>(|n| letter().times(n.to_digit(10).unwrap() as usize));
     assert_success!(p, "3abc", &vec!['a', 'b', 'c'], 4);
     assert_success!(p, "0", &vec![], 1);
-    assert_failure!(p, "3ab*", "expected letter, but found '*'", 3);
-    assert_failure!(p, "abc", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "3ab*", "expected letter, but found `*`", 3);
+    assert_failure!(p, "abc", "expected digit, but found `a`", 0);
 }
 
 #[gtest]

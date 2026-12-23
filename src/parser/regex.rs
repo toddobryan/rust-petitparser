@@ -1,5 +1,6 @@
 use regex::{Captures, Match, Regex};
 
+use crate::core::quote::quoted;
 use crate::core::{
     context::{Context, HasContext},
     kind::ParserKind,
@@ -13,7 +14,7 @@ pub fn regex(pattern: &str) -> RegexParser {
     let regex = Regex::new(pattern).unwrap();
     RegexParser {
         regex,
-        message: format!("regex {:?} to match", pattern),
+        message: format!("regex {} to match", quoted(pattern)),
     }
 }
 

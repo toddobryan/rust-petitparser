@@ -114,9 +114,17 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
 - `eof()`, `eof_with_message()` via `EndOfInputParser`
 - Default failure messages are dart's, word for word (since 2026-12-23, when `eof()`'s
   `"Expected end of input"` and `string()`'s `Expected string: "abc"` became `"end of input
-  expected"` and `"abc" expected`). The exceptions are deliberate: the character parsers' `expected
-  X, but found 'c'` and `expected X, but reached end of input`, and `Indent`'s "expected
-  indentation". Copy dart's wording for any new default.
+  expected"` and `"abc" expected`), except for quoting. The exceptions are deliberate: the
+  character parsers' ``expected X, but found `c` `` and `expected X, but reached end of input`,
+  and `Indent`'s "expected indentation". Copy dart's wording for any new default.
+- **Messages quote in backticks, not dart's double quotes** (decided 2026-12-23), the way Rust
+  quotes code: `` `abc` expected``, ``expected `a`, but found `b` ``, ``any of `ab` ``,
+  ``regex `\d+` to match``, and `only_if`'s ``unexpected `"abc"` ``, which shows the value's
+  `Debug`, so a string keeps its quotes (dart's `unexpected "${value}"` uses `toString`; our
+  `"{:?}"` used to give `unexpected ""abc""`). `quoted` and `quoted_char` (`src/core/quote.rs`)
+  do it, escaping control characters only, so a newline reads `\n` and a backslash, quote or
+  non-ASCII letter is written as it is. Use them for any new message that quotes something.
+  Range descriptions such as `[a-z]` aren't quoted, and print their chars raw.
 - `epsilon()`, `epsilon_with(T)`, `success(T)`, `failure()`, `failure_with_message(String)`,
   `failure_unit()`. `FailureParser<T>` fails as a parser of any `T`, as dart's `failure<R>()` does
   (since 2026-12-23; it was `()` only). `T` comes from where it's used, such as the other

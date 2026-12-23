@@ -251,7 +251,7 @@ fn during_failure_rolls_back_indentation() {
     let indent = Indent::new();
     let parser = indent.during(seq2(indent.same(), char('a')));
 
-    assert_failure!(parser, " b", "expected 'a', but found 'b'", 1);
+    assert_failure!(parser, " b", "expected `a`, but found `b`", 1);
     assert_clean(&indent);
 }
 
@@ -261,7 +261,7 @@ fn during_nested_failure_rolls_back_each_level() {
     let inner = indent.during(seq2(indent.same(), char('b')));
     let outer = indent.during(seq2(indent.same(), seq2(char('\n'), inner)));
 
-    assert_failure!(outer, " \n  c", "expected 'b', but found 'c'", 4);
+    assert_failure!(outer, " \n  c", "expected `b`, but found `c`", 4);
     assert_clean(&indent);
 }
 

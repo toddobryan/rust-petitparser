@@ -1,5 +1,6 @@
 use std::{iter::zip, rc::Rc};
 
+use crate::core::quote::quoted;
 use crate::reflection::transform::Rebuilder;
 use crate::{
     core::{
@@ -89,7 +90,7 @@ pub fn string(literal: &str) -> StringParser {
     StringParser {
         literal: literal.to_string(),
         chars,
-        message: format!("\"{}\" expected", literal),
+        message: format!("{} expected", quoted(literal)),
         ignore_case: false,
     }
 }
@@ -99,7 +100,7 @@ pub fn string_ignore_case(literal: &str) -> StringParser {
     StringParser {
         literal: literal.to_string(),
         chars,
-        message: format!("\"{}\" (case-insensitive) expected", literal),
+        message: format!("{} (case-insensitive) expected", quoted(literal)),
         ignore_case: true,
     }
 }

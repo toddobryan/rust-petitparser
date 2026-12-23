@@ -14,13 +14,13 @@ fn seq2_test() {
 #[gtest]
 fn seq2_first_fails() {
     let p = seq2(char('a'), char('b'));
-    assert_failure!(p, "xb", "expected 'a', but found 'x'", 0);
+    assert_failure!(p, "xb", "expected `a`, but found `x`", 0);
 }
 
 #[gtest]
 fn seq2_second_fails() {
     let p = seq2(char('a'), char('b'));
-    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
+    assert_failure!(p, "ax", "expected `b`, but found `x`", 1);
 }
 
 #[gtest]
@@ -28,14 +28,14 @@ fn seq4_test() {
     let p = seq4(char('a'), char('b'), char('c'), char('d'));
     assert_success!(p, "abcd", ('a', 'b', 'c', 'd'), 4);
     assert_success!(p, "abcd*", ('a', 'b', 'c', 'd'), 4);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "*", "expected 'a', but found '*'", 0);
-    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
-    assert_failure!(p, "a*", "expected 'b', but found '*'", 1);
-    assert_failure!(p, "ab", "expected 'c', but reached end of input", 2);
-    assert_failure!(p, "ab*", "expected 'c', but found '*'", 2);
-    assert_failure!(p, "abc", "expected 'd', but reached end of input", 3);
-    assert_failure!(p, "abc*", "expected 'd', but found '*'", 3);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "*", "expected `a`, but found `*`", 0);
+    assert_failure!(p, "a", "expected `b`, but reached end of input", 1);
+    assert_failure!(p, "a*", "expected `b`, but found `*`", 1);
+    assert_failure!(p, "ab", "expected `c`, but reached end of input", 2);
+    assert_failure!(p, "ab*", "expected `c`, but found `*`", 2);
+    assert_failure!(p, "abc", "expected `d`, but reached end of input", 3);
+    assert_failure!(p, "abc*", "expected `d`, but found `*`", 3);
 }
 
 #[gtest]
@@ -58,29 +58,29 @@ fn seq12_test() {
     let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l');
     assert_success!(p, "abcdefghijkl", record, 12);
     assert_success!(p, "abcdefghijkl*", record, 12);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
     assert_failure!(
         p,
         "abcdefghijk",
-        "expected 'l', but reached end of input",
+        "expected `l`, but reached end of input",
         11
     );
-    assert_failure!(p, "abcdefghijk*", "expected 'l', but found '*'", 11);
+    assert_failure!(p, "abcdefghijk*", "expected `l`, but found `*`", 11);
 }
 
 #[gtest]
 fn then_on_a_parser_builds_a_pair() {
     let p = char('a').then(char('b'));
     assert_success!(p, "ab*", ('a', 'b'), 2);
-    assert_failure!(p, "*", "expected 'a', but found '*'", 0);
-    assert_failure!(p, "a*", "expected 'b', but found '*'", 1);
+    assert_failure!(p, "*", "expected `a`, but found `*`", 0);
+    assert_failure!(p, "a*", "expected `b`, but found `*`", 1);
 }
 
 #[gtest]
 fn then_on_a_sequence_flattens() {
     let p = char('a').then(char('b')).then(char('c')).then(char('d'));
     assert_success!(p, "abcd*", ('a', 'b', 'c', 'd'), 4);
-    assert_failure!(p, "abc*", "expected 'd', but found '*'", 3);
+    assert_failure!(p, "abc*", "expected `d`, but found `*`", 3);
 }
 
 #[gtest]
@@ -99,7 +99,7 @@ fn then_flattens_up_to_twelve_parsers() {
         .then(char('l'));
     let record = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l');
     assert_success!(p, "abcdefghijkl*", record, 12);
-    assert_failure!(p, "abcdefghijk*", "expected 'l', but found '*'", 11);
+    assert_failure!(p, "abcdefghijk*", "expected `l`, but found `*`", 11);
 }
 
 #[gtest]
@@ -140,7 +140,7 @@ fn choice_test() {
     let p = choice!(char('a'), char('b'));
     assert_success!(p, "ac", 'a', 1);
     assert_success!(p, "bc", 'b', 1);
-    assert_failure!(p, "cc", "expected 'b', but found 'c'", 0);
+    assert_failure!(p, "cc", "expected `b`, but found `c`", 0);
 }
 
 #[gtest]
@@ -151,7 +151,7 @@ fn choice_with_joiner_test() {
     assert_failure!(
         p,
         "cc",
-        "expected 'a', but found 'c' OR expected 'b', but found 'c'",
+        "expected `a`, but found `c` OR expected `b`, but found `c`",
         0
     );
 }
@@ -159,7 +159,7 @@ fn choice_with_joiner_test() {
 #[gtest]
 fn choice_failure_test() {
     let p = choice!(seq2(char('a'), char('b')), seq2(char('c'), char('x')));
-    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
+    assert_failure!(p, "ax", "expected `b`, but found `x`", 1);
 }
 
 #[gtest]
@@ -168,7 +168,7 @@ fn choice_of_three_test() {
     assert_success!(p, "ax", 'a', 1);
     assert_success!(p, "bx", 'b', 1);
     assert_success!(p, "cx", 'c', 1);
-    assert_failure!(p, "dx", "expected 'c', but found 'd'", 0);
+    assert_failure!(p, "dx", "expected `c`, but found `d`", 0);
 }
 
 #[gtest]
@@ -242,9 +242,9 @@ fn not_with_message() {
 fn skip() {
     let p = string("abc").skip(char('['), char(']'));
     assert_success!(p, "[abc]", "abc", 5);
-    assert_failure!(p, "abc", "expected '[', but found 'a'", 0);
-    assert_failure!(p, "[xyz]", "\"abc\" expected", 1);
-    assert_failure!(p, "[abcd", "expected ']', but found 'd'", 4);
+    assert_failure!(p, "abc", "expected `[`, but found `a`", 0);
+    assert_failure!(p, "[xyz]", "`abc` expected", 1);
+    assert_failure!(p, "[abcd", "expected `]`, but found `d`", 4);
 }
 
 // skip: none / before-only / after-only (skip(open, close) with before&after is covered above)
@@ -263,10 +263,10 @@ fn skip_before_only() {
     let p = digit().skip_left(char('<'));
     assert_success!(p, "<1", '1', 2);
     assert_success!(p, "<2", '2', 2);
-    assert_failure!(p, "", "expected '<', but reached end of input", 0);
-    assert_failure!(p, "1", "expected '<', but found '1'", 0);
+    assert_failure!(p, "", "expected `<`, but reached end of input", 0);
+    assert_failure!(p, "1", "expected `<`, but found `1`", 0);
     assert_failure!(p, "<", "expected digit, but reached end of input", 1);
-    assert_failure!(p, "<a", "expected digit, but found 'a'", 1);
+    assert_failure!(p, "<a", "expected digit, but found `a`", 1);
 }
 
 #[gtest]
@@ -275,10 +275,10 @@ fn skip_after_only() {
     assert_success!(p, "1>", '1', 2);
     assert_success!(p, "2>", '2', 2);
     assert_failure!(p, "", "expected digit, but reached end of input", 0);
-    assert_failure!(p, "1", "expected '>', but reached end of input", 1);
-    assert_failure!(p, "1!", "expected '>', but found '!'", 1);
-    assert_failure!(p, ">", "expected digit, but found '>'", 0);
-    assert_failure!(p, "a>", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "1", "expected `>`, but reached end of input", 1);
+    assert_failure!(p, "1!", "expected `>`, but found `!`", 1);
+    assert_failure!(p, ">", "expected digit, but found `>`", 0);
+    assert_failure!(p, "a>", "expected digit, but found `a`", 0);
 }
 
 #[gtest]
@@ -286,12 +286,12 @@ fn skip_before_and_after() {
     let p = digit().skip(char('<'), char('>'));
     assert_success!(p, "<1>", '1', 3);
     assert_success!(p, "<2>", '2', 3);
-    assert_failure!(p, "", "expected '<', but reached end of input", 0);
-    assert_failure!(p, "1", "expected '<', but found '1'", 0);
-    assert_failure!(p, "1>", "expected '<', but found '1'", 0);
+    assert_failure!(p, "", "expected `<`, but reached end of input", 0);
+    assert_failure!(p, "1", "expected `<`, but found `1`", 0);
+    assert_failure!(p, "1>", "expected `<`, but found `1`", 0);
     assert_failure!(p, "<", "expected digit, but reached end of input", 1);
-    assert_failure!(p, "<1", "expected '>', but reached end of input", 2);
-    assert_failure!(p, "<1!", "expected '>', but found '!'", 2);
+    assert_failure!(p, "<1", "expected `>`, but reached end of input", 2);
+    assert_failure!(p, "<1!", "expected `>`, but found `!`", 2);
 }
 
 // settable
@@ -301,8 +301,8 @@ fn settable_passes_through_delegate() {
     let mut s = SettableParser::<char>::undefined();
     s.set(char('a'));
     assert_success!(s, "a", 'a', 1);
-    assert_failure!(s, "b", "expected 'a', but found 'b'", 0);
-    assert_failure!(s, "", "expected 'a', but reached end of input", 0);
+    assert_failure!(s, "b", "expected `a`, but found `b`", 0);
+    assert_failure!(s, "", "expected `a`, but reached end of input", 0);
 }
 
 #[gtest]
@@ -344,22 +344,22 @@ fn seq3_success() {
 #[gtest]
 fn seq3_failure_at_0() {
     let p = seq3(char('a'), char('b'), char('c'));
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "*", "expected 'a', but found '*'", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "*", "expected `a`, but found `*`", 0);
 }
 
 #[gtest]
 fn seq3_failure_at_1() {
     let p = seq3(char('a'), char('b'), char('c'));
-    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
-    assert_failure!(p, "a*", "expected 'b', but found '*'", 1);
+    assert_failure!(p, "a", "expected `b`, but reached end of input", 1);
+    assert_failure!(p, "a*", "expected `b`, but found `*`", 1);
 }
 
 #[gtest]
 fn seq3_failure_at_2() {
     let p = seq3(char('a'), char('b'), char('c'));
-    assert_failure!(p, "ab", "expected 'c', but reached end of input", 2);
-    assert_failure!(p, "ab*", "expected 'c', but found '*'", 2);
+    assert_failure!(p, "ab", "expected `c`, but reached end of input", 2);
+    assert_failure!(p, "ab*", "expected `c`, but found `*`", 2);
 }
 
 // choice failure-joining matrix: three overlapping-prefix alternatives (ab/12, ac/13,
@@ -385,26 +385,11 @@ fn choice_failure_joining_select_first() {
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
-    assert_failure!(
-        p,
-        "",
-        "expected any of ['a', 'b'], but reached end of input",
-        0
-    );
-    assert_failure!(
-        p,
-        "a",
-        "expected any of ['1', '2'], but reached end of input",
-        1
-    );
-    assert_failure!(
-        p,
-        "ab",
-        "expected any of ['1', '2'], but reached end of input",
-        2
-    );
-    assert_failure!(p, "ac", "expected any of ['1', '2'], but found 'c'", 1);
-    assert_failure!(p, "ad", "expected any of ['1', '2'], but found 'd'", 1);
+    assert_failure!(p, "", "expected any of `ab`, but reached end of input", 0);
+    assert_failure!(p, "a", "expected any of `12`, but reached end of input", 1);
+    assert_failure!(p, "ab", "expected any of `12`, but reached end of input", 2);
+    assert_failure!(p, "ac", "expected any of `12`, but found `c`", 1);
+    assert_failure!(p, "ad", "expected any of `12`, but found `d`", 1);
 }
 
 #[gtest]
@@ -413,26 +398,11 @@ fn choice_failure_joining_select_last() {
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
-    assert_failure!(
-        p,
-        "",
-        "expected any of ['a', 'd'], but reached end of input",
-        0
-    );
-    assert_failure!(
-        p,
-        "a",
-        "expected any of ['1', '4'], but reached end of input",
-        1
-    );
-    assert_failure!(p, "ab", "expected any of ['1', '4'], but found 'b'", 1);
-    assert_failure!(p, "ac", "expected any of ['1', '4'], but found 'c'", 1);
-    assert_failure!(
-        p,
-        "ad",
-        "expected any of ['1', '4'], but reached end of input",
-        2
-    );
+    assert_failure!(p, "", "expected any of `ad`, but reached end of input", 0);
+    assert_failure!(p, "a", "expected any of `14`, but reached end of input", 1);
+    assert_failure!(p, "ab", "expected any of `14`, but found `b`", 1);
+    assert_failure!(p, "ac", "expected any of `14`, but found `c`", 1);
+    assert_failure!(p, "ad", "expected any of `14`, but reached end of input", 2);
 }
 
 #[gtest]
@@ -442,36 +412,11 @@ fn choice_failure_joining_farthest_failure() {
     assert_success!(p, "ab12", &"ab12".to_string());
     assert_success!(p, "ac13", &"ac13".to_string());
     assert_success!(p, "ad14", &"ad14".to_string());
-    assert_failure!(
-        p,
-        "",
-        "expected any of ['a', 'd'], but reached end of input",
-        0
-    );
-    assert_failure!(
-        p,
-        "a",
-        "expected any of ['1', '4'], but reached end of input",
-        1
-    );
-    assert_failure!(
-        p,
-        "ab",
-        "expected any of ['1', '2'], but reached end of input",
-        2
-    );
-    assert_failure!(
-        p,
-        "ac",
-        "expected any of ['1', '3'], but reached end of input",
-        2
-    );
-    assert_failure!(
-        p,
-        "ad",
-        "expected any of ['1', '4'], but reached end of input",
-        2
-    );
+    assert_failure!(p, "", "expected any of `ad`, but reached end of input", 0);
+    assert_failure!(p, "a", "expected any of `14`, but reached end of input", 1);
+    assert_failure!(p, "ab", "expected any of `12`, but reached end of input", 2);
+    assert_failure!(p, "ac", "expected any of `13`, but reached end of input", 2);
+    assert_failure!(p, "ad", "expected any of `14`, but reached end of input", 2);
 }
 
 #[gtest]
@@ -483,37 +428,22 @@ fn choice_failure_joining_farthest_failure_and_joined() {
     assert_failure!(
         p,
         "",
-        "expected any of ['a', 'b'], but reached end of input OR \
-         expected any of ['a', 'c'], but reached end of input OR \
-         expected any of ['a', 'd'], but reached end of input",
+        "expected any of `ab`, but reached end of input OR \
+         expected any of `ac`, but reached end of input OR \
+         expected any of `ad`, but reached end of input",
         0
     );
     assert_failure!(
         p,
         "a",
-        "expected any of ['1', '2'], but reached end of input OR \
-         expected any of ['1', '3'], but reached end of input OR \
-         expected any of ['1', '4'], but reached end of input",
+        "expected any of `12`, but reached end of input OR \
+         expected any of `13`, but reached end of input OR \
+         expected any of `14`, but reached end of input",
         1
     );
-    assert_failure!(
-        p,
-        "ab",
-        "expected any of ['1', '2'], but reached end of input",
-        2
-    );
-    assert_failure!(
-        p,
-        "ac",
-        "expected any of ['1', '3'], but reached end of input",
-        2
-    );
-    assert_failure!(
-        p,
-        "ad",
-        "expected any of ['1', '4'], but reached end of input",
-        2
-    );
+    assert_failure!(p, "ab", "expected any of `12`, but reached end of input", 2);
+    assert_failure!(p, "ac", "expected any of `13`, but reached end of input", 2);
+    assert_failure!(p, "ad", "expected any of `14`, but reached end of input", 2);
 }
 
 #[gtest]
@@ -572,8 +502,8 @@ fn choice_parser_with_one_choice_behaves_like_it() {
     let p = ChoiceParser::new(vec![Rc::new(char('a')) as Rc<dyn Parser<char>>]);
     assert_success!(p, "a", 'a');
     assert_success!(p, "ab", 'a', 1);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "b", "expected `a`, but found `b`", 0);
 }
 
 #[gtest]
@@ -584,7 +514,7 @@ fn choice_parser_can_be_cloned_when_its_values_cannot() {
     let copy = p.clone();
     assert_success!(copy, "b", &NotClone('b'), 1);
     // The joiner is kept: choice! would report 'b'.
-    assert_failure!(copy, "x", "expected 'a', but found 'x'", 0);
+    assert_failure!(copy, "x", "expected `a`, but found `x`", 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -741,22 +671,22 @@ fn chars(text: &str) -> SequenceParser<char> {
 fn sequence_parser_two() {
     let p = chars("ab");
     assert_success!(p, "ab", &vec!['a', 'b'], 2);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "x", "expected 'a', but found 'x'", 0);
-    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
-    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "x", "expected `a`, but found `x`", 0);
+    assert_failure!(p, "a", "expected `b`, but reached end of input", 1);
+    assert_failure!(p, "ax", "expected `b`, but found `x`", 1);
 }
 
 #[gtest]
 fn sequence_parser_three() {
     let p = chars("abc");
     assert_success!(p, "abc", &vec!['a', 'b', 'c'], 3);
-    assert_failure!(p, "", "expected 'a', but reached end of input", 0);
-    assert_failure!(p, "x", "expected 'a', but found 'x'", 0);
-    assert_failure!(p, "a", "expected 'b', but reached end of input", 1);
-    assert_failure!(p, "ax", "expected 'b', but found 'x'", 1);
-    assert_failure!(p, "ab", "expected 'c', but reached end of input", 2);
-    assert_failure!(p, "abx", "expected 'c', but found 'x'", 2);
+    assert_failure!(p, "", "expected `a`, but reached end of input", 0);
+    assert_failure!(p, "x", "expected `a`, but found `x`", 0);
+    assert_failure!(p, "a", "expected `b`, but reached end of input", 1);
+    assert_failure!(p, "ax", "expected `b`, but found `x`", 1);
+    assert_failure!(p, "ab", "expected `c`, but reached end of input", 2);
+    assert_failure!(p, "abx", "expected `c`, but found `x`", 2);
 }
 
 #[gtest]
@@ -770,7 +700,7 @@ fn sequence_parser_empty_succeeds_without_consuming() {
 fn sequence_parser_one_part() {
     let p = chars("a");
     assert_success!(p, "ab", &vec!['a'], 1);
-    assert_failure!(p, "b", "expected 'a', but found 'b'", 0);
+    assert_failure!(p, "b", "expected `a`, but found `b`", 0);
 }
 
 /// The use it exists for: parts chosen at runtime, here from a format string, with different
@@ -791,5 +721,5 @@ fn sequence_parser_built_from_data() {
         &vec!["abc".to_string(), "-".to_string(), "123".to_string()],
         7
     );
-    assert_failure!(p, "abc-x", "expected digit, but found 'x'", 4);
+    assert_failure!(p, "abc-x", "expected digit, but found `x`", 4);
 }

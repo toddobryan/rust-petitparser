@@ -60,7 +60,7 @@ where
                 message: self
                     .message
                     .clone()
-                    .unwrap_or(format!("unexpected \"{:?}\"", result.value)),
+                    .unwrap_or(format!("unexpected `{:?}`", result.value)),
             }),
         }
     }

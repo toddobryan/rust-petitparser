@@ -1238,7 +1238,7 @@ fn compatibility_failure_positions_with_trimmed_or_multi_token_prefixes() {
         .group()
         .prefix(char('-').trim(), |_, v: &String| format!("(-{v})"));
     let parser = trimmed.build().end();
-    assert_failure!(parser, "   x", "expected digit, but found ' '", 0);
+    assert_failure!(parser, "   x", "expected digit, but found ` `", 0);
 
     let mut multi_token: ExpressionBuilder<String> = ExpressionBuilder::new();
     multi_token.primitive(digit().map(|c| c.to_string()));
@@ -1248,7 +1248,7 @@ fn compatibility_failure_positions_with_trimmed_or_multi_token_prefixes() {
             format!("(->{v})")
         });
     let parser = multi_token.build().end();
-    assert_failure!(parser, "-1", "expected digit, but found '-'", 0);
+    assert_failure!(parser, "-1", "expected digit, but found `-`", 0);
 }
 
 // Upstream's version calls the deprecated `group.wrapper`, which forwards to `builder.wrapper`. We

@@ -127,7 +127,7 @@ impl Hook for TraceHook {
 ///     Char { kind: Word, message: None }
 ///     Success[2=1:3]: '1'
 ///     Char { kind: Word, message: None }
-///     Failure[2=1:3]: expected word character (letter, digit, or '_'), but reached end of input
+///     Failure[2=1:3]: expected word character (letter, digit, or `_`), but reached end of input
 ///   Success[2=1:3]: ['1']
 /// Success[2=1:3]: ('f', ['1'])
 /// ```

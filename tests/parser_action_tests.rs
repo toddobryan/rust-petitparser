@@ -8,14 +8,14 @@ use std::rc::Rc;
 fn delegation() {
     let p = digit().call_cc(|cont, ctx| cont.resume(ctx));
     assert_success!(p, "1", '1', 1);
-    assert_failure!(p, "a", "expected digit, but found 'a'", 0);
+    assert_failure!(p, "a", "expected digit, but found `a`", 0);
 }
 
 #[gtest]
 fn diversion() {
     let p = digit().call_cc(|_, ctx| letter().parse_on(ctx));
     assert_success!(p, "a", 'a', 1);
-    assert_failure!(p, "1", "expected letter, but found '1'", 0);
+    assert_failure!(p, "1", "expected letter, but found `1`", 0);
 }
 
 #[gtest]
