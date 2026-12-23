@@ -48,7 +48,8 @@ Replace this section at the end of each session.
 ## Step 1: Prolog
 
 The source is `dart-petitparser-examples` at `ca5b73a`, which has 19 tests. All are
-translated; the 8 evaluator tests are in `evaluator_tests.rs`.
+translated; the 8 evaluator tests are in `evaluator_tests.rs`. (Replaced on 2026-12-23 by the
+`v7.3.0` port, [examples.md](examples.md).)
 
 ### Types and grammar
 

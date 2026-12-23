@@ -165,9 +165,35 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
        itself reversed (pop terms/ops from the end in lockstep) instead of the repetition shape.
        Caught by two test failures (`pow_error`'s `"1 ^ 2 ^"` case and `builder_epsilon_right`),
        both of which disappeared once the shape was fixed — no other tests regressed.
-  - **prolog** — done from `ca5b73a` (`tests/example-grammars/prolog/`; see
-    [porting-7.3.0.md](porting-7.3.0.md), step 1), with a few `v7.3.0` details; not yet updated to
-    `v7.3.0`, which reworked the evaluator, the parser and the tests.
+  - **prolog** — ported again from `v7.3.0` (2026-12-23); the first port, from `ca5b73a`, is
+    [porting-7.3.0.md](porting-7.3.0.md), step 1. `tests/example-grammars/prolog/` mirrors
+    upstream's two files: `evaluator.rs` (the database, rules and nodes, which were `ast.rs`) and
+    `parser.rs` (`prolog_parser_definition` → `PrologParserDefinition`), with `tests.rs` for
+    `prolog_test.dart`.
+    - **Dart's term classes are a private kind.** Dart's `Term` has the subclasses `True`, `Value`
+      and `Conjunction`, which answer a query and substitute differently. The first port told
+      them apart by name (`"true"`, `","`), so a body written `foo :- true.` answered `foo`; in
+      Dart it doesn't, since the parser makes a plain `Term` named `true` and only a fact's body
+      is `True` (`a_written_true_is_an_ordinary_goal`, checked against Dart). Now `Term` has a
+      private `Kind`, made by `Term::new`, `Term::truth`, `Term::value` and `Term::conjunction`,
+      with `name()` and `arguments()` to read it.
+    - **Equality and hashing**: terms are equal when they're the same kind with the same name and
+      arguments, and `Hash` agrees. Dart's equality depends on which side asks (a `Term` named `a`
+      with no arguments equals the `Value` `a`, not the other way round), which `PartialEq`
+      can't be. No query result depends on it. Variables are equal by name, as in Dart.
+    - **Variables**: Dart tells them apart by object identity, its parser keeping a scope that
+      gives the variables of one name in a rule, or in one `termParser` parse, the same object.
+      Here `Variable::new` gives each variable a new id, and after a rule or a query is read, those
+      of one name but `_` take the first one's id (`share_variables`). So hand-built variables of
+      one name are distinct, as Dart's are. Dart's map callbacks with `hasSideEffects: true`
+      aren't needed.
+    - `Database::parse` and `Term::parse` return a `Result` where Dart's throw, and use a
+      thread-local definition each, as Dart's `rulesParser` and `termParser` are globals. A
+      query returns a `Vec` where Dart's returns a lazy `Iterable`. Dart's `token(string)` message
+      has no quotes (`) expected`).
+    - Not ported: "rules map and lists are unmodifiable" (ours are private, with no way to change
+      them), "token helper rejects invalid parser type" (our `token` is typed), and
+      `test/bin/prolog_test.dart` (the command line; see the decision at the end of this list).
   - **lisp** — done (`tests/example-grammars/lisp/`, from `v7.3.0`, 2026-12-22; all of
     `test/lisp_test.dart` and the two `evalInteractive` tests from `test/bin/lisp_test.dart`).
     Dart's `dynamic` values became a `Value` enum (`Null`, which is also the empty list, `Bool`,

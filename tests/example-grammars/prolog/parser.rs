@@ -1,28 +1,72 @@
+//! Dart's `parser.dart`: `PrologParserDefinition`, which reads rules and terms into the nodes of
+//! `evaluator.rs`, and the `rulesParser` and `termParser` that `Database::parse` and
+//! `Term::parse` use.
+//!
+//! Dart's definition keeps a variable scope, cleared at the start of each rule and of each
+//! `termParser` parse, so that the variables of one name share one object. Here the parser makes a
+//! new variable for each occurrence, and once a rule is read (`scoped`) or a query (`parse_term`),
+//! those of one name but `_` take the first one's id.
+
+use std::collections::HashMap;
 use std::fmt::Debug;
 
 use rust_petitparser::prelude::*;
 
-use crate::prolog::ast::{Node, Rule, Term, Variable};
+use super::evaluator::{Node, Rule, Term, Variable};
 
-fn token_parser<T, S, P>(p: impl Parser<T>, spacer: P) -> impl Parser<T>
-where
-    T: Debug + 'static,
-    S: Debug + 'static,
-    P: Parser<S> + Clone,
-{
-    p.trim_with(spacer.clone(), spacer)
+thread_local! {
+    /// The definition behind Dart's `rulesParser`.
+    static RULES_DEFINITION: PrologParserDefinition = PrologParserDefinition::new();
+    /// The definition behind Dart's `termParser`.
+    static TERM_DEFINITION: PrologParserDefinition = PrologParserDefinition::new();
 }
 
-fn token_str<S, P>(literal: &'static str, spacer: P) -> impl Parser<()>
+/// Reads Prolog rules: Dart's `rulesParser`.
+pub(super) fn parse_rules(source: &str) -> Result<Vec<Rule>, Failure> {
+    RULES_DEFINITION.with(|definition| definition.parse(source).map(|success| success.value))
+}
+
+/// Reads a query, its variables of one name sharing an id: Dart's `termParser`.
+pub(super) fn parse_term(source: &str) -> Result<Term, Failure> {
+    TERM_DEFINITION.with(|definition| {
+        let term = definition.term().end().parse(source)?.value;
+        Ok(term.share_variables(&mut HashMap::new()))
+    })
+}
+
+/// Dart's `rule` map: the body is `true`, its one goal, or a conjunction of its goals; and the
+/// variables of one name, but `_`, share an id in the whole rule.
+fn scoped(head: Term, mut body: Vec<Term>) -> Rule {
+    let body = match body.len() {
+        0 => Term::truth(),
+        1 => body.pop().expect("we checked the length"),
+        _ => Term::conjunction(body),
+    };
+    let mut scope = HashMap::new();
+    let head = head.share_variables(&mut scope);
+    Rule::new(head, body.share_variables(&mut scope))
+}
+
+/// Dart's `token(parser, message)`: the text `parser` matches, with `space` trimmed on both sides.
+fn token<T, S>(parser: impl Parser<T>, message: &str, space: &S) -> impl Parser<String>
 where
-    S: Debug + 'static,
-    P: Parser<S> + Clone,
+    T: Debug + 'static,
+    S: Parser<()> + Clone,
 {
-    token_parser(string(literal), spacer).unit()
+    parser
+        .input_with_message(message.to_string())
+        .trim_with(space.clone(), space.clone())
+}
+
+/// Dart's `token(string)`: `text`, with Dart's message for it and `space` trimmed on both sides.
+fn token_str<S: Parser<()> + Clone>(text: &str, space: &S) -> impl Parser<String> {
+    string(text)
+        .with_message(format!("{text} expected"))
+        .trim_with(space.clone(), space.clone())
 }
 
 #[grammar]
-pub mod prolog_grammar {
+pub mod prolog_parser_definition {
     pub fn start() -> impl Parser<Vec<Rule>> {
         rules().end()
     }
@@ -34,69 +78,82 @@ pub mod prolog_grammar {
     pub fn rule() -> impl Parser<Rule> {
         seq!(
             term(),
-            term().plus_sep(token_str(",", space()), Trailing::Disallowed)
-                .skip_left(token_str(":-", space())).opt(),
-            token_str(".", space()),
-            => |head, goals, _| Rule::new(head, goals.unwrap_or_default())
+            seq!(
+                token_str(":-", &space()),
+                term().plus_sep(token_str(",", &space()), Trailing::Disallowed)
+                => |_, body| body
+            )
+            .opt(),
+            token_str(".", &space())
+            => |head, body, _| scoped(head, body.unwrap_or_default())
         )
     }
 
     pub fn term() -> impl Parser<Term> {
         seq!(
             atom(),
-            parameters().opt(),
-            => |atom, args| Term::new(atom.to_string(), args.unwrap_or_default())
+            parameters().opt()
+            => |atom, params| Term::new(atom.to_string(), params.unwrap_or_default())
         )
     }
 
-    fn parameter() -> impl Parser<Node> {
+    pub fn parameter() -> impl Parser<Node> {
         seq!(
             atom(),
             parameters().opt()
-            => |atom, args| match args {
+            => |atom, params| match params {
                 None => atom,
-                Some(args) => Node::Term(Term::new(atom.to_string(), args)),
+                Some(params) => Node::Term(Term::new(atom.to_string(), params)),
             }
         )
     }
 
-    fn parameters() -> impl Parser<Vec<Node>> {
-        parameter()
-            .plus_sep(token_str(",", space()), Trailing::Disallowed)
-            .skip(token_str("(", space()), token_str(")", space()))
-    }
-
-    fn atom() -> impl Parser<Node> {
-        choice!(variable().map(Node::Var), value().map(Node::Term),)
-    }
-
-    fn variable() -> impl Parser<Variable> {
-        token_parser(
-            seq!(pattern("A-Z_"), pattern("A-Za-z0-9_").star())
-                .input_with_message("Variable expected".to_string()),
-            space(),
+    pub fn parameters() -> impl Parser<Vec<Node>> {
+        seq!(
+            token_str("(", &space()),
+            parameter().plus_sep(token_str(",", &space()), Trailing::Disallowed),
+            token_str(")", &space())
+            => |_, params, _| params
         )
-        .map(|name| Variable { id: 0, name })
     }
 
-    fn value() -> impl Parser<Term> {
-        token_parser(
-            seq!(pattern("a-z"), pattern("A-Za-z0-9_").star())
-                .input_with_message("Value expected".to_string()),
-            space(),
-        )
-        .map(|name| Term::new(name, vec![]))
+    pub fn atom() -> impl Parser<Node> {
+        choice!(variable().map(Node::Var), value().map(Node::Term))
     }
 
-    fn space() -> impl Parser<()> {
+    pub fn variable() -> impl Parser<Variable> {
+        variable_token().map(Variable::new)
+    }
+
+    pub fn value() -> impl Parser<Term> {
+        value_token().map(Term::value)
+    }
+
+    pub fn space() -> impl Parser<()> {
         choice_unit!(whitespace(), comment_single(), comment_multi())
     }
 
-    fn comment_single() -> impl Parser<()> {
+    pub fn comment_single() -> impl Parser<()> {
         seq!(char('%'), pattern("^\r\n").star()).unit()
     }
 
-    fn comment_multi() -> impl Parser<()> {
-        seq!(string("/*"), any().star_lazy(string("*/")), string("*/"),).unit()
+    pub fn comment_multi() -> impl Parser<()> {
+        seq!(string("/*"), any().star_lazy(string("*/")), string("*/")).unit()
+    }
+
+    pub fn variable_token() -> impl Parser<String> {
+        token(
+            seq!(pattern("A-Z_"), pattern("A-Za-z0-9_").star()),
+            "Variable expected",
+            &space(),
+        )
+    }
+
+    pub fn value_token() -> impl Parser<String> {
+        token(
+            seq!(pattern("a-z"), pattern("A-Za-z0-9_").star()),
+            "Value expected",
+            &space(),
+        )
     }
 }

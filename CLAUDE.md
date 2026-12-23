@@ -26,9 +26,9 @@ to `pascal_constant` (now in `tests/example-grammars/pascal/parser.rs`), mirrori
 The companion clone `/home/toddobryan/code/dart/dart-petitparser-examples` is on a local branch
 `latest` at `2b96e69`, the `v7.3.0` tag (moved there from `ca5b73a` on 2026-12-22), which needs
 `petitparser ^7.3.0` and Dart 3.14 (3.14.3 is installed here since 2026-12-16). Every example
-but Prolog is ported from `v7.3.0`; the ones first ported from `ca5b73a` were redone by
-2026-12-23, and [docs/examples.md](docs/examples.md) says what changed. Prolog is still the
-`ca5b73a` port, with a few `v7.3.0` details. Read the older code with `git show ca5b73a:<path>`.
+is ported from `v7.3.0`; the ones first ported from `ca5b73a` were redone by 2026-12-23, and
+[docs/examples.md](docs/examples.md) says what changed. Read the older code with
+`git show ca5b73a:<path>`.
 
 
 ## Porting, plans and docs
@@ -358,7 +358,7 @@ hit the compiler error cold):
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
   indentation-based suites)
-- 1616 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
+- 1627 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d), and
   `dart::parser_tests::parses_the_dart_grammar_source`, which fetches the Dart grammar's eight
@@ -366,8 +366,8 @@ hit the compiler error cold):
 
 
 ## What's Next
-PORTING.md's "Where we left off" is the authority. Every `dart-petitparser-examples` grammar but
-Prolog is ported at `v7.3.0` (2026-12-23). Larger candidates: updating Prolog, the
+PORTING.md's "Where we left off" is the authority. Every `dart-petitparser-examples` grammar is
+ported at `v7.3.0` (2026-12-23). Larger candidates: the
 `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)), and failure-path performance (lazy
 messages, benchmark first; [docs/linter.md](docs/linter.md), "Deferred refactor 2").
 
