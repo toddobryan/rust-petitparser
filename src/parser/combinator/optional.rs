@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    kind::{NeverEq, ParserKind},
+    node::{NeverEq, ParserKind},
     parser::{Parser, ParserNode},
     result::ParseResult,
 };

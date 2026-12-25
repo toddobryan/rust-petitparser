@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
+use crate::core::node::{KeyedFn, ParserKind, keyed_fn};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::reflection::transform::Rebuilder;

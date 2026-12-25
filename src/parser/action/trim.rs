@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    kind::ParserKind,
+    node::ParserKind,
     parser::{Parser, ParserNode},
 };
 use crate::reflection::transform::Rebuilder;

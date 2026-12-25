@@ -5,7 +5,7 @@ use crate::reflection::transform::Rebuilder;
 use crate::{
     core::{
         context::{Context, HasContext},
-        kind::ParserKind,
+        node::ParserKind,
         parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },

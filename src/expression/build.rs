@@ -7,7 +7,7 @@ use rust_petitparser_macros::seq;
 use crate::{
     core::{
         context::Context,
-        kind::ParserKind,
+        node::ParserKind,
         parser::{Parser, ParserNode},
         result::ParseResult,
     },

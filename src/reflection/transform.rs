@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::{any::Any, cell::RefCell, collections::HashMap, rc::Rc};
 
-use crate::core::kind::ParserKind;
+use crate::core::node::ParserKind;
 use crate::debug::hook::{Hook, HookedParser};
 use crate::{
     core::{

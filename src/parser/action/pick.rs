@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::Context,
-    kind::ParserKind,
+    node::ParserKind,
     parser::{Parser, ParserNode},
     result::{ParseResult, Success},
 };

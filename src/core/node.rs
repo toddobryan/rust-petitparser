@@ -64,8 +64,8 @@ impl<F: ?Sized> Debug for KeyedFn<F> {
 macro_rules! keyed_fn {
     ($f:expr) => {{
         let rc = ::std::rc::Rc::new($f);
-        $crate::core::kind::KeyedFn {
-            key: $crate::core::kind::FnKey::of(&rc),
+        $crate::core::node::KeyedFn {
+            key: $crate::core::node::FnKey::of(&rc),
             f: rc,
         }
     }};

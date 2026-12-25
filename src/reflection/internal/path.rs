@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    core::{kind::PtrKey, parser::ParserNode},
+    core::{node::PtrKey, parser::ParserNode},
     reflection::{analyzer::ptr, path::ParserPath},
 };
 

@@ -1,4 +1,4 @@
-use crate::core::kind::{NeverEq, ParserKind};
+use crate::core::node::{NeverEq, ParserKind};
 use crate::core::parser::ParserNode;
 use crate::prelude::{Context, ParseResult, Parser};
 use crate::reflection::transform::Rebuilder;

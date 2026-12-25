@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::kind::ParserKind;
+use crate::core::node::ParserKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::core::token::Token;

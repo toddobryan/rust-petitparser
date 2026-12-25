@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::kind::{NeverEq, ParserKind};
+use crate::core::node::{NeverEq, ParserKind};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;

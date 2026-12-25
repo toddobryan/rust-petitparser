@@ -1,7 +1,7 @@
 use crate::{
     core::{
         context::Context,
-        kind::ParserKind,
+        node::ParserKind,
         parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },

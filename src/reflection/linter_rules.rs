@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::{
-    core::{kind::ParserKind, parser::ParserNode},
+    core::{node::ParserKind, parser::ParserNode},
     parser::character::{CharKind, chars_eq_ignore_case},
     reflection::{
         analyzer::{Analyzer, ptr},

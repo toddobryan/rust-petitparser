@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::kind::keyed_fn;
+use crate::core::node::keyed_fn;
 use crate::core::parser::Parser;
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::matcher::matches::MatchesIterable;

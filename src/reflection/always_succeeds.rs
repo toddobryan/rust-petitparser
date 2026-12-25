@@ -6,7 +6,7 @@ use std::{collections::HashSet, rc::Rc};
 
 use crate::{
     core::{
-        kind::{ParserKind, PtrKey},
+        node::{ParserKind, PtrKey},
         parser::ParserNode,
     },
     parser::repeater::separated::Trailing,

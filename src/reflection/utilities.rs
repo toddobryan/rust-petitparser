@@ -8,7 +8,7 @@ use std::{
 };
 
 use crate::{
-    core::{kind::ParserKind, parser::ParserNode},
+    core::{node::ParserKind, parser::ParserNode},
     parser::repeater::separated::Trailing,
     reflection::analyzer::{PtrKey, ptr},
 };
