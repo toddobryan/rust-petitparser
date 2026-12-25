@@ -15,10 +15,6 @@ impl ParserNode for NewlineParser {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Newline {
             message: self.message.as_deref(),

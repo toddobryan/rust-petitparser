@@ -56,13 +56,6 @@ impl<T: Debug + 'static> ParserNode for ChoiceParser<T> {
             joiner: self.joiner as PtrKey,
         }
     }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        self.choices
-            .iter()
-            .map(|choice| choice.clone() as Rc<dyn ParserNode>)
-            .collect()
-    }
 }
 
 impl<T: Debug + 'static> Parser<T> for ChoiceParser<T> {

@@ -13,10 +13,6 @@ pub struct TokenParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for TokenParser<T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.parser.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.parser.clone())
     }

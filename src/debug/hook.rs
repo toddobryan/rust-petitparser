@@ -68,10 +68,6 @@ impl<T: Debug + 'static> ParserNode for HookedParser<T> {
         NodeKind::Hooked
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }

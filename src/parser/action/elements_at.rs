@@ -20,10 +20,6 @@ pub struct ElementsAtParser<I, T> {
 }
 
 impl<I: Debug + 'static, T: Debug> ParserNode for ElementsAtParser<I, T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::ElementsAt {
             indexes: &self.indexes,

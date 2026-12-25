@@ -6,19 +6,23 @@ use crate::parser::{character::CharKind, repeater::separated::Trailing};
 
 pub type PtrKey = *const ();
 
-/// Value-type-erased view of a parser's immediate sub-parsers, used for reflection / the
-/// linter. It is a *required* supertrait of `Parser<T>` (every parser must report its
-/// children — no opt-out), and it is deliberately *not* generic over the value type: a
-/// parser's children may each produce a different `T`, so a tree-walker needs a single
+/// Value-type-erased view of a parser as a node in its grammar's graph, used for reflection / the
+/// linter. It is a *required* supertrait of `Parser<T>` (every parser must describe its
+/// [`shape`](ParserNode::shape) — no opt-out), and it is deliberately *not* generic over the value
+/// type: a parser's children may each produce a different `T`, so a tree-walker needs a single
 /// non-generic handle to recurse through. `Rc<dyn Parser<T>>` upcasts to
-/// `Rc<dyn ParserNode>` (trait upcasting), which is what makes combinator `children()`
-/// impls one-liners under the `Rc`-storage design.
+/// `Rc<dyn ParserNode>` (trait upcasting), so a combinator can put its delegate straight into a
+/// [`NodeShape::Child`].
 pub trait ParserNode: Debug {
     fn shape(&self) -> NodeShape;
 
     fn kind(&self) -> NodeKind<'_>;
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>>;
+    /// The parsers in this one's [`shape`](ParserNode::shape), from left to right. Don't override
+    /// this: it always has to list the same parsers as the shape.
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
+        self.shape().children()
+    }
 
     /// A parser that produces a value which a surrounding flatten (`.input()`) would discard.
     /// Derived from [`kind`](ParserNode::kind) — the one remaining semantic helper now that the
@@ -45,7 +49,7 @@ pub trait ParserNode: Debug {
     /// An `Rc` passes everything through to the parser inside, so it has that parser's identity.
     /// That's why `seq2(p.clone(), p.clone())` shares `p`, though `seq2` wraps each argument in an
     /// `Rc` of its own. Override this only in a parser that passes both [`kind`](ParserNode::kind)
-    /// and [`children`](ParserNode::children) through to another.
+    /// and [`shape`](ParserNode::shape) through to another.
     fn identity(&self) -> PtrKey {
         (self as *const Self).cast()
     }
@@ -54,10 +58,6 @@ pub trait ParserNode: Debug {
 impl<P: ParserNode + ?Sized> ParserNode for Rc<P> {
     fn shape(&self) -> NodeShape {
         (**self).shape()
-    }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        (**self).children()
     }
 
     fn kind(&self) -> NodeKind<'_> {

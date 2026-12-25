@@ -49,10 +49,6 @@ impl ParserNode for RegexParser {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Regex {
             pattern: self.regex.as_str(),

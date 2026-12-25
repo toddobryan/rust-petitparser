@@ -88,10 +88,6 @@ macro_rules! impl_seq {
                 NodeShape::Seq(vec![$(NodeShape::Child(self.$field.clone())),+])
             }
 
-            fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-                vec![$(self.$field.clone()),+]
-            }
-
             fn kind(&self) -> NodeKind<'_> {
                 NodeKind::Seq
             }
@@ -205,13 +201,6 @@ impl<T: Debug + 'static> ParserNode for SequenceParser<T> {
 
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Seq
-    }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        self.parsers
-            .iter()
-            .map(|parser| parser.clone() as Rc<dyn ParserNode>)
-            .collect()
     }
 }
 

@@ -49,10 +49,6 @@ impl<T: Debug + 'static> ParserNode for OptionalParser<T> {
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Optional { otherwise: None }
     }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
 }
 
 /// Runs `delegate` once and returns its value, or a clone of `otherwise` without consuming anything
@@ -94,9 +90,5 @@ impl<T: Debug + 'static> ParserNode for OptionalWithParser<T> {
         NodeKind::Optional {
             otherwise: Some(NeverEq),
         }
-    }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
     }
 }

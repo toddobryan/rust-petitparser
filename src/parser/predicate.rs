@@ -53,10 +53,6 @@ impl ParserNode for PredicateParser {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Predicate {
             predicate: self.predicate.key,

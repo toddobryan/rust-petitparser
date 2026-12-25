@@ -59,10 +59,6 @@ impl ParserNode for StringParser {
             ignore_case: self.ignore_case,
         }
     }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
 }
 
 impl Parser<String> for StringParser {

@@ -50,10 +50,6 @@ impl<T, T2, H> Debug for ContinuationParser<T, T2, H> {
 }
 
 impl<T: 'static, T2, H> ParserNode for ContinuationParser<T, T2, H> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Continuation(NeverEq)
     }

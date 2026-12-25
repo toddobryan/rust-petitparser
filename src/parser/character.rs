@@ -196,10 +196,6 @@ impl ParserNode for CharParser {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Char {
             kind: &self.kind,
@@ -285,10 +281,6 @@ impl Debug for PredicateCharParser {
 impl ParserNode for PredicateCharParser {
     fn shape(&self) -> NodeShape {
         NodeShape::Leaf { nullable: false }
-    }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
     }
 
     fn kind(&self) -> NodeKind<'_> {

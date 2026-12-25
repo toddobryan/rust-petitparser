@@ -22,10 +22,6 @@ impl<T: Debug + 'static, L: Debug + 'static> ParserNode for LazyRepeatingParser<
         ])
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone(), self.limit.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::LazyRepeating {
             min: self.min,

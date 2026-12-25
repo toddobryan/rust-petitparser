@@ -123,10 +123,6 @@ impl<T: Debug + 'static> ParserNode for ExpressionParser<T> {
     fn kind(&self) -> NodeKind<'_> {
         self.loopback.kind()
     }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        self.loopback.children()
-    }
 }
 
 impl<T: Debug + 'static> Parser<T> for ExpressionParser<T> {

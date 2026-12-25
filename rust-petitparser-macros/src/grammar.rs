@@ -76,9 +76,9 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         .collect();
 
     // `start` is stored as `Rc<SettableParser<T>>`, not a bare `SettableParser<T>` like every
-    // other rule field — it's the only field the struct's own generated `ParserNode::children()`
+    // other rule field — it's the only field the struct's own generated `ParserNode::shape()`
     // exposes directly (see below), and that method gets called repeatedly by any graph walker
-    // (e.g. `Analyzer`'s fixed-point loops). `ParserNode::children()` must be pointer-stable
+    // (e.g. `Analyzer`'s fixed-point loops). `ParserNode::shape()` must be pointer-stable
     // (the same call must return the same `Rc` identity every time), since walkers key their
     // discovered-node maps off `Rc::as_ptr`. A bare field wrapped fresh on each call
     // (`Rc::new(self.start.clone())`) would allocate a *new* Rc — with a new pointer — on every
@@ -86,7 +86,7 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
     // which crashes any walker that revisits a node (as `Analyzer` does). Every other rule field
     // is only ever exposed through `.borrow()` (a `SettableParserRef`, resolved via `Weak`
     // upgrade back to the one shared `RefCell` — already pointer-stable at the leaf, see
-    // `SettableParserRef::children()`), so this treatment is deliberately scoped to `start` alone.
+    // `SettableParserRef::shape()`), so this treatment is deliberately scoped to `start` alone.
     let field_decls: Vec<TokenStream2> = match owned_fns
         .iter()
         .map(|f| {
@@ -168,10 +168,6 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         // plain `Rc` clone (pointer-stable across calls) now that `start` is stored as
         // `Rc<SettableParser<T>>` — see the comment on `field_decls` above.
         impl #pp::ParserNode for #struct_name {
-            fn children(&self) -> Vec<::std::rc::Rc<dyn #pp::ParserNode>> {
-                vec![self.start.clone()]
-            }
-
             fn shape(&self) -> #pp::NodeShape {
                 #pp::NodeShape::Child(self.start.clone())
             }

@@ -13,10 +13,6 @@ pub struct LabeledParser<T> {
 }
 
 impl<T: Clone + Debug + 'static> ParserNode for LabeledParser<T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }

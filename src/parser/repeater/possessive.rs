@@ -18,10 +18,6 @@ impl<T: Debug + 'static> ParserNode for PossessiveRepeatingParser<T> {
         NodeShape::repeat(NodeShape::Child(self.delegate.clone()), self.min, self.max)
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::PossessiveRepeating {
             min: self.min,

@@ -130,10 +130,6 @@ impl<T: Debug + 'static, Sep: Debug + 'static> ParserNode for SeparatedListRepea
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone(), self.separator.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::SeparatedListRepeating {
             min: self.min,

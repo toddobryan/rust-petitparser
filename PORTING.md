@@ -68,10 +68,9 @@ Replace this section at the end of each session.
   - `always_succeeds` stays on `kind()`: a shape can't say that a parser may fail after its children
     succeed, as `OnlyIf`, `FlatMap` and `Trailing::Required` do.
   - One commit each:
-    - [x] Add `NodeShape` and `shape()` to every parser and the `#[grammar]` macro. A temporary
-      `debug_assert_eq!` in `Analyzer::new` checks that the list computed from it matches the
-      handwritten `children()`, by `identity()` and in order, for every parser analyzed.
-    - [ ] Make `children()` a provided method, and delete the handwritten ones and the assertion
+    - [x] Add `NodeShape` and `shape()` to every parser and the `#[grammar]` macro. An assertion in
+      `Analyzer::new` checked that it listed the same parsers as the handwritten `children()`.
+    - [x] Make `children()` a provided method, and delete the handwritten ones and the assertion
     - [ ] Compute first sets, cycle children and follow sets from it; delete `sequence_steps`,
       `follow_steps`, `SequenceStep` and `is_directly_nullable`
     - [ ] Make `And` and `Not` a `Lookahead`. `char('a').and().star()` panics when it matches, and

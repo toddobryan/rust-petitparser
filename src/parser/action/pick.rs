@@ -18,10 +18,6 @@ pub struct PickParser<I, T> {
 }
 
 impl<I: Debug + 'static, T: Debug> ParserNode for PickParser<I, T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }

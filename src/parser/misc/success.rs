@@ -33,10 +33,6 @@ impl<T: Clone + Debug> ParserNode for SuccessParser<T> {
         NodeShape::Leaf { nullable: true }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Success(NeverEq)
     }

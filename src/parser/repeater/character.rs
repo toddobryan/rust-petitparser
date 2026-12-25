@@ -55,10 +55,6 @@ impl ParserNode for CharacterRepeatingParser {
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::CharacterRepeating {
             test: self.test.key,

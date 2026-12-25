@@ -23,10 +23,6 @@ impl<T: Debug + 'static> ParserNode for UnitParser<T> {
         NodeKind::Unit
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }

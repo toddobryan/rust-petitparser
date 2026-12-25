@@ -26,14 +26,6 @@ impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> ParserNode
         ])
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![
-            self.before.clone(),
-            self.delegate.clone(),
-            self.after.clone(),
-        ]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Trim
     }

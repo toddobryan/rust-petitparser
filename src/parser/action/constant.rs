@@ -18,10 +18,6 @@ impl<T: Debug + 'static, V: Debug + 'static> ParserNode for ConstantParser<T, V>
         NodeShape::Child(self.delegate.clone())
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Constant {
             value: NeverEq,

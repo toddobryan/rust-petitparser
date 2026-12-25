@@ -27,10 +27,6 @@ impl<P2, T, T2> Clone for FlatMapParser<P2, T, T2> {
 }
 
 impl<P2: Debug, T: Debug + 'static, T2: Debug> ParserNode for FlatMapParser<P2, T, T2> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::FlatMap { f: self.f.key }
     }

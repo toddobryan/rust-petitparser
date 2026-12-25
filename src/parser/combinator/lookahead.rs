@@ -13,10 +13,6 @@ pub struct AndParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for AndParser<T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }
@@ -61,10 +57,6 @@ pub struct NotParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for NotParser<T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn shape(&self) -> NodeShape {
         NodeShape::Child(self.delegate.clone())
     }

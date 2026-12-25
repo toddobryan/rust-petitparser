@@ -16,10 +16,6 @@ impl<T: Clone + Debug> ParserNode for EpsilonParser<T> {
         NodeShape::Leaf { nullable: true }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Epsilon(NeverEq)
     }

@@ -88,7 +88,8 @@ src/
     context.rs    - Context, Success, Failure, ParseResult
     location.rs   - TextLocation (1-based line and column), location_at
     node.rs       - ParserNode, the supertrait of Parser<T> (see "Storage model" section), NodeKind (what a
-                    parser is, for the linter and equality), CustomNodeKind, FnKey, KeyedFn
+                    parser is, for the linter and equality), NodeShape (how it runs its children),
+                    CustomNodeKind, FnKey, KeyedFn
     parser.rs     - Parser<T> trait
     result.rs     - ParseResult type alias
     token.rs      - Token<T>
@@ -179,19 +180,22 @@ generic `P: Parser<T>` (static dispatch). Consequences:
 The measured cost of this, and the alternative we abandoned, are in [docs/design.md](docs/design.md).
 
 **2. `ParserNode` — required reflection supertrait (linter groundwork).**
-`pub trait ParserNode: Debug { fn children(&self) -> Vec<Rc<dyn ParserNode>>; }`, a *required*
-supertrait of `Parser<T>` (no opt-out, no default impl). It is deliberately **not** generic over
+`ParserNode` requires `kind()` (what the parser is) and `shape()` (how it runs its children), and it's
+a *required* supertrait of `Parser<T>` (no opt-out). It is deliberately **not** generic over
 the value type: a parser's children may each produce a different `T`, so a tree-walker needs one
 non-generic `dyn` handle to recurse through — this trait *cannot* be folded into `Parser<T>` and
 cannot be eliminated, only made mandatory (which is what gives universal linter support).
-- Combinator `children()` returns its stored delegate(s) `Rc<dyn Parser<Ti>>` upcast to
-  `Rc<dyn ParserNode>` — a one-liner, because of the `Rc` storage. The upcast is via **trait
-  upcasting** (stable Rust 1.86+, available on edition 2024); `vec![self.delegate.clone()]` coerces
-  without an explicit `as`, since the fn return type propagates as the expected element type making
-  the array literal a coercion site. Multi-delegate combinators list all (e.g. `SkipParser` →
-  before/delegate/after; repeaters → delegate + limit/separator). Leaf parsers return `vec![]`.
-- `SettableParser`/`SettableParserRef` return their current wrapped delegate; the `#[grammar]` macro
-  emits `children()` for the generated grammar struct (returns the start rule — a linter walks
+- `shape()` returns a `NodeShape`: `Leaf { nullable }`, `Child`, `Seq`, `Choice`, `Repeat` (with an
+  optional separator) or `Lookahead`. Each stored delegate goes in a `NodeShape::Child(self.delegate.clone())`,
+  where `Rc<dyn Parser<Ti>>` is upcast to `Rc<dyn ParserNode>` by **trait upcasting** (stable Rust
+  1.86+). **Never use `self.delegate.shape()`** for a delegate: it type-checks, but it describes what's
+  inside the delegate and drops the delegate from the graph. Forward `shape()` only where the parser
+  stands in for another, as `Rc` and `ExpressionParser` do.
+- `children()` is a provided method, the parsers in the shape from left to right, a `Repeat`'s body
+  before its separator. Don't override it. The lints and `parsers_equal` rely on the positions
+  (`SkipParser` → before/delegate/after; repeaters → delegate, then limit or separator).
+- `SettableParser`/`SettableParserRef` are a `Child` of their current delegate; the `#[grammar]` macro
+  emits a `shape()` for the generated grammar struct (a `Child` of the start rule — a linter walks
   transitively from there). Exported from the prelude.
 - **A real linter walk must dedupe by `ParserNode::identity()`** — recursive grammars are cyclic
   via `SettableParserRef`, so naive recursion loops forever. `tests/parser_node_tests.rs` only
@@ -199,10 +203,10 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
   `Rc` forwards it to the parser inside (since 2026-12-22), so the wrapper `seq2`/`choice!` put
   around each argument is the same node as what it wraps. Don't use `Rc::as_ptr` or `Rc::ptr_eq`
   for nodes: they tell a wrapper apart from its parser. Only a parser that passes both `kind()` and
-  `children()` through may override `identity()`.
+  `shape()` through may override `identity()`.
 - **Custom `Parser` authors must impl `ParserNode`** (the one obligation the supertrait imposes).
   The only hand-written custom parser in the examples, `TabularDefinition` (`tabular.rs`), has a
-  manual impl returning its four config sub-parsers — the template to follow.
+  manual impl whose shape nests its four config sub-parsers in `Repeat`s — the template to follow.
 - **They must also impl `Parser::rebuild`** (since 2026-12-21, for `transform`; see
   [docs/debug-tools.md](docs/debug-tools.md)). It has no default: a leaf returns `self`, and anything with
   children returns a new instance built from `r.transformed(&child)` for each child.
@@ -225,7 +229,7 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
   convenience wrapper — these are one-shot leaf calls, never invoked elsewhere in the codebase with a
   pre-existing buffer, so there's no reuse to preserve. `all_matches` takes
   a `Context` instead, so it can search a buffer the caller already holds, from any position.
-- Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: ParserNode + ?Sized> ParserNode for Rc<P>` delegates `children()`.
+- Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: ParserNode + ?Sized> ParserNode for Rc<P>` delegates `shape()`, `kind()` and `identity()`.
 - `ChoiceParser::parse_on` keeps the failures so far in an `Option<Failure>` (avoids needing to separate "first" from "rest").
 - `impl_seq!` macro uses `?` operator with sequential context threading. `impl_seqs!` calls it once
   per size, from a list that names only each size's new part, `Seq4 seq4 (P4, T4, p4)`, carrying

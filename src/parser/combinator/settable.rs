@@ -40,10 +40,6 @@ impl<T> ParserNode for UndefinedParser<T> {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Undefined {
             message: &self.message,
@@ -160,10 +156,6 @@ impl<T: 'static> ParserNode for SettableParser<T> {
         NodeShape::Child(self.delegate.borrow().clone())
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.borrow().clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Settable
     }
@@ -220,16 +212,6 @@ impl<T: 'static> ParserNode for SettableParserRef<T> {
                 .borrow()
                 .clone(),
         )
-    }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![
-            self.delegate
-                .upgrade()
-                .expect("SettableParser owner dropped")
-                .borrow()
-                .clone(),
-        ]
     }
 
     fn kind(&self) -> NodeKind<'_> {

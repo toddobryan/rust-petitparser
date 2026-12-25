@@ -18,10 +18,6 @@ pub struct InputParser<T: Debug> {
 }
 
 impl<T: Debug + 'static> ParserNode for InputParser<T> {
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.delegate.clone()]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Input {
             message: self.message.as_deref(),

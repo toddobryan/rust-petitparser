@@ -45,15 +45,6 @@ impl ParserNode for TabularDefinition {
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![
-            self.quote.clone(),
-            self.escape.clone(),
-            self.delimiter.clone(),
-            self.newline.clone(),
-        ]
-    }
-
     // Bespoke parser with no dedicated NodeKind variant → the custom catch-all. Its identity is
     // entirely its four config sub-parsers (which structural_eq compares as children), so its own
     // CustomNodeKind is just a type check: two TabularDefinitions are equal iff their children

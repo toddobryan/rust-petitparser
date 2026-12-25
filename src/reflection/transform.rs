@@ -154,10 +154,6 @@ impl<T: 'static> ParserNode for Transformed<T> {
     fn kind(&self) -> NodeKind<'_> {
         self.root.kind()
     }
-
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![self.root.clone()]
-    }
 }
 
 impl<T: Debug + 'static> Parser<T> for Transformed<T> {

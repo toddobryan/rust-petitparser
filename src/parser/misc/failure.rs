@@ -50,10 +50,6 @@ impl<T> ParserNode for FailureParser<T> {
         NodeShape::Leaf { nullable: false }
     }
 
-    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
-        vec![]
-    }
-
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Failure {
             message: self.message.as_deref(),
