@@ -74,7 +74,7 @@ pub(crate) use keyed_fn;
 
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
-pub enum ParserKind<'a> {
+pub enum NodeKind<'a> {
     And,
     Char {
         kind: &'a CharKind,
@@ -194,42 +194,42 @@ pub enum ParserKind<'a> {
     /// etc. by defining how two of its kind compare. Use [`AlwaysDistinct`] to opt out (never
     /// equal). Only the parser's *own* identity (type + scalar props) needs comparing here — its
     /// children are compared separately by `structural_eq`'s recursion.
-    Other(Rc<dyn CustomParserKind>),
+    Other(Rc<dyn CustomNodeKind>),
 }
 
 /// The structural-equality hook a custom (out-of-crate) parser supplies via
-/// [`ParserKind::Other`]. Implement it, then return `ParserKind::Other(Rc::new(YourKind))` from
+/// [`NodeKind::Other`]. Implement it, then return `NodeKind::Other(Rc::new(YourKind))` from
 /// your parser's `ParserNode::kind()`.
 ///
 /// Compare against `other` by downcasting it (trait-upcast to `&dyn Any`, then `downcast_ref`) —
 /// for a parser whose identity is entirely its children, that's just a type check:
 /// `(other as &dyn std::any::Any).downcast_ref::<YourKind>().is_some()`.
-pub trait CustomParserKind: Any + Debug {
+pub trait CustomNodeKind: Any + Debug {
     /// Whether `self` and `other` represent structurally-equal parsers (ignoring children, which
     /// are compared elsewhere). Should be symmetric — the implementor's responsibility.
-    fn eq_custom(&self, other: &dyn CustomParserKind) -> bool;
+    fn eq_custom(&self, other: &dyn CustomNodeKind) -> bool;
 }
 
-// Makes `Rc<dyn CustomParserKind>: PartialEq`, so `ParserKind` keeps deriving `PartialEq`.
-impl PartialEq for dyn CustomParserKind {
+// Makes `Rc<dyn CustomNodeKind>: PartialEq`, so `NodeKind` keeps deriving `PartialEq`.
+impl PartialEq for dyn CustomNodeKind {
     fn eq(&self, other: &Self) -> bool {
         self.eq_custom(other)
     }
 }
 
-/// A ready-made [`CustomParserKind`] for custom parsers that don't want to participate in
+/// A ready-made [`CustomNodeKind`] for custom parsers that don't want to participate in
 /// structural equality: it never compares equal to anything (not even another `AlwaysDistinct`),
 /// so the linter treats each such parser as unique.
 #[derive(Debug)]
 pub struct AlwaysDistinct;
 
-impl CustomParserKind for AlwaysDistinct {
-    fn eq_custom(&self, _: &dyn CustomParserKind) -> bool {
+impl CustomNodeKind for AlwaysDistinct {
+    fn eq_custom(&self, _: &dyn CustomNodeKind) -> bool {
         false
     }
 }
 
-/// Marker used by opaque `ParserKind` variants (`Map`/`Constant`/`Epsilon`/…) whose payloads are
+/// Marker used by opaque `NodeKind` variants (`Map`/`Constant`/`Epsilon`/…) whose payloads are
 /// closures or type-erased values that can't be compared: it makes those variants compare unequal
 /// under the derived `PartialEq` (conservative — never a false "equal").
 #[derive(Clone, Debug)]
@@ -248,8 +248,8 @@ mod tests {
     #[derive(Debug)]
     struct TypeCheckKind; // identity is just "same type" (like a children-only custom parser)
 
-    impl CustomParserKind for TypeCheckKind {
-        fn eq_custom(&self, other: &dyn CustomParserKind) -> bool {
+    impl CustomNodeKind for TypeCheckKind {
+        fn eq_custom(&self, other: &dyn CustomNodeKind) -> bool {
             (other as &dyn Any)
                 .downcast_ref::<TypeCheckKind>()
                 .is_some()
@@ -259,16 +259,16 @@ mod tests {
     #[derive(Debug)]
     struct OtherTypeCheckKind;
 
-    impl CustomParserKind for OtherTypeCheckKind {
-        fn eq_custom(&self, other: &dyn CustomParserKind) -> bool {
+    impl CustomNodeKind for OtherTypeCheckKind {
+        fn eq_custom(&self, other: &dyn CustomNodeKind) -> bool {
             (other as &dyn Any)
                 .downcast_ref::<OtherTypeCheckKind>()
                 .is_some()
         }
     }
 
-    fn other(k: impl CustomParserKind + 'static) -> ParserKind<'static> {
-        ParserKind::Other(Rc::new(k))
+    fn other(k: impl CustomNodeKind + 'static) -> NodeKind<'static> {
+        NodeKind::Other(Rc::new(k))
     }
 
     #[test]
@@ -288,6 +288,6 @@ mod tests {
 
     #[test]
     fn other_never_equals_a_builtin_variant() {
-        assert_ne!(other(TypeCheckKind), ParserKind::Token);
+        assert_ne!(other(TypeCheckKind), NodeKind::Token);
     }
 }

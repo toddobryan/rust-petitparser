@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::prelude::HasContext;
@@ -17,8 +17,8 @@ impl<T: Debug + 'static> ParserNode for AndParser<T> {
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::And
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::And
     }
 }
 
@@ -61,8 +61,8 @@ impl<T: Debug + 'static> ParserNode for NotParser<T> {
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Not {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Not {
             message: &self.message,
         }
     }

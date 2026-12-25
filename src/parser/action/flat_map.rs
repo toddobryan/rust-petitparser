@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{KeyedFn, ParserKind};
+use crate::core::node::{KeyedFn, NodeKind};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -31,8 +31,8 @@ impl<P2: Debug, T: Debug + 'static, T2: Debug> ParserNode for FlatMapParser<P2, 
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::FlatMap { f: self.f.key }
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::FlatMap { f: self.f.key }
     }
 }
 

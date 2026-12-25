@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{KeyedFn, ParserKind, keyed_fn};
+use crate::core::node::{KeyedFn, NodeKind, keyed_fn};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -71,8 +71,8 @@ impl<T: Debug + 'static> ParserNode for OnlyIfParser<T> {
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::OnlyIf {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::OnlyIf {
             predicate: self.predicate.key,
             factory: self.factory.as_ref().map(|f| f.key),
             message: self.message.as_deref(),

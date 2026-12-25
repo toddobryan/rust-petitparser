@@ -2,7 +2,7 @@
 
 **Archive.** This was PORTING.md until 2026-12-23, when the port was finished; the current plan is
 [PORTING.md](../PORTING.md). Its "Where we left off" is as it stood then, and the one open box,
-the `Shape` idea, moved to PORTING.md. Mentions of "CLAUDE.md, What's Implemented" now mean
+the `NodeShape` idea, moved to PORTING.md. Mentions of "CLAUDE.md, What's Implemented" now mean
 [features.md](features.md).
 
 Started 2026-12-16. Prolog comes first, because it adds tests before the core changes. Then the
@@ -27,7 +27,7 @@ An `Rc` now has its parser's identity (`ParserNode::identity`), so a parser shar
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
 **The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). `ChoiceParser::new`
 takes any number of alternatives (2026-12-23). The open box under "Ideas for after the port" is
-the `Shape` idea. Other candidates, from CLAUDE.md's "What's Next": the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
+the `NodeShape` idea. Other candidates, from CLAUDE.md's "What's Next": the `FnWithText`/`func!` rewrite, and failure-path performance (benchmark first).
 Every example ported before Lisp follows the examples at `ca5b73a`, and `v7.3.0` reworked most of
 them (`git diff --stat ca5b73a v7.3.0 -- lib test` in the examples clone: 128 files, 26,000 lines
 added). The Dart and Pascal grammars now build ASTs, bibtex gained a normalizer, and the json,
@@ -191,7 +191,7 @@ several.
       with `min` 0.
     - Besides dart's tests, check that `any().star_lazy(char(';'))` isn't reported by any of them.
   - [x] `.unit()`, which discards the value and returns `()`, with its own struct and
-    `ParserKind::Unit`
+    `NodeKind::Unit`
     - Replaces `.constant(())`, which the example grammars used 336 times. `Unit` isn't a result, so
       `UnusedResult` won't report it. Otherwise every token trimmed with Pascal's `spacer()` would be.
     - Two `.unit()`s over equal parsers compare equal, so `DuplicateParser` may report more.
@@ -331,7 +331,7 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
   - **Hints (2026-12-22).** Add a provided method to `ParserNode` (`src/core/parser.rs:42`):
     `fn identity(&self) -> PtrKey`, the address of `self` as a thin pointer. `Self` is `?Sized`
     in a trait, so cast with `(self as *const Self).cast()` (or `as *const ()`): dropping a fat
-    pointer's metadata is always allowed. `PtrKey` is in `crate::core::kind`.
+    pointer's metadata is always allowed. `PtrKey` is in `crate::core::node`.
   - The `Rc<P>` blanket impl (`parser.rs:80-88`) overrides it with `(**self).identity()`. **This
     override is the whole fix, and the easy one to forget**: without it every `Rc` falls back to
     the default, which is the `Rc`'s own address, and nothing changes. It's the same trap as the
@@ -350,7 +350,7 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
     - `transform`'s memo key, `Rc::as_ptr(parser)` at `src/reflection/transform.rs:47`. Leave
       `transformed_settable`'s key (`:87`) alone: it's the `RefCell`'s address, not a node's.
     - Leave alone: the settables' `Debug` cycle guards (`settable.rs:111`, `:190`, also
-      `RefCell` addresses) and `FnKey` (`kind.rs:30`, a closure's address).
+      `RefCell` addresses) and `FnKey` (`node.rs:30`, a closure's address).
   - What changes for a caller: the analyzer keeps the first `Rc` it meets for each identity, which
     may be a wrapper and not the `Rc` the caller holds. So `Rc::ptr_eq(&analyzer_result, &mine)`
     can now be false for the same node; compare `identity()` instead. In return, `first_set`,
@@ -395,7 +395,7 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
 Not in dart. Todd agreed to these on 2026-12-20, after `.unit()` (under `dc35c4a`).
 
 - [x] `UnitConstant`, a lint that says to replace `.constant(())` with `.unit()`
-  - `ParserKind::Constant` has an `is_unit` flag for it. `.map(|_| ())` isn't reported, since the
+  - `NodeKind::Constant` has an `is_unit` flag for it. `.map(|_| ())` isn't reported, since the
     kind doesn't say what a closure returns.
 - [x] `choice_unit!(a, b, c)`, which means `choice!(a.unit(), b.unit(), c.unit())`
   - The alternatives of a choice must share one type, so 143 of the grammars' 336 `.unit()`s are on
@@ -488,7 +488,7 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     (`src/parser/combinator/choice.rs:12-98`) is the template: a private
     `parsers: Vec<Rc<dyn Parser<T>>>`, a `pub fn new(parsers)`, the bound-free `Clone`, `children()`
     as `ChoiceParser`'s, and `rebuild` mapping `r.transformed` over the `Vec`.
-  - `kind()` returns `ParserKind::Seq`, the variant the `SeqN`s return. That's all the analyzer
+  - `kind()` returns `NodeKind::Seq`, the variant the `SeqN`s return. That's all the analyzer
     needs: `Seq` is matched only by `is_sequence` (`src/reflection/utilities.rs:177-179`, which
     `sequence_steps`, `follow_steps` and the cycle sets use) and `always_succeeds.rs:61`, and both
     treat it as "every child, in order". No new variant, no analyzer changes.
@@ -522,7 +522,7 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
 - [x] Let `flat_map` take closures, as `only_if` does
   - `FlatMapParser.f` is a `fn(&T) -> P2`, so it can't capture anything. Todd raised it on
     2026-12-21 while writing `rebuild`. It would store a `KeyedFn` (so `rebuild` clones an `Rc`),
-    and `ParserKind::FlatMap` could then compare its `FnKey` instead of being `NeverEq`.
+    and `NodeKind::FlatMap` could then compare its `FnKey` instead of being `NeverEq`.
   - Done on 2026-12-22 as the hints below say, with the optional `fast_parse_on`. Found while
     testing: a named function returning `impl Parser<..>` needs `+ use<>`, or its type captures the
     argument's lifetime (`flat_map`'s doc comment says so). Tested by
@@ -542,7 +542,7 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     - Drop the `Clone` bounds on `T` and `T2`, in the `Parser` impl (`flat_map.rs:29-33`) and in
       `flat_map`. Nothing is cloned: the closure borrows the value, and the second parser's
       value is moved out. CLAUDE.md already lists `flat_map` as needing no `Clone`.
-    - `ParserKind::FlatMap(NeverEq)` (`src/core/kind.rs:110`) becomes `FlatMap { f: FnKey }`,
+    - `NodeKind::FlatMap(NeverEq)` (`src/core/node.rs:110`) becomes `FlatMap { f: FnKey }`,
       like `OnlyIf`. Fix the match in `always_succeeds.rs:92`.
   - Optional: a `fast_parse_on`. It still needs the delegate's value, so it's `parse_on` on the
     delegate, then `fast_parse_on` on the parser the closure returns. That skips building the
@@ -576,7 +576,7 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
     with `Skip`, and a custom parser can't describe itself. There are two functions because a flat
     list of steps can't say "repeat": a separated list is `d (s d)*`, which one shortens and the
     other unrolls.
-  - Sketch: a `Shape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
+  - Sketch: a `NodeShape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
     each parser. `Trim` would be `Seq[Repeat(before), delegate, Repeat(after)]`. Nullability, first
     sets, follow sets and cycle children would all be computed from it, with no special cases for
     `max: Some(1)` or `Trailing`.

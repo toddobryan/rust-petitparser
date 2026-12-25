@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::{any::Any, cell::RefCell, collections::HashMap, rc::Rc};
 
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::debug::hook::{Hook, HookedParser};
 use crate::{
     core::{
@@ -151,7 +151,7 @@ impl<T: 'static> Debug for Transformed<T> {
 }
 
 impl<T: 'static> ParserNode for Transformed<T> {
-    fn kind(&self) -> ParserKind<'_> {
+    fn kind(&self) -> NodeKind<'_> {
         self.root.kind()
     }
 
@@ -208,7 +208,7 @@ mod tests {
         let output = transform(&input, keep);
 
         assert_ne!(address(&input), address(&output.root));
-        assert!(matches!(output.root.kind(), ParserKind::Settable));
+        assert!(matches!(output.root.kind(), NodeKind::Settable));
         assert!(parsers_equal(&erased(&input), &erased(&output.root)));
         // Upstream's copy has a new child too. Ours shares the leaf, which never changes.
         assert_eq!(

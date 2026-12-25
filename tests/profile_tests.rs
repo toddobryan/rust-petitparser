@@ -20,7 +20,7 @@ fn addr(node: &Rc<dyn ParserNode>) -> *const () {
 }
 
 fn skips_settables(node: &Rc<dyn ParserNode>) -> bool {
-    !matches!(node.kind(), ParserKind::Settable | ParserKind::SettableRef)
+    !matches!(node.kind(), NodeKind::Settable | NodeKind::SettableRef)
 }
 
 /// Profiles `root` with `predicate`, and returns the parser and the frames it will report.
@@ -81,7 +81,7 @@ fn labeled() {
         word().star().labeled("remaining"),
     ));
     let (parser, frames) = profiled(&root, |node| {
-        matches!(node.kind(), ParserKind::Labeled { .. })
+        matches!(node.kind(), NodeKind::Labeled { .. })
     });
     assert!(parser.parse("ab123").is_ok());
 
@@ -136,7 +136,7 @@ fn recursive() {
     let frames = frames.borrow();
     let choice = &frames[0];
     assert!(
-        matches!(choice.node.kind(), ParserKind::Choice { .. }),
+        matches!(choice.node.kind(), NodeKind::Choice { .. }),
         "{choice}"
     );
     assert_eq!(

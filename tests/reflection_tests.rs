@@ -108,7 +108,7 @@ fn all_children_recursive_terminates_over_cycle() {
     // The traversal reached around the cycle far enough to find the char('a') leaf.
     assert!(
         kids.iter()
-            .any(|k| matches!(k.kind(), ParserKind::Char { .. }))
+            .any(|k| matches!(k.kind(), NodeKind::Char { .. }))
     );
 
     // Re-wrap divergence: root itself is not in its own transitive children (the cycle closes
@@ -156,7 +156,7 @@ fn find_path_choice() {
     assert_eq!(path.parsers.len(), 2);
     assert_eq!(path.indexes, vec![0]);
 
-    let is_char = |p: &ParserPath| matches!(p.target().kind(), ParserKind::Char { .. });
+    let is_char = |p: &ParserPath| matches!(p.target().kind(), NodeKind::Char { .. });
     let paths: Vec<_> = a.find_all_paths(&parser, &is_char).collect();
     assert_that!(paths.len(), eq(2));
     assert_eq!(paths[0].indexes, vec![0]);
@@ -170,7 +170,7 @@ fn find_path_finds_shortest() {
     // seq2(char('a'), char('b').star()) has a char at depth 1 (first arm) and depth 2 (star child).
     let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b').star()));
     let a = Analyzer::new(parser.clone());
-    let is_char = |p: &ParserPath| matches!(p.target().kind(), ParserKind::Char { .. });
+    let is_char = |p: &ParserPath| matches!(p.target().kind(), NodeKind::Char { .. });
 
     let all: Vec<_> = a.find_all_paths(&parser, &is_char).collect();
     assert_that!(all.len(), eq(2)); // [parser, char('a')] and [parser, star, char('b')]
@@ -311,7 +311,7 @@ fn find_all_paths_is_lazy() {
     let calls = Cell::new(0);
     let is_char = |p: &ParserPath| {
         calls.set(calls.get() + 1);
-        matches!(p.target().kind(), ParserKind::Char { .. })
+        matches!(p.target().kind(), NodeKind::Char { .. })
     };
 
     let mut paths = a.find_all_paths(&root, is_char);
@@ -469,7 +469,7 @@ fn follow(analyzer: &Analyzer, p: &Rc<dyn ParserNode>) -> BTreeSet<String> {
 
 fn label(p: &Rc<dyn ParserNode>) -> String {
     match p.kind() {
-        ParserKind::Char {
+        NodeKind::Char {
             kind: CharKind::Exact(c),
             ..
         } => c.to_string(),

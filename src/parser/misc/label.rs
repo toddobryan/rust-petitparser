@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -17,8 +17,8 @@ impl<T: Clone + Debug + 'static> ParserNode for LabeledParser<T> {
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Labeled { label: &self.label }
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Labeled { label: &self.label }
     }
 }
 

@@ -13,7 +13,7 @@ Dart's `True`, `Value` and `Conjunction` apart; lisp, regexp, markdown and pytho
 Default messages now quote in backticks, not Dart's double quotes (Todd decided 2026-12-23), which
 also fixed `only_if`'s doubled quotes ([docs/features.md](docs/features.md)).
 
-Next: the `Shape` item below (Todd chose it on 2026-12-24), then "Before publishing 0.1.0".
+Next: the `NodeShape` item below (Todd chose it on 2026-12-24), then "Before publishing 0.1.0".
 
 Decisions for Todd:
 - Whether the `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)) goes in 0.1.0. It breaks
@@ -47,28 +47,28 @@ Replace this section at the end of each session.
     with `Skip`, and a custom parser can't describe itself. There are two functions because a flat
     list of steps can't say "repeat": a separated list is `d (s d)*`, which one shortens and the
     other unrolls.
-  - Sketch: a `Shape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
+  - Sketch: a `NodeShape` enum of `Child`, `Seq`, `Choice` and `Repeat { body, min, max }`, returned by
     each parser. `Trim` would be `Seq[Repeat(before), delegate, Repeat(after)]`. Nullability, first
     sets, follow sets and cycle children would all be computed from it, with no special cases for
     `max: Some(1)` or `Trailing`.
   - Dart still has both functions in 7.3.0. If this works well here, propose it upstream.
-  - **Hints (2026-12-24).** A new `src/core/shape.rs`, exported from the prelude:
-    `Leaf { nullable: bool }`, `Child(Rc<dyn ParserNode>)`, `Seq(Vec<Shape>)`,
-    `Choice(Vec<Shape>)`, `Lookahead(Box<Shape>)` and
-    `Repeat { body: Box<Shape>, separator: Option<(Box<Shape>, Trailing)>, min, max }`.
-  - `fn shape(&self) -> Shape` on `ParserNode` has no default, so a parser can't forget it. That's
+  - **Hints (2026-12-24).** In `src/core/node.rs`, beside `NodeKind`, and exported from the prelude:
+    `Leaf { nullable: bool }`, `Child(Rc<dyn ParserNode>)`, `Seq(Vec<NodeShape>)`,
+    `Choice(Vec<NodeShape>)`, `Lookahead(Box<NodeShape>)` and
+    `Repeat { body: Box<NodeShape>, separator: Option<(Box<NodeShape>, Trailing)>, min, max }`.
+  - `fn shape(&self) -> NodeShape` on `ParserNode` has no default, so a parser can't forget it. That's
     why it goes in before 0.1.0: adding a required method later breaks every custom parser.
   - `children()` becomes a provided method that lists the shape's parsers left to right, `body` before
     `separator`. That gives today's lists exactly, so the lints and `parsers_equal`, which use
     positions, don't change. It's why `Repeat` holds the separator: written as `d (s d)*`, a
     separated list names both parsers twice, and removing duplicates would make `seq3(p, p, q)`
     and `seq3(p, q, q)` compare equal.
-  - `Shape::unrolled` rewrites a `Repeat` with a separator as `d (s d)*` and its trailing separator.
+  - `NodeShape::unrolled` rewrites a `Repeat` with a separator as `d (s d)*` and its trailing separator.
     The analyzer calls it once per parser, before the passes, so they never see a separator.
   - `always_succeeds` stays on `kind()`: a shape can't say that a parser may fail after its children
     succeed, as `OnlyIf`, `FlatMap` and `Trailing::Required` do.
   - One commit each:
-    - [ ] Add `Shape` and `shape()` to every parser and the `#[grammar]` macro, with a test that the
+    - [ ] Add `NodeShape` and `shape()` to every parser and the `#[grammar]` macro, with a test that the
       list computed from it matches the handwritten `children()`, by `identity()` and in order, on
       every example grammar
     - [ ] Make `children()` a provided method and delete the handwritten ones, except `Transformed`'s
@@ -113,7 +113,7 @@ Replace this section at the end of each session.
     so `run` becomes a lookup.
   - Bucket by a key that equal parsers always share: the kind's `discriminant` and child count,
     for the parser and its children, plus `&str` fields such as `literal` and `label`. Don't hash
-    `ParserKind` or its `Debug` string: `NeverEq`, `CharKind` and custom kinds don't hash
+    `NodeKind` or its `Debug` string: `NeverEq`, `CharKind` and custom kinds don't hash
     consistently with `==`.
   - Skip `NeverEq` kinds (`Map`, `Constant`, `Epsilon`, `Success`, `Continuation`, `Optional` with
     `otherwise`): they equal only themselves, so they can't have a duplicate.

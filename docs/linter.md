@@ -89,8 +89,8 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     tables, and looks through parsers that only change the value (`skip_value_wrappers`). It compares a `Trim` only with another `Trim`
     that has an equal `before` trimmer; dart treats one as a sequence, so it reports choices that can
     still match.
-  - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
-    (`src/core/kind.rs`) returned by `ParserNode::kind()`, deriving `PartialEq` with a `NeverEq`
+  - **Equality core (landed):** property-carrying `#[non_exhaustive] enum NodeKind`
+    (`src/core/node.rs`) returned by `ParserNode::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants
     (`Map`/`Constant`/`Epsilon`/`Continuation`/`Success`/`Other`), and `FnKey`s for the
     variants that store a function (`OnlyIf`/`FlatMap`/`PredicateChar`/`Predicate`/`CharacterRepeating`; see
@@ -102,14 +102,14 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     (tests in `equality.rs`'s `#[cfg(test)] mod`). `MapParser` (bare generic `f: F`) is the sole conservative-`false`
     case; `PredicateChar`/`Predicate`/`CharacterRepeating`/`only_if` compare `FnKey`s. A `char`
     string repeater (`char('a').plus_string()`) captures its `CharKind` in a closure, so two never
-    compare equal, where dart compares the classes. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `ParserNode`
-    implementors (`TabularDefinition`): the payload is a `CustomParserKind` trait object (`Any +
-    Debug`, with `impl PartialEq for dyn CustomParserKind` delegating to `eq_custom`) that lets a
+    compare equal, where dart compares the classes. `NodeKind::Other(Rc<dyn CustomNodeKind>)` is the catch-all for custom `ParserNode`
+    implementors (`TabularDefinition`): the payload is a `CustomNodeKind` trait object (`Any +
+    Debug`, with `impl PartialEq for dyn CustomNodeKind` delegating to `eq_custom`) that lets a
     downstream parser opt into the equality-based lints by defining how two of its kind compare —
     typically a type check (`(other as &dyn Any).downcast_ref::<MyKind>().is_some()`), since children
     are compared by `structural_eq`'s recursion. `AlwaysDistinct` is the ready-made opt-out (never
     equal). This is the *one* place `Any`/downcast lives — isolated to the external-parser extension
-    point, keeping the built-in core downcast-free. Tested in `src/core/kind.rs`'s `#[cfg(test)]
+    point, keeping the built-in core downcast-free. Tested in `src/core/node.rs`'s `#[cfg(test)]
     mod`; `TabularDefinition` uses a real `TabularKind` (type check) as the in-repo example. The
     `impl ParserNode for Rc<P>` blanket delegates `kind()` through `(**self)`, and the `#[grammar]`
     macro emits `kind()` delegating to `self.start.kind()`.
@@ -130,7 +130,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     every rule in every grammar as a warning. We consciously accepted the "must resolve every
     parser" inefficiency when we chose the all-`Settable` design, so this lint doesn't apply to us.
     Not implemented; no test.
-  - **Complete variant list for `ParserKind` (38 variants):** every concrete `ParserNode` impl
+  - **Complete variant list for `NodeKind` (38 variants):** every concrete `ParserNode` impl
     needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceParser`→`Choice { joiner }`; the three repeaters
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
@@ -148,11 +148,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `Settable`, `Token`, `Unit`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
     their `impl … ParserNode` wraps the where-clause so `for TypeName` is on the next line, which a
     `grep "ParserNode for"` skips right past.
-  - **Deferred refactor 1 — make `ParserKind` borrow (`ParserKind<'_>`), not own.** Currently
-    `kind(&self) -> ParserKind` clones every message `String` (and `CharKind`, `Vec<i32>`, …) into an
-    owned variant. Change to `fn kind(&self) -> ParserKind<'_>` with data variants holding `&'a str` /
+  - **Deferred refactor 1 — make `NodeKind` borrow (`NodeKind<'_>`), not own.** Currently
+    `kind(&self) -> NodeKind` clones every message `String` (and `CharKind`, `Vec<i32>`, …) into an
+    owned variant. Change to `fn kind(&self) -> NodeKind<'_>` with data variants holding `&'a str` /
     `&'a CharKind` / `&'a [i32]` borrowed from `&self` (`message: self.message.as_deref()`), so `kind()`
-    allocates nothing. Sound because a `ParserKind` is always compare-then-discard: `structural_eq`
+    allocates nothing. Sound because a `NodeKind` is always compare-then-discard: `structural_eq`
     builds both kinds, compares while both parsers are alive (we hold the `Rc`s), and drops them — no
     kind is ever stored. Only cost is a lifetime param on the enum; `*const ()`/unit variants are
     unaffected. Parked mid-implementation (owned+cloning works for now); revisit for the alloc win.
@@ -162,7 +162,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `Rc<String>`/`Rc<Option<String>>` — single indirection; `Option<Rc<str>>` keeps `None` free),
     making message clones refcount bumps, with the "real prize" being the parse-time failure path.
     A close look (2026-07 session) found the premise mostly doesn't hold:
-    - **The `kind()`-clone motivation is gone** — deferred refactor 1 (borrowing `ParserKind`)
+    - **The `kind()`-clone motivation is gone** — deferred refactor 1 (borrowing `NodeKind`)
       already made `kind()` allocation-free, so messages no longer get cloned there at all.
     - **The "don't duplicate heap data across shared parsers" motivation is already covered** by
       the whole-parser `Rc<dyn Parser<T>>` storage (see "Storage model"): a reused sub-parser is one
@@ -204,14 +204,14 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     ORIGINAL NOTE (gated on refactor 1, now both done): Now that `kind()` encodes everything the
     `ParserNode` booleans do, the flags (`is_char`/`is_choice`/`is_sequence`/`is_input`/
     `is_repeating`/`is_map_parser`/…) are redundant: `p.is_char()` → `matches!(p.kind(),
-    ParserKind::Char { .. })`, etc. **Win:** ~73 override sites across ~30 files removed, `kind()`
+    NodeKind::Char { .. })`, etc. **Win:** ~73 override sites across ~30 files removed, `kind()`
     becomes the single source of truth (a parser can't have `is_char()` disagree with `kind()`), the
     `impl ParserNode for Rc<P>` blanket shrinks from ~18 delegations to just `kind()`+`children()`,
     and custom parsers get *safer* (they return `Other`, so every `matches!` correctly yields
     `false` — they can't lie by overriding a flag). **Why gated on #1:** `is_directly_nullable`/
     `is_sequence` run inside the analyzer's fixpoint loops (`compute_first_sets` iterates to
     convergence, hitting them on every node each pass); replacing cheap bools with
-    `matches!(p.kind(), …)` while `kind()` is *owned* builds+clones a whole `ParserKind` (message
+    `matches!(p.kind(), …)` while `kind()` is *owned* builds+clones a whole `NodeKind` (message
     `String`s, `CharKind`, `Vec<i32>`) per check just to discard it — a per-check allocation in a hot
     loop. Borrowing `kind()` (refactor 1) makes `matches!` alloc-free, so the trade is only clean
     afterward. **Three non-1:1 mappings to reproduce carefully** (the rest are trivial swaps):
@@ -236,7 +236,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   appropriate overrides in each parser type.
 
   Other reflection bits: `copy`/`transformParser` are **done** as `rebuild` and `transform` (see
-  "What's Implemented"), and so is deep equality (the `ParserKind`/`structural_eq` core landed with
+  "What's Implemented"), and so is deep equality (the `NodeKind`/`structural_eq` core landed with
   the linter). Dart's `expectParserInvariants` test helper and `optimize`/`replace`/`resolve` are
   not ported. Regex char parsers are
   no longer in this deferred list — see "Ported dart's regex-backed `PatternParser`" above.

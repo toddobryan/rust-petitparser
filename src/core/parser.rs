@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{ParserKind, PtrKey};
+use crate::core::node::{NodeKind, PtrKey};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -40,25 +40,25 @@ pub trait Parser<T: Debug + 'static>: Debug + ParserNode + 'static {
 /// `Rc<dyn ParserNode>` (trait upcasting), which is what makes combinator `children()`
 /// impls one-liners under the `Rc`-storage design.
 pub trait ParserNode: Debug {
-    fn kind(&self) -> ParserKind<'_>;
+    fn kind(&self) -> NodeKind<'_>;
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>>;
 
     /// A parser that produces a value which a surrounding flatten (`.input()`) would discard.
     /// Derived from [`kind`](ParserNode::kind) — the one remaining semantic helper now that the
     /// raw type-flags are gone; all classification goes through `kind()` (a `matches!` on the
-    /// returned [`ParserKind`]). UnitParser is left out, since returning () is like returning
+    /// returned [`NodeKind`]). UnitParser is left out, since returning () is like returning
     /// nothing.
     fn is_result_producing(&self) -> bool {
         matches!(
             self.kind(),
-            ParserKind::Constant { .. }
-                | ParserKind::Input { .. }
-                | ParserKind::Map(_)
-                | ParserKind::ElementsAt { .. }
-                | ParserKind::Pick { .. }
-                | ParserKind::Token
-                | ParserKind::OnlyIf { .. }
+            NodeKind::Constant { .. }
+                | NodeKind::Input { .. }
+                | NodeKind::Map(_)
+                | NodeKind::ElementsAt { .. }
+                | NodeKind::Pick { .. }
+                | NodeKind::Token
+                | NodeKind::OnlyIf { .. }
         )
     }
 
@@ -94,7 +94,7 @@ impl<P: ParserNode + ?Sized> ParserNode for Rc<P> {
         (**self).children()
     }
 
-    fn kind(&self) -> ParserKind<'_> {
+    fn kind(&self) -> NodeKind<'_> {
         (**self).kind()
     }
 

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::{
-    core::{node::ParserKind, parser::ParserNode},
+    core::{node::NodeKind, parser::ParserNode},
     parser::character::{CharKind, chars_eq_ignore_case},
     reflection::{
         analyzer::{Analyzer, ptr},
@@ -53,13 +53,13 @@ impl LinterRule for CharacterRepeater {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Input { .. }) {
+        if matches!(parser.kind(), NodeKind::Input { .. }) {
             let repeating = parser.children()[0].clone();
-            if matches!(repeating.kind(), ParserKind::PossessiveRepeating { .. }) {
+            if matches!(repeating.kind(), NodeKind::PossessiveRepeating { .. }) {
                 let character = repeating.children()[0].clone();
                 if matches!(
                     character.kind(),
-                    ParserKind::Char { .. } | ParserKind::PredicateChar { .. }
+                    NodeKind::Char { .. } | NodeKind::PredicateChar { .. }
                 ) {
                     issues.push(LinterIssue {
                         title: self.title().to_string(),
@@ -159,9 +159,9 @@ impl LinterRule for NestedChoice {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
             for (i, child) in parser.children().iter().enumerate() {
-                if matches!(child.kind(), ParserKind::Choice { .. }) {
+                if matches!(child.kind(), NodeKind::Choice { .. }) {
                     issues.push(LinterIssue {
                         title: self.title().to_string(),
                         severity: self.severity(),
@@ -197,11 +197,11 @@ impl LinterRule for NullableLimit {
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         let effect = match parser.kind() {
-            ParserKind::LazyRepeating { min, .. } => format!(
+            NodeKind::LazyRepeating { min, .. } => format!(
                 "A lazy repeater stops as soon as its limit matches, so this one always stops \
                  after {min} element(s)."
             ),
-            ParserKind::GreedyRepeating { .. } => {
+            NodeKind::GreedyRepeating { .. } => {
                 "A greedy repeater backtracks until its limit matches, so this one never \
                  backtracks and can be replaced by a repeater without a limit."
                     .to_string()
@@ -237,8 +237,8 @@ impl LinterRule for NullableLookahead {
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         let effect = match parser.kind() {
-            ParserKind::And => "a positive lookahead for it always succeeds too",
-            ParserKind::Not { .. } => "a negative lookahead for it always fails",
+            NodeKind::And => "a positive lookahead for it always succeeds too",
+            NodeKind::Not { .. } => "a negative lookahead for it always fails",
             _ => return,
         };
         let delegate = &parser.children()[0];
@@ -274,7 +274,7 @@ impl LinterRule for NullableRepeater {
                 .first()
                 .is_some_and(|p| analyzer.is_nullable(p))
         {
-            if matches!(parser.kind(), ParserKind::SeparatedListRepeating { .. })
+            if matches!(parser.kind(), NodeKind::SeparatedListRepeating { .. })
                 && let Some(sep) = parser.children().get(1)
                 && !analyzer.is_nullable(sep)
             {
@@ -289,7 +289,7 @@ impl LinterRule for NullableRepeater {
                               loop when parsing."
                     .to_string(),
             });
-        } else if matches!(parser.kind(), ParserKind::Trim) {
+        } else if matches!(parser.kind(), NodeKind::Trim) {
             let [before, _, after] = trim_parts(parser);
             if analyzer.is_nullable(&before) || analyzer.is_nullable(&after) {
                 issues.push(LinterIssue {
@@ -318,7 +318,7 @@ impl LinterRule for OverlappingChoice {
     }
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
             let children = parser.children();
             for (i, child_i) in children.iter().enumerate() {
                 let first_i = analyzer.first_set(child_i);
@@ -361,7 +361,7 @@ impl LinterRule for RepeatedChoice {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
             let children = parser.children();
             for i in 0..children.len() {
                 for j in (i + 1)..children.len() {
@@ -409,7 +409,7 @@ impl LinterRule for ShadowedChoice {
     }
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
             let children = parser.children();
             for (i, first) in children.iter().enumerate() {
                 if analyzer.always_succeeds(first) {
@@ -446,12 +446,12 @@ impl LinterRule for ShadowedChoice {
 fn is_shadowed(first: &Rc<dyn ParserNode>, second: &Rc<dyn ParserNode>) -> bool {
     match (first.kind(), second.kind()) {
         (
-            ParserKind::String {
+            NodeKind::String {
                 literal: prefix,
                 ignore_case: first_ignores_case,
                 ..
             },
-            ParserKind::String {
+            NodeKind::String {
                 literal,
                 ignore_case: second_ignores_case,
                 ..
@@ -464,8 +464,8 @@ fn is_shadowed(first: &Rc<dyn ParserNode>, second: &Rc<dyn ParserNode>) -> bool 
             }
         }
         (
-            ParserKind::Char { kind, .. },
-            ParserKind::String {
+            NodeKind::Char { kind, .. },
+            NodeKind::String {
                 literal,
                 ignore_case,
                 ..
@@ -477,10 +477,10 @@ fn is_shadowed(first: &Rc<dyn ParserNode>, second: &Rc<dyn ParserNode>) -> bool 
                 CharKind::Exact(c)
             })
         }),
-        (ParserKind::Char { kind: first, .. }, ParserKind::Char { kind: second, .. }) => {
+        (NodeKind::Char { kind: first, .. }, NodeKind::Char { kind: second, .. }) => {
             first.subsumes(second)
         }
-        (ParserKind::Trim, ParserKind::Trim) => {
+        (NodeKind::Trim, NodeKind::Trim) => {
             let [bef1, del1, _] = trim_parts(first);
             let [bef2, del2, _] = trim_parts(second);
             let del1 = skip_value_wrappers(&del1);
@@ -510,13 +510,13 @@ fn skip_value_wrappers(parser: &Rc<dyn ParserNode>) -> Rc<dyn ParserNode> {
     let mut parser = parser.clone();
     while matches!(
         parser.kind(),
-        ParserKind::Map(_)
-            | ParserKind::Constant { .. }
-            | ParserKind::Input { .. }
-            | ParserKind::Token
-            | ParserKind::Hooked
-            | ParserKind::Labeled { .. }
-            | ParserKind::Unit
+        NodeKind::Map(_)
+            | NodeKind::Constant { .. }
+            | NodeKind::Input { .. }
+            | NodeKind::Token
+            | NodeKind::Hooked
+            | NodeKind::Labeled { .. }
+            | NodeKind::Unit
     ) {
         let delegate = parser.children()[0].clone();
         parser = delegate;
@@ -528,7 +528,7 @@ fn skip_value_wrappers(parser: &Rc<dyn ParserNode>) -> Rc<dyn ParserNode> {
 /// parsers compare equal, so the rules that look for duplicates can see them, and [`UnusedResult`]
 /// doesn't count one as a result.
 ///
-/// This can't see `.map(|_| ())`, since a [`ParserKind`] doesn't say what a closure returns.
+/// This can't see `.map(|_| ())`, since a [`NodeKind`] doesn't say what a closure returns.
 pub struct UnitConstant;
 
 impl LinterRule for UnitConstant {
@@ -546,7 +546,7 @@ impl LinterRule for UnitConstant {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Constant { is_unit: true, .. }) {
+        if matches!(parser.kind(), NodeKind::Constant { is_unit: true, .. }) {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
                 severity: self.severity(),
@@ -578,8 +578,8 @@ impl LinterRule for UnmergedCharacterChoice {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
-            let is_char = |p: &Rc<dyn ParserNode>| matches!(p.kind(), ParserKind::Char { .. });
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
+            let is_char = |p: &Rc<dyn ParserNode>| matches!(p.kind(), NodeKind::Char { .. });
             let children = parser.children();
             let mut start = 0;
             for run in children.chunk_by(|a, b| is_char(a) && is_char(b)) {
@@ -621,17 +621,17 @@ impl LinterRule for UnnecessaryInput {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Input { .. })
-            && matches!(parser.kind(), ParserKind::Input { message: None })
+        if matches!(parser.kind(), NodeKind::Input { .. })
+            && matches!(parser.kind(), NodeKind::Input { message: None })
             && let Some(delegate) = parser.children().first()
             && (matches!(
                 delegate.kind(),
-                ParserKind::Char { .. } | ParserKind::PredicateChar { .. }
-            ) || matches!(delegate.kind(), ParserKind::Input { .. })
-                || matches!(delegate.kind(), ParserKind::Newline { .. })
-                || matches!(delegate.kind(), ParserKind::Predicate { .. })
-                || matches!(delegate.kind(), ParserKind::String { .. })
-                || matches!(delegate.kind(), ParserKind::CharacterRepeating { .. }))
+                NodeKind::Char { .. } | NodeKind::PredicateChar { .. }
+            ) || matches!(delegate.kind(), NodeKind::Input { .. })
+                || matches!(delegate.kind(), NodeKind::Newline { .. })
+                || matches!(delegate.kind(), NodeKind::Predicate { .. })
+                || matches!(delegate.kind(), NodeKind::String { .. })
+                || matches!(delegate.kind(), NodeKind::CharacterRepeating { .. }))
         {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
@@ -665,8 +665,8 @@ impl LinterRule for UnoptimizedInput {
         parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
-        if matches!(parser.kind(), ParserKind::Input { .. })
-            && matches!(parser.kind(), ParserKind::Input { message: None })
+        if matches!(parser.kind(), NodeKind::Input { .. })
+            && matches!(parser.kind(), NodeKind::Input { message: None })
         {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
@@ -694,7 +694,7 @@ impl LinterRule for UnreachableChoice {
     }
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
-        if matches!(parser.kind(), ParserKind::Choice { .. }) {
+        if matches!(parser.kind(), NodeKind::Choice { .. }) {
             let length = parser.children().len();
             for (i, child) in parser.children().iter().enumerate() {
                 if i < length - 1 && analyzer.always_succeeds(child) {
@@ -736,7 +736,7 @@ impl LinterRule for UnreachableOptional {
     }
 
     fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
-        if matches!(parser.kind(), ParserKind::Optional { .. }) {
+        if matches!(parser.kind(), NodeKind::Optional { .. }) {
             let delegate = &parser.children()[0];
             if analyzer.always_succeeds(delegate) {
                 issues.push(LinterIssue {
@@ -776,11 +776,11 @@ impl LinterRule for UnresolvedSettable {
         // `SettableRef` weak back-references) still delegating to the `undefined()` sentinel — i.e.
         // its sole child has kind `Undefined`. Checking the owner's kind (not `SettableRef`) is
         // what keeps this firing once per unresolved rule rather than once per reference to it.
-        if matches!(parser.kind(), ParserKind::Settable)
+        if matches!(parser.kind(), NodeKind::Settable)
             && parser
                 .children()
                 .first()
-                .is_some_and(|child| matches!(child.kind(), ParserKind::Undefined { .. }))
+                .is_some_and(|child| matches!(child.kind(), NodeKind::Undefined { .. }))
         {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
@@ -843,8 +843,8 @@ impl LinterRule for UnusedResult {
 fn discarded_children(parser: &Rc<dyn ParserNode>) -> Vec<Rc<dyn ParserNode>> {
     let mut children = parser.children();
     match parser.kind() {
-        ParserKind::Input { .. } | ParserKind::Not { .. } | ParserKind::Constant { .. } => children,
-        ParserKind::Trim | ParserKind::Skip => {
+        NodeKind::Input { .. } | NodeKind::Not { .. } | NodeKind::Constant { .. } => children,
+        NodeKind::Trim | NodeKind::Skip => {
             children.remove(1); // [before, delegate, after]
             children
         }
@@ -900,7 +900,7 @@ impl LinterRule for StrongSettableCycle {
 /// legitimately breaks a recursive cycle. A `SettableRef` can never anchor a strong cycle, so it's
 /// never itself flagged.
 fn on_strong_cycle(start: &Rc<dyn ParserNode>) -> bool {
-    if matches!(start.kind(), ParserKind::SettableRef) {
+    if matches!(start.kind(), NodeKind::SettableRef) {
         return false;
     }
     let start_ptr = ptr(start);
@@ -915,7 +915,7 @@ fn on_strong_cycle(start: &Rc<dyn ParserNode>) -> bool {
         }
         // A SettableRef's outgoing edge is the weak one — don't follow it (it can't be part of a
         // *strong* cycle).
-        if !matches!(node.kind(), ParserKind::SettableRef) {
+        if !matches!(node.kind(), NodeKind::SettableRef) {
             stack.extend(node.children());
         }
     }

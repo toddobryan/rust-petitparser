@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::ParserKind,
+    node::NodeKind,
     parser::{Parser, ParserNode},
 };
 use crate::reflection::transform::Rebuilder;
@@ -26,8 +26,8 @@ impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> ParserNode
         ]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Trim
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Trim
     }
 }
 

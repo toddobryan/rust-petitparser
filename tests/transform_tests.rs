@@ -111,7 +111,7 @@ fn wrappers_of_one_parser_become_one_node() {
     let pair: Rc<dyn Parser<(char, char)>> = Rc::new(seq2(a.clone(), a.clone()));
     let calls = Cell::new(0);
     let copy = transform(&pair, |node| {
-        if matches!(node.kind(), ParserKind::Char { .. }) {
+        if matches!(node.kind(), NodeKind::Char { .. }) {
             calls.set(calls.get() + 1);
         }
         Action::Keep

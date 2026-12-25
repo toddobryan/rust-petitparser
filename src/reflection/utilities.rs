@@ -8,7 +8,7 @@ use std::{
 };
 
 use crate::{
-    core::{node::ParserKind, parser::ParserNode},
+    core::{node::NodeKind, parser::ParserNode},
     parser::repeater::separated::Trailing,
     reflection::analyzer::{PtrKey, ptr},
 };
@@ -47,7 +47,7 @@ impl SequenceStep {
 /// a lookahead that consumes nothing.
 pub(crate) fn sequence_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
-        ParserKind::Trim => {
+        NodeKind::Trim => {
             let [before, delegate, after] = trim_parts(parser);
             Some(vec![
                 SequenceStep::optional(before),
@@ -55,14 +55,14 @@ pub(crate) fn sequence_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<Sequence
                 SequenceStep::optional(after),
             ])
         }
-        ParserKind::SeparatedListRepeating { .. } => {
+        NodeKind::SeparatedListRepeating { .. } => {
             let [delegate, separator] = separated_parts(parser);
             Some(vec![
                 SequenceStep::required(delegate),
                 SequenceStep::optional(separator),
             ])
         }
-        ParserKind::GreedyRepeating { min, .. } | ParserKind::LazyRepeating { min, .. } => {
+        NodeKind::GreedyRepeating { min, .. } | NodeKind::LazyRepeating { min, .. } => {
             let [delegate, limit] = limited_parts(parser);
             Some(vec![
                 if min == 0 {
@@ -83,7 +83,7 @@ pub(crate) fn sequence_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<Sequence
 /// listed more than once, which is how the analysis learns what can follow it on the next round.
 pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
-        ParserKind::Trim => {
+        NodeKind::Trim => {
             let [before, delegate, after] = trim_parts(parser);
             Some(vec![
                 SequenceStep::optional(before.clone()),
@@ -93,7 +93,7 @@ pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceSt
                 SequenceStep::optional(after),
             ])
         }
-        ParserKind::SeparatedListRepeating { trailing, .. } => {
+        NodeKind::SeparatedListRepeating { trailing, .. } => {
             let [delegate, separator] = separated_parts(parser);
             let mut steps = vec![
                 SequenceStep::required(delegate.clone()),
@@ -111,9 +111,9 @@ pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceSt
             Some(steps)
         }
         // A repeater that runs at most once can't be followed by its own delegate.
-        ParserKind::PossessiveRepeating { max: Some(1), .. }
-        | ParserKind::GreedyRepeating { max: Some(1), .. }
-        | ParserKind::LazyRepeating { max: Some(1), .. } => Some(each_child_once(parser)),
+        NodeKind::PossessiveRepeating { max: Some(1), .. }
+        | NodeKind::GreedyRepeating { max: Some(1), .. }
+        | NodeKind::LazyRepeating { max: Some(1), .. } => Some(each_child_once(parser)),
         _ if is_sequence(parser) => Some(each_child_once(parser)),
         // [delegate, delegate, limit?]: the delegate can be followed by itself.
         _ if is_repeating(parser) => {
@@ -157,16 +157,16 @@ fn each_child_once(parser: &Rc<dyn ParserNode>) -> Vec<SequenceStep> {
 pub(crate) fn is_directly_nullable(p: &Rc<dyn ParserNode>) -> bool {
     matches!(
         p.kind(),
-        ParserKind::Position
-            | ParserKind::Epsilon(_)
-            | ParserKind::Success(_)
-            | ParserKind::PossessiveRepeating { min: 0, .. }
-            | ParserKind::GreedyRepeating { min: 0, .. }
-            | ParserKind::LazyRepeating { min: 0, .. }
-            | ParserKind::SeparatedListRepeating { min: 0, .. }
-            | ParserKind::CharacterRepeating { min: 0, .. }
-            | ParserKind::String { literal: "", .. }
-            | ParserKind::Optional { .. }
+        NodeKind::Position
+            | NodeKind::Epsilon(_)
+            | NodeKind::Success(_)
+            | NodeKind::PossessiveRepeating { min: 0, .. }
+            | NodeKind::GreedyRepeating { min: 0, .. }
+            | NodeKind::LazyRepeating { min: 0, .. }
+            | NodeKind::SeparatedListRepeating { min: 0, .. }
+            | NodeKind::CharacterRepeating { min: 0, .. }
+            | NodeKind::String { literal: "", .. }
+            | NodeKind::Optional { .. }
     )
 }
 
@@ -175,7 +175,7 @@ pub(crate) fn is_directly_nullable(p: &Rc<dyn ParserNode>) -> bool {
 /// left out here, because some of their children can run zero times or repeat; [`sequence_steps`]
 /// and [`follow_steps`] handle them separately.
 pub(crate) fn is_sequence(parser: &Rc<dyn ParserNode>) -> bool {
-    matches!(parser.kind(), ParserKind::Seq | ParserKind::Skip)
+    matches!(parser.kind(), NodeKind::Seq | NodeKind::Skip)
 }
 
 /// A repeater: our stand-in for dart's `parser is RepeatingParser`, so it includes the separated
@@ -184,10 +184,10 @@ pub(crate) fn is_sequence(parser: &Rc<dyn ParserNode>) -> bool {
 pub(crate) fn is_repeating(parser: &Rc<dyn ParserNode>) -> bool {
     matches!(
         parser.kind(),
-        ParserKind::PossessiveRepeating { .. }
-            | ParserKind::GreedyRepeating { .. }
-            | ParserKind::LazyRepeating { .. }
-            | ParserKind::SeparatedListRepeating { .. }
+        NodeKind::PossessiveRepeating { .. }
+            | NodeKind::GreedyRepeating { .. }
+            | NodeKind::LazyRepeating { .. }
+            | NodeKind::SeparatedListRepeating { .. }
     )
 }
 

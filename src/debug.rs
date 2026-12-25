@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::core::{node::ParserKind, parser::ParserNode};
+use crate::core::{node::NodeKind, parser::ParserNode};
 
 pub(crate) mod backtrack;
 pub(crate) mod diagnose;
@@ -10,5 +10,5 @@ pub(crate) mod progress;
 pub(crate) mod trace;
 
 fn skips_settables(node: &Rc<dyn ParserNode>) -> bool {
-    !matches!(node.kind(), ParserKind::Settable | ParserKind::SettableRef)
+    !matches!(node.kind(), NodeKind::Settable | NodeKind::SettableRef)
 }

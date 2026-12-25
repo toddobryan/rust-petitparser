@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -24,8 +24,8 @@ impl<Aft: Debug + 'static, Bef: Debug + 'static, T: Debug + 'static> ParserNode
         ]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Skip
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Skip
     }
 }
 

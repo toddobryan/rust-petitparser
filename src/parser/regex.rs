@@ -3,7 +3,7 @@ use regex::{Captures, Match, Regex};
 use crate::core::quote::quoted;
 use crate::core::{
     context::{Context, HasContext},
-    node::ParserKind,
+    node::NodeKind,
     parser::{Parser, ParserNode},
     result::{Failure, ParseResult, Success},
 };
@@ -48,8 +48,8 @@ impl ParserNode for RegexParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Regex {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Regex {
             pattern: self.regex.as_str(),
             message: &self.message,
         }

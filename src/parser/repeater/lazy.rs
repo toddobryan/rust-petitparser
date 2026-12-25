@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -19,8 +19,8 @@ impl<T: Debug + 'static, L: Debug + 'static> ParserNode for LazyRepeatingParser<
         vec![self.delegate.clone(), self.limit.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::LazyRepeating {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::LazyRepeating {
             min: self.min,
             max: self.max,
         }

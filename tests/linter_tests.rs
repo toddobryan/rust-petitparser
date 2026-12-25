@@ -116,7 +116,7 @@ fn parsers_grammar_shared_rule_dedupes() {
         .filter(|p| {
             matches!(
                 p.kind(),
-                ParserKind::Char { .. } | ParserKind::PredicateChar { .. }
+                NodeKind::Char { .. } | NodeKind::PredicateChar { .. }
             )
         })
         .count();
@@ -288,7 +288,7 @@ fn is_nullable_transitive_through_choice() {
         .parsers
         .iter()
         .skip(1)
-        .filter(|p| matches!(p.kind(), ParserKind::Choice { .. }) && analyzer.is_nullable(p))
+        .filter(|p| matches!(p.kind(), NodeKind::Choice { .. }) && analyzer.is_nullable(p))
         .collect();
     assert_that!(nullable_inner_choices.len(), eq(1));
 }

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -15,8 +15,8 @@ impl ParserNode for NewlineParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Newline {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Newline {
             message: self.message.as_deref(),
         }
     }

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{KeyedFn, ParserKind, keyed_fn};
+use crate::core::node::{KeyedFn, NodeKind, keyed_fn};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult};
 use crate::reflection::transform::Rebuilder;
@@ -53,8 +53,8 @@ impl ParserNode for PredicateParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Predicate {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Predicate {
             predicate: self.predicate.key,
             length: self.length,
             message: &self.message,

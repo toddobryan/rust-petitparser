@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -50,8 +50,8 @@ impl<T> ParserNode for FailureParser<T> {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Failure {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Failure {
             message: self.message.as_deref(),
         }
     }

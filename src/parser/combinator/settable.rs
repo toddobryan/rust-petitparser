@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -40,8 +40,8 @@ impl<T> ParserNode for UndefinedParser<T> {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Undefined {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Undefined {
             message: &self.message,
         }
     }
@@ -156,8 +156,8 @@ impl<T: 'static> ParserNode for SettableParser<T> {
         vec![self.delegate.borrow().clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Settable
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Settable
     }
 }
 
@@ -214,8 +214,8 @@ impl<T: 'static> ParserNode for SettableParserRef<T> {
         ]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::SettableRef
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::SettableRef
     }
 }
 

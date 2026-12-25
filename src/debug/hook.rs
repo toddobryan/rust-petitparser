@@ -1,7 +1,7 @@
 use crate::{
     core::{
         context::Context,
-        node::ParserKind,
+        node::NodeKind,
         parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },
@@ -64,8 +64,8 @@ impl<T: Debug + 'static> Parser<T> for HookedParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for HookedParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Hooked
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Hooked
     }
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {

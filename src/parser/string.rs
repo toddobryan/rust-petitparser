@@ -5,7 +5,7 @@ use crate::reflection::transform::Rebuilder;
 use crate::{
     core::{
         context::{Context, HasContext},
-        node::ParserKind,
+        node::NodeKind,
         parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },
@@ -45,8 +45,8 @@ impl StringParser {
 }
 
 impl ParserNode for StringParser {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::String {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::String {
             literal: &self.literal,
             message: &self.message,
             ignore_case: self.ignore_case,

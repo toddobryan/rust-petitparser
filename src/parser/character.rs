@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{KeyedFn, ParserKind, keyed_fn};
+use crate::core::node::{KeyedFn, NodeKind, keyed_fn};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::quote::{quoted, quoted_char};
 use crate::core::result::ParseResult;
@@ -196,8 +196,8 @@ impl ParserNode for CharParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Char {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Char {
             kind: &self.kind,
             message: self.message.as_deref(),
         }
@@ -283,8 +283,8 @@ impl ParserNode for PredicateCharParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::PredicateChar {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::PredicateChar {
             test: self.test.key,
             message: self.message.as_deref(),
         }

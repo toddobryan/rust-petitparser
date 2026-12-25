@@ -137,7 +137,7 @@ fn labeled_predicate() {
     let block = seq2(seq2(char('a'), char('\n')).labeled("prefix"), char('b')).labeled("block");
     let root: Rc<dyn Parser<()>> = Rc::new(choice_unit!(block, char('z').labeled("alt")));
     let (parser, frames) = diagnosed(&root, |node| {
-        matches!(node.kind(), ParserKind::Labeled { .. })
+        matches!(node.kind(), NodeKind::Labeled { .. })
     });
     assert!(parser.parse("a\nx").is_err());
 

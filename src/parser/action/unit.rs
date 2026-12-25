@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::Context,
-    node::ParserKind,
+    node::NodeKind,
     parser::{Parser, ParserNode},
     result::{ParseResult, Success},
 };
@@ -19,8 +19,8 @@ pub struct UnitParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for UnitParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Unit
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Unit
     }
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {

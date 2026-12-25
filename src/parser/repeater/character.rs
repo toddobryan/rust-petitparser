@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::{KeyedFn, ParserKind},
+    node::{KeyedFn, NodeKind},
     parser::{Parser, ParserNode},
     result::ParseResult,
 };
@@ -53,8 +53,8 @@ impl ParserNode for CharacterRepeatingParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::CharacterRepeating {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::CharacterRepeating {
             test: self.test.key,
             message: self.message.as_deref(),
             min: self.min,

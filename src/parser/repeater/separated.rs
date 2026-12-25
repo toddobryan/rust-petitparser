@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -122,8 +122,8 @@ impl<T: Debug + 'static, Sep: Debug + 'static> ParserNode for SeparatedListRepea
         vec![self.delegate.clone(), self.separator.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::SeparatedListRepeating {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::SeparatedListRepeating {
             min: self.min,
             max: self.max,
             trailing: self.trailing,

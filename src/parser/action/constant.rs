@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{NeverEq, ParserKind};
+use crate::core::node::{NeverEq, NodeKind};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -18,8 +18,8 @@ impl<T: Debug + 'static, V: Debug + 'static> ParserNode for ConstantParser<T, V>
         vec![self.delegate.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Constant {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Constant {
             value: NeverEq,
             is_unit: TypeId::of::<V>() == TypeId::of::<()>(),
         }

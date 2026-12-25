@@ -303,8 +303,8 @@ pub(crate) struct HookedParser<T> {
 - **`rebuild`** keeps the hook: `Rc::new(HookedParser { delegate: r.transformed(&self.delegate),
   hook: self.hook.clone() })`. So a traced parser can be transformed again.
 - **`children()`** is `vec![self.delegate.clone()]`. **`kind()`** is a new unit variant,
-  `ParserKind::Hooked`, not the delegate's kind: a node of kind `Choice` with one child would
-  confuse the analyzer. `ParserKind` is matched exhaustively inside the crate, so the compiler lists
+  `NodeKind::Hooked`, not the delegate's kind: a node of kind `Choice` with one child would
+  confuse the analyzer. `NodeKind` is matched exhaustively inside the crate, so the compiler lists
   every match to add it to; put it next to `Labeled` each time, since both only pass through to
   their delegate (`always_succeeds.rs:76` and `skip_value_wrappers` in `linter_rules.rs:545` are
   two). A unit variant compares equal when the delegates do, so two hooked copies of equal parsers
@@ -369,7 +369,7 @@ pub fn trace_with<T: Debug + 'static>(
 - `success`: `"a"` gives the eight events in dart's order. Each event's node is checked by pointer
   against the original graph (the root, then `root.children()[0]` and so on), which is stronger
   than dart's `isShallowEqualTo`. The values are `'a'` and `[]`.
-- `labeled`: the predicate `matches!(node.kind(), ParserKind::Labeled { .. })`, so only the two
+- `labeled`: the predicate `matches!(node.kind(), NodeKind::Labeled { .. })`, so only the two
   labeled parsers report, both at level 0.
 - `failure`: `"1"` gives four events; both failures are at position 0 with `letter()`'s message.
 

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NeverEq, ParserKind};
+use crate::core::node::{NeverEq, NodeKind};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -33,8 +33,8 @@ impl<T: Clone + Debug> ParserNode for SuccessParser<T> {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Success(NeverEq)
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Success(NeverEq)
     }
 }
 

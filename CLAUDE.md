@@ -40,7 +40,7 @@ lives in `docs/`, to read only when a task needs it:
 |---|---|
 | a feature that exists already, or why it's built the way it is | [docs/features.md](docs/features.md) |
 | an example grammar (`tests/example-grammars/`), or porting a new one | [docs/examples.md](docs/examples.md) |
-| the analyzer, the lints, `ParserKind` or equality | [docs/linter.md](docs/linter.md) |
+| the analyzer, the lints, `NodeKind` or equality | [docs/linter.md](docs/linter.md) |
 | `transform`, `rebuild` or the debug tools | [docs/debug-tools.md](docs/debug-tools.md) |
 | `FnWithText`/`func!`, settable `Debug`, strong settable cycles | [docs/ideas.md](docs/ideas.md) |
 | the cost of `Rc<dyn Parser>` storage, or the design it replaced | [docs/design.md](docs/design.md) |
@@ -87,6 +87,7 @@ src/
   core/
     context.rs    - Context, Success, Failure, ParseResult
     location.rs   - TextLocation (1-based line and column), location_at
+    node.rs       - NodeKind (what a parser is, for the linter and equality), CustomNodeKind, FnKey, KeyedFn
     parser.rs     - Parser<T> trait + ParserNode supertrait (see "Storage model" section)
     result.rs     - ParseResult type alias
     token.rs      - Token<T>

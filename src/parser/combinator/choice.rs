@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{ParserKind, PtrKey};
+use crate::core::node::{NodeKind, PtrKey};
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::Failure;
 use crate::core::result::ParseResult;
@@ -42,8 +42,8 @@ impl<T> Clone for ChoiceParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for ChoiceParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Choice {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Choice {
             joiner: self.joiner as PtrKey,
         }
     }

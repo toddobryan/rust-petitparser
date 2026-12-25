@@ -7,7 +7,7 @@ use rust_petitparser_macros::seq;
 use crate::{
     core::{
         context::Context,
-        node::ParserKind,
+        node::NodeKind,
         parser::{Parser, ParserNode},
         result::ParseResult,
     },
@@ -116,7 +116,7 @@ pub struct ExpressionParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for ExpressionParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
+    fn kind(&self) -> NodeKind<'_> {
         self.loopback.kind()
     }
 

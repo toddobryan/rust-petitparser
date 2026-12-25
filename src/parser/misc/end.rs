@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::ParserKind;
+use crate::core::node::NodeKind;
 use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -25,8 +25,8 @@ impl ParserNode for EndOfInputParser {
         vec![]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::EndOfInput {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::EndOfInput {
             message: &self.message,
         }
     }

@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::{NeverEq, ParserKind},
+    node::{NeverEq, NodeKind},
     parser::{Parser, ParserNode},
     result::ParseResult,
 };
@@ -42,8 +42,8 @@ impl<T: Debug + 'static> Parser<Option<T>> for OptionalParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for OptionalParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Optional { otherwise: None }
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Optional { otherwise: None }
     }
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
@@ -82,8 +82,8 @@ impl<T: Clone + Debug + 'static> Parser<T> for OptionalWithParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for OptionalWithParser<T> {
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::Optional {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::Optional {
             otherwise: Some(NeverEq),
         }
     }

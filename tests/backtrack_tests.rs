@@ -69,7 +69,7 @@ fn detects_reparsed_shared_subparser() {
 
     let atom_frames: Vec<&BacktrackFrame> = frames
         .iter()
-        .filter(|f| matches!(f.node.kind(), ParserKind::Labeled { .. }))
+        .filter(|f| matches!(f.node.kind(), NodeKind::Labeled { .. }))
         .collect();
     assert_eq!(atom_frames.len(), 1);
     let atom_frame = atom_frames[0];
@@ -112,7 +112,7 @@ fn sorts_by_duplicate_count_then_max_hits_with_predicate() {
         after_ab(&tie, '2'),
     ));
     let (parser, frames) = counted(&root, |node| {
-        matches!(node.kind(), ParserKind::Labeled { .. })
+        matches!(node.kind(), NodeKind::Labeled { .. })
     });
     assert!(parser.parse("ab!").is_err());
 
@@ -174,7 +174,7 @@ fn sharing_through_seq3_shares_the_frame() {
     let frames = frames.borrow();
     let atom_frames: Vec<&BacktrackFrame> = frames
         .iter()
-        .filter(|f| matches!(f.node.kind(), ParserKind::Labeled { .. }))
+        .filter(|f| matches!(f.node.kind(), NodeKind::Labeled { .. }))
         .collect();
     assert_eq!(atom_frames.len(), 1);
     let atom: Rc<dyn ParserNode> = atom;

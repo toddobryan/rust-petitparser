@@ -36,7 +36,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `SequenceParser::new(Vec<Rc<dyn Parser<T>>>)` runs the parts in order and returns a `Vec<T>`, for
   sequences built from data (a rule body read from a grammar file), as `ChoiceParser::new` is for
   alternatives. Any length, including 0, which succeeds with `vec![]`. Its `kind()` is
-  `ParserKind::Seq`, the `SeqN`s' variant, so the analyzer and lints treat it as a sequence with no
+  `NodeKind::Seq`, the `SeqN`s' variant, so the analyzer and lints treat it as a sequence with no
   changes (`Seq` is only matched by `is_sequence` and `always_succeeds`). The cost: it compares equal
   to a `SeqN` over equal parts, which only `DuplicateParser` (Info) can see; dart's are different
   classes. An empty one is a terminal to the analyzer, in its own first set, as in dart. We skip
@@ -54,7 +54,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
 - `map`, `flat_map`, `rep`, `times`, `star`, `plus`, `opt`, `token`, `trim`, `trim_with(before, after)`,
   `input`, `all_matches`. `trim_with` is `trim()`'s generalization to caller-supplied delimiter
   parsers (dart's `.trim(left, right)`), built as its own `TrimmingParser<T, Bef, Aft>`
-  (`src/parser/action/trim.rs`, `ParserKind::Trim`), a port of dart's `TrimmingParser`. Each
+  (`src/parser/action/trim.rs`, `NodeKind::Trim`), a port of dart's `TrimmingParser`. Each
   trimmer is repeated until it fails, zero or more times, and runs only through `fast_parse_on`
   (its values are never built, even on the slow path); a trimmer that succeeds without consuming
   panics with "must always consume", as dart asserts. So pass a bare trimmer (`char('*')`,
@@ -65,7 +65,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `src/reflection/utilities.rs`, from upstream `a57b1ad`). Don't add it to `is_sequence`, which
   would make the trimmers required.
 - `only_if`, `only_if_with_message`, `only_if_with_factory`. The predicate and factory are any
-  `'static` closure, as with dart's `where`, stored as a `KeyedFn` (`src/core/kind.rs`): an
+  `'static` closure, as with dart's `where`, stored as a `KeyedFn` (`src/core/node.rs`): an
   `Rc<dyn Fn ..>` plus an `FnKey`, taken while the closure's concrete type is still known (before
   coercing to `dyn`, or every closure would have the same `TypeId`). `FnKey` is the closure's
   `TypeId`, plus the `Rc`'s address when the type isn't zero-sized. A named function or a closure
@@ -77,7 +77,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   one). If a grammar ever needs it, add an `only_if_shared(Rc<F>)`: one trait for both `F: Fn` and
   `Rc<F>` fails coherence, and an `impl Into<..>` parameter breaks closure inference.
 - `flat_map(f)` stores `f` as a `KeyedFn` too (since 2026-12-22; it was a `fn` pointer), so it can
-  capture, and `ParserKind::FlatMap { f }` compares its `FnKey`. A named function that returns
+  capture, and `NodeKind::FlatMap { f }` compares its `FnKey`. A named function that returns
   `impl Parser<..>` from its `&T` needs `+ use<>`: in Edition 2024 the type would otherwise capture
   the argument's lifetime, and `f` has to return one parser type for every lifetime.
 - `and()`, `not()` lookaheads
@@ -109,7 +109,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `c926f64` "real string parsers"): stores the literal and its chars, compares char by char
   (case-insensitive folds per char via `chars_eq_ignore_case`, so `string_ignore_case("İ")` matches
   itself), and returns the literal (case-sensitive) or the matched input (case-insensitive). Its
-  `ParserKind::String { literal, message, ignore_case }` makes equal strings structurally equal, so
+  `NodeKind::String { literal, message, ignore_case }` makes equal strings structurally equal, so
   `DuplicateParser` and `UnnecessaryInput` see them.
 - `eof()`, `eof_with_message()` via `EndOfInputParser`
 - Default failure messages are dart's, word for word (since 2026-12-23, when `eof()`'s

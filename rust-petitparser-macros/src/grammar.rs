@@ -173,7 +173,7 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
             }
 
             // The grammar behaves as its start rule; delegate its kind (a `Settable`).
-            fn kind(&self) -> #pp::ParserKind<'_> {
+            fn kind(&self) -> #pp::NodeKind<'_> {
                 #pp::ParserNode::kind(&self.start)
             }
         }

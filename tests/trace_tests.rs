@@ -125,7 +125,7 @@ fn labeled() {
         word().star().labeled("remaining"),
     ));
     let (parser, events) = traced(&root, |node| {
-        matches!(node.kind(), ParserKind::Labeled { .. })
+        matches!(node.kind(), NodeKind::Labeled { .. })
     });
     assert!(parser.parse("ab123").is_ok());
 
@@ -206,7 +206,7 @@ mod nested_grammar {
 fn traced_grammar_reports_settables_to_trace_with() {
     let root: Rc<dyn Parser<char>> = Rc::new(NestedGrammar::new());
     let (parser, events) = traced(&root, |node| {
-        matches!(node.kind(), ParserKind::Settable | ParserKind::SettableRef)
+        matches!(node.kind(), NodeKind::Settable | NodeKind::SettableRef)
     });
     drop(root);
     assert_that!(parser.parse("((a))").map(|s| s.value), ok(eq(&'a')));
@@ -245,7 +245,7 @@ fn tracing_a_traced_parser() {
     let root = identifier();
     let (inner, inner_events) = traced(&root, |_| true);
     let inner: Rc<dyn Parser<(char, Vec<char>)>> = Rc::new(inner);
-    let (outer, outer_events) = traced(&inner, |node| !matches!(node.kind(), ParserKind::Hooked));
+    let (outer, outer_events) = traced(&inner, |node| !matches!(node.kind(), NodeKind::Hooked));
     drop(inner);
     drop(root);
     assert_that!(outer.parse("a").map(|s| s.value), ok(eq(&('a', vec![]))));

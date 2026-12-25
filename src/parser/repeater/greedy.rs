@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::ParserKind,
+    node::NodeKind,
     parser::{Parser, ParserNode},
     result::ParseResult,
 };
@@ -22,8 +22,8 @@ impl<T: Debug + 'static, L: Debug + 'static> ParserNode for GreedyRepeatingParse
         vec![self.delegate.clone(), self.limit.clone()]
     }
 
-    fn kind(&self) -> ParserKind<'_> {
-        ParserKind::GreedyRepeating {
+    fn kind(&self) -> NodeKind<'_> {
+        NodeKind::GreedyRepeating {
             min: self.min,
             max: self.max,
         }

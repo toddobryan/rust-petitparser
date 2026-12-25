@@ -78,7 +78,7 @@ fn labeled() {
         word().star().labeled("remaining"),
     ));
     let (parser, frames) = with_progress(&root, |node| {
-        matches!(node.kind(), ParserKind::Labeled { .. })
+        matches!(node.kind(), NodeKind::Labeled { .. })
     });
     assert!(parser.parse("ab123").is_ok());
 
@@ -130,9 +130,8 @@ fn frames_display_like_dart() {
 #[gtest]
 fn backtracking_goes_back() {
     let root: Rc<dyn Parser<String>> = Rc::new(choice!(string("abc"), string("abd")));
-    let (parser, frames) = with_progress(&root, |node| {
-        matches!(node.kind(), ParserKind::String { .. })
-    });
+    let (parser, frames) =
+        with_progress(&root, |node| matches!(node.kind(), NodeKind::String { .. }));
     assert!(parser.parse("abd").is_ok());
     let positions: Vec<usize> = frames.borrow().iter().map(|f| f.position()).collect();
     assert_eq!(positions, [0, 0]);
@@ -142,7 +141,7 @@ fn backtracking_goes_back() {
         seq2(char('a'), char('c'))
     ));
     let (parser, frames) =
-        with_progress(&root, |node| matches!(node.kind(), ParserKind::Char { .. }));
+        with_progress(&root, |node| matches!(node.kind(), NodeKind::Char { .. }));
     assert!(parser.parse("ac").is_ok());
     let positions: Vec<usize> = frames.borrow().iter().map(|f| f.position()).collect();
     assert_eq!(positions, [0, 1, 0, 1]);
