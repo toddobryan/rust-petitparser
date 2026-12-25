@@ -304,7 +304,7 @@ impl PartialEq for NeverEq {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum NodeShape {
     Leaf {
         nullable: bool,
@@ -358,11 +358,66 @@ impl NodeShape {
             NodeShape::Lookahead(body) => body.collect_children(children),
         }
     }
+
+    /// This shape with every separated `Repeat` written out, `d` separated by `s` as `d (s d)*`, so
+    /// the analyzer sees only `Repeat`s without a separator.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the analyzer will use it"))]
+    pub(crate) fn unrolled(self) -> Self {
+        let all = |parts: Vec<Self>| parts.into_iter().map(Self::unrolled).collect();
+        match self {
+            NodeShape::Leaf { .. } | NodeShape::Child(_) => self,
+            NodeShape::Seq(parts) => NodeShape::Seq(all(parts)),
+            NodeShape::Choice(parts) => NodeShape::Choice(all(parts)),
+            NodeShape::Lookahead(body) => NodeShape::Lookahead(Box::new(body.unrolled())),
+            NodeShape::Repeat {
+                body,
+                separator: None,
+                min,
+                max,
+            } => Self::repeat(body.unrolled(), min, max),
+            NodeShape::Repeat {
+                body,
+                separator: Some((separator, trailing)),
+                min,
+                max,
+            } => Self::unrolled_list(body.unrolled(), separator.unrolled(), trailing, min, max),
+        }
+    }
+
+    /// `min` to `max` of `element`, separated by `separator`: `d (s d)*` and the trailing separator.
+    fn unrolled_list(
+        element: Self,
+        separator: Self,
+        trailing: Trailing,
+        min: usize,
+        max: Option<usize>,
+    ) -> Self {
+        // The first element is outside the repeat, so it has one fewer.
+        let rest = Self::repeat(
+            NodeShape::Seq(vec![separator.clone(), element.clone()]),
+            min.saturating_sub(1),
+            max.map(|max| max.saturating_sub(1)),
+        );
+        let mut parts = vec![element, rest];
+        match trailing {
+            Trailing::Disallowed => (),
+            Trailing::Allowed => parts.push(Self::repeat(separator, 0, Some(1))),
+            Trailing::Required => parts.push(separator),
+        }
+        let list = NodeShape::Seq(parts);
+        if min == 0 {
+            // The whole list is optional, and never there if it can't have even one element.
+            Self::repeat(list, 0, Some(max.map_or(1, |max| max.min(1))))
+        } else {
+            list
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parser::{character::char, combinator::sequence::seq2, ext::ParserExt};
 
     #[derive(Debug)]
     struct TypeCheckKind; // identity is just "same type" (like a children-only custom parser)
@@ -408,5 +463,146 @@ mod tests {
     #[test]
     fn other_never_equals_a_builtin_variant() {
         assert_ne!(other(TypeCheckKind), NodeKind::Token);
+    }
+
+    /// Writes `shape` as a pattern, with each child as the character it parses: `d` separated by `s`
+    /// is `d{0..;s}`, or `d{0..;s?}` or `d{0..;s!}` if a trailing separator is allowed or required.
+    fn pattern(shape: &NodeShape) -> String {
+        let all = |parts: &[NodeShape]| parts.iter().map(pattern).collect::<Vec<_>>();
+        match shape {
+            NodeShape::Leaf { .. } => "leaf".to_string(),
+            NodeShape::Child(child) => match child.kind() {
+                NodeKind::Char {
+                    kind: CharKind::Exact(c),
+                    ..
+                } => c.to_string(),
+                kind => panic!("not a character: {kind:?}"),
+            },
+            NodeShape::Seq(parts) => format!("({})", all(parts).join(" ")),
+            NodeShape::Choice(parts) => format!("({})", all(parts).join(" | ")),
+            NodeShape::Repeat {
+                body,
+                separator,
+                min,
+                max,
+            } => {
+                let max = max.map_or(String::new(), |max| max.to_string());
+                let separator = separator.as_ref().map_or(String::new(), |(s, trailing)| {
+                    let mark = match trailing {
+                        Trailing::Disallowed => "",
+                        Trailing::Allowed => "?",
+                        Trailing::Required => "!",
+                    };
+                    format!(";{}{mark}", pattern(s))
+                });
+                format!("{}{{{min}..{max}{separator}}}", pattern(body))
+            }
+            NodeShape::Lookahead(body) => format!("&{}", pattern(body)),
+        }
+    }
+
+    fn unrolled(parser: impl ParserNode) -> String {
+        pattern(&parser.shape().unrolled())
+    }
+
+    fn list(min: usize, max: Option<usize>, trailing: Trailing) -> impl ParserNode {
+        char('d').rep_with_sep(char('s'), min, max, trailing)
+    }
+
+    #[test]
+    fn unrolled_separated_list_has_one_element_outside_the_repeat() {
+        let shape = list(1, None, Trailing::Disallowed).shape();
+        assert_eq!(pattern(&shape), "d{1..;s}");
+        assert_eq!(pattern(&shape.unrolled()), "(d (s d){0..})");
+        assert_eq!(
+            unrolled(list(3, Some(5), Trailing::Disallowed)),
+            "(d (s d){2..4})"
+        );
+        // Only one element, so the separator never runs.
+        assert_eq!(
+            unrolled(list(1, Some(1), Trailing::Disallowed)),
+            "(d (s d){0..0})"
+        );
+    }
+
+    #[test]
+    fn unrolled_separated_list_ends_with_its_trailing_separator() {
+        assert_eq!(
+            unrolled(list(1, None, Trailing::Allowed)),
+            "(d (s d){0..} s{0..1})"
+        );
+        assert_eq!(
+            unrolled(list(1, None, Trailing::Required)),
+            "(d (s d){0..} s)"
+        );
+    }
+
+    #[test]
+    fn unrolled_separated_list_is_optional_as_a_whole_when_min_is_0() {
+        assert_eq!(
+            unrolled(list(0, None, Trailing::Disallowed)),
+            "(d (s d){0..}){0..1}"
+        );
+        // An empty list has no trailing separator, even a required one.
+        assert_eq!(
+            unrolled(list(0, None, Trailing::Required)),
+            "(d (s d){0..} s){0..1}"
+        );
+        assert_eq!(
+            unrolled(list(0, Some(4), Trailing::Disallowed)),
+            "(d (s d){0..3}){0..1}"
+        );
+        // It can't have any elements at all.
+        assert_eq!(
+            unrolled(list(0, Some(0), Trailing::Disallowed)),
+            "(d (s d){0..0}){0..0}"
+        );
+    }
+
+    #[test]
+    fn unrolled_reaches_lists_inside_other_shapes() {
+        let list = || list(1, None, Trailing::Disallowed).shape();
+        let list_pattern = "(d (s d){0..})";
+        for (shape, expected) in [
+            (NodeShape::Seq(vec![list(), list()]), "(L L)"),
+            (NodeShape::Choice(vec![list(), list()]), "(L | L)"),
+            (NodeShape::Lookahead(Box::new(list())), "&L"),
+            (NodeShape::repeat(list(), 0, Some(2)), "L{0..2}"),
+            (
+                // A list of lists, whose separator is a list too.
+                NodeShape::Repeat {
+                    body: Box::new(list()),
+                    separator: Some((Box::new(list()), Trailing::Disallowed)),
+                    min: 1,
+                    max: None,
+                },
+                "(L (L L){0..})",
+            ),
+        ] {
+            assert_eq!(
+                pattern(&shape.unrolled()),
+                expected.replace('L', list_pattern)
+            );
+        }
+    }
+
+    #[test]
+    fn unrolled_leaves_shapes_without_a_separated_list_alone() {
+        for (shape, expected) in [
+            (char('a').shape(), "leaf"),
+            (char('a').star().shape(), "a{0..}"),
+            (seq2(char('a'), char('b')).shape(), "(a b)"),
+            (
+                char('a').rep_lazy(char('b'), 2, Some(3)).shape(),
+                "(a{2..3} &b)",
+            ),
+            (
+                char('a').trim_with(char('b'), char('c')).shape(),
+                "(b{0..} a c{0..})",
+            ),
+        ] {
+            assert_eq!(pattern(&shape), expected);
+            assert_eq!(pattern(&shape.unrolled()), expected);
+        }
     }
 }
