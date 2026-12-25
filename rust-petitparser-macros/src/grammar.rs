@@ -172,6 +172,10 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
                 vec![self.start.clone()]
             }
 
+            fn shape(&self) -> #pp::NodeShape {
+                #pp::NodeShape::Child(self.start.clone())
+            }
+
             // The grammar behaves as its start rule; delegate its kind (a `Settable`).
             fn kind(&self) -> #pp::NodeKind<'_> {
                 #pp::ParserNode::kind(&self.start)

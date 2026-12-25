@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::{any::Any, cell::RefCell, collections::HashMap, rc::Rc};
 
-use crate::core::node::NodeKind;
+use crate::core::node::{NodeKind, NodeShape};
 use crate::debug::hook::{Hook, HookedParser};
 use crate::{
     core::{context::Context, node::ParserNode, parser::Parser, result::ParseResult},
@@ -147,6 +147,10 @@ impl<T: 'static> Debug for Transformed<T> {
 }
 
 impl<T: 'static> ParserNode for Transformed<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.root.clone())
+    }
+
     fn kind(&self) -> NodeKind<'_> {
         self.root.kind()
     }

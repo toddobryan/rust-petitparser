@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -26,6 +26,10 @@ impl<T: Debug + 'static> ParserNode for InputParser<T> {
         NodeKind::Input {
             message: self.message.as_deref(),
         }
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 }
 

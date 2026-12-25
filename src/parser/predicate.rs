@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{KeyedFn, NodeKind, ParserNode, keyed_fn};
+use crate::core::node::{KeyedFn, NodeKind, NodeShape, ParserNode, keyed_fn};
 use crate::core::parser::Parser;
 use crate::core::result::{Failure, ParseResult};
 use crate::reflection::transform::Rebuilder;
@@ -49,6 +49,10 @@ impl PredicateParser {
 }
 
 impl ParserNode for PredicateParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
@@ -59,6 +63,23 @@ impl ParserNode for PredicateParser {
             length: self.length,
             message: &self.message,
         }
+    }
+
+    fn is_result_producing(&self) -> bool {
+        matches!(
+            self.kind(),
+            NodeKind::Constant { .. }
+                | NodeKind::Input { .. }
+                | NodeKind::Map(_)
+                | NodeKind::ElementsAt { .. }
+                | NodeKind::Pick { .. }
+                | NodeKind::Token
+                | NodeKind::OnlyIf { .. }
+        )
+    }
+
+    fn identity(&self) -> crate::core::node::PtrKey {
+        (self as *const Self).cast()
     }
 }
 

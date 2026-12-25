@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{NeverEq, NodeKind, ParserNode};
+use crate::core::node::{NeverEq, NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -32,6 +32,10 @@ impl<T: 'static, F> Debug for MapParser<T, F> {
 impl<T: 'static, F> ParserNode for MapParser<T, F> {
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 
     fn kind(&self) -> NodeKind<'_> {

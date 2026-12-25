@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::core::token::Token;
@@ -15,6 +15,10 @@ pub struct TokenParser<T> {
 impl<T: Debug + 'static> ParserNode for TokenParser<T> {
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.parser.clone()]
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.parser.clone())
     }
 
     fn kind(&self) -> NodeKind<'_> {

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -14,6 +14,10 @@ pub struct PossessiveRepeatingParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for PossessiveRepeatingParser<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::repeat(NodeShape::Child(self.delegate.clone()), self.min, self.max)
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }

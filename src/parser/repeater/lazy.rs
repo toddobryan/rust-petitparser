@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -15,6 +15,13 @@ pub struct LazyRepeatingParser<T, L> {
 }
 
 impl<T: Debug + 'static, L: Debug + 'static> ParserNode for LazyRepeatingParser<T, L> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Seq(vec![
+            NodeShape::repeat(NodeShape::Child(self.delegate.clone()), self.min, self.max),
+            NodeShape::Lookahead(Box::new(NodeShape::Child(self.limit.clone()))),
+        ])
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }

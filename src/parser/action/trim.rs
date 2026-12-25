@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::{NodeKind, ParserNode},
+    node::{NodeKind, NodeShape, ParserNode},
     parser::Parser,
 };
 use crate::reflection::transform::Rebuilder;
@@ -18,6 +18,14 @@ pub struct TrimmingParser<T, Bef, Aft> {
 impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> ParserNode
     for TrimmingParser<T, Bef, Aft>
 {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Seq(vec![
+            NodeShape::repeat(NodeShape::Child(self.before.clone()), 0, None),
+            NodeShape::Child(self.delegate.clone()),
+            NodeShape::repeat(NodeShape::Child(self.after.clone()), 0, None),
+        ])
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.before.clone(),

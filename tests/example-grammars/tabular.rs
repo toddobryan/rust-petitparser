@@ -12,6 +12,39 @@ pub struct TabularDefinition {
 }
 
 impl ParserNode for TabularDefinition {
+    // Lines separated by newlines, each of them fields separated by delimiters, as in `lines` and
+    // `records` below. A field is only approximated: ordinary characters aren't children, so they
+    // can't be listed, and nothing says that quotes come in pairs.
+    fn shape(&self) -> NodeShape {
+        let field = NodeShape::Repeat {
+            body: Box::new(NodeShape::Choice(vec![
+                NodeShape::Child(self.quote.clone()),
+                NodeShape::Child(self.escape.clone()),
+            ])),
+            separator: None,
+            min: 0,
+            max: None,
+        };
+        let records = NodeShape::Repeat {
+            body: Box::new(field),
+            separator: Some((
+                Box::new(NodeShape::Child(self.delimiter.clone())),
+                Trailing::Disallowed,
+            )),
+            min: 0,
+            max: None,
+        };
+        NodeShape::Repeat {
+            body: Box::new(records),
+            separator: Some((
+                Box::new(NodeShape::Child(self.newline.clone())),
+                Trailing::Disallowed,
+            )),
+            min: 0,
+            max: None,
+        }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.quote.clone(),

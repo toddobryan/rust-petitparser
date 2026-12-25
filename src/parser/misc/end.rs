@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -21,6 +21,10 @@ pub struct EndOfInputParser {
 }
 
 impl ParserNode for EndOfInputParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }

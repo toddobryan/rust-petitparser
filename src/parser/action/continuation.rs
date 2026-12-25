@@ -1,4 +1,4 @@
-use crate::core::node::{NeverEq, NodeKind, ParserNode};
+use crate::core::node::{NeverEq, NodeKind, NodeShape, ParserNode};
 use crate::prelude::{Context, ParseResult, Parser};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -56,6 +56,10 @@ impl<T: 'static, T2, H> ParserNode for ContinuationParser<T, T2, H> {
 
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Continuation(NeverEq)
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 }
 

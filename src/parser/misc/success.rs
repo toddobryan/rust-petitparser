@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NeverEq, NodeKind, ParserNode};
+use crate::core::node::{NeverEq, NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -29,6 +29,10 @@ where
 }
 
 impl<T: Clone + Debug> ParserNode for SuccessParser<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: true }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::core::result::Success;
@@ -84,6 +84,10 @@ macro_rules! impl_seq {
         where
             $($value: Debug + 'static,)+
         {
+            fn shape(&self) -> NodeShape {
+                NodeShape::Seq(vec![$(NodeShape::Child(self.$field.clone())),+])
+            }
+
             fn children(&self) -> Vec<Rc<dyn ParserNode>> {
                 vec![$(self.$field.clone()),+]
             }
@@ -190,6 +194,15 @@ impl<T> Clone for SequenceParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for SequenceParser<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Seq(
+            self.parsers
+                .iter()
+                .map(|parser| NodeShape::Child(parser.clone()))
+                .collect(),
+        )
+    }
+
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::Seq
     }

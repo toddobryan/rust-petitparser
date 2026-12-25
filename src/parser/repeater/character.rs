@@ -1,4 +1,4 @@
-use crate::core::quote::quoted_char;
+use crate::core::{node::NodeShape, quote::quoted_char};
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -49,6 +49,12 @@ impl Debug for CharacterRepeatingParser {
 }
 
 impl ParserNode for CharacterRepeatingParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf {
+            nullable: self.min == 0,
+        }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }

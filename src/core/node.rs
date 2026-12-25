@@ -14,6 +14,8 @@ pub type PtrKey = *const ();
 /// `Rc<dyn ParserNode>` (trait upcasting), which is what makes combinator `children()`
 /// impls one-liners under the `Rc`-storage design.
 pub trait ParserNode: Debug {
+    fn shape(&self) -> NodeShape;
+
     fn kind(&self) -> NodeKind<'_>;
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>>;
@@ -50,6 +52,10 @@ pub trait ParserNode: Debug {
 }
 
 impl<P: ParserNode + ?Sized> ParserNode for Rc<P> {
+    fn shape(&self) -> NodeShape {
+        (**self).shape()
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         (**self).children()
     }
@@ -295,6 +301,62 @@ pub struct NeverEq;
 impl PartialEq for NeverEq {
     fn eq(&self, _: &Self) -> bool {
         false
+    }
+}
+
+#[derive(Debug)]
+pub enum NodeShape {
+    Leaf {
+        nullable: bool,
+    },
+    Child(Rc<dyn ParserNode>),
+    Seq(Vec<NodeShape>),
+    Choice(Vec<NodeShape>),
+    Repeat {
+        body: Box<NodeShape>,
+        separator: Option<(Box<NodeShape>, Trailing)>,
+        min: usize,
+        max: Option<usize>,
+    },
+    Lookahead(Box<NodeShape>),
+}
+
+impl NodeShape {
+    pub(crate) fn repeat(body_shape: NodeShape, min: usize, max: Option<usize>) -> Self {
+        NodeShape::Repeat {
+            body: Box::new(body_shape),
+            separator: None,
+            min,
+            max,
+        }
+    }
+
+    /// The parsers in this shape from left to right, a `Repeat`'s body before its separator.
+    pub(crate) fn children(&self) -> Vec<Rc<dyn ParserNode>> {
+        let mut children = Vec::new();
+        self.collect_children(&mut children);
+        children
+    }
+
+    fn collect_children(&self, children: &mut Vec<Rc<dyn ParserNode>>) {
+        match self {
+            NodeShape::Leaf { .. } => (),
+            NodeShape::Child(child) => children.push(child.clone()),
+            NodeShape::Seq(parts) | NodeShape::Choice(parts) => {
+                for part in parts {
+                    part.collect_children(children);
+                }
+            }
+            NodeShape::Repeat {
+                body, separator, ..
+            } => {
+                body.collect_children(children);
+                if let Some((separator, _)) = separator {
+                    separator.collect_children(children);
+                }
+            }
+            NodeShape::Lookahead(body) => body.collect_children(children),
+        }
     }
 }
 

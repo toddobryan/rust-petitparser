@@ -1,5 +1,6 @@
 use regex::{Captures, Match, Regex};
 
+use crate::core::node::NodeShape;
 use crate::core::quote::quoted;
 use crate::core::{
     context::{Context, HasContext},
@@ -44,6 +45,10 @@ impl RegexParser {
 }
 
 impl ParserNode for RegexParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }

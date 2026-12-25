@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::{NodeKind, ParserNode},
+    node::{NodeKind, NodeShape, ParserNode},
     parser::Parser,
     result::ParseResult,
 };
@@ -18,6 +18,13 @@ pub struct GreedyRepeatingParser<T, L> {
 }
 
 impl<T: Debug + 'static, L: Debug + 'static> ParserNode for GreedyRepeatingParser<T, L> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Seq(vec![
+            NodeShape::repeat(NodeShape::Child(self.delegate.clone()), self.min, self.max),
+            NodeShape::Lookahead(Box::new(NodeShape::Child(self.limit.clone()))),
+        ])
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -118,6 +118,18 @@ pub struct SeparatedListRepeatingParser<T, Sep> {
 }
 
 impl<T: Debug + 'static, Sep: Debug + 'static> ParserNode for SeparatedListRepeatingParser<T, Sep> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Repeat {
+            body: Box::new(NodeShape::Child(self.delegate.clone())),
+            separator: Some((
+                Box::new(NodeShape::Child(self.separator.clone())),
+                self.trailing,
+            )),
+            min: self.min,
+            max: self.max,
+        }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.separator.clone()]
     }

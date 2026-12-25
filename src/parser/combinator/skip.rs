@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -16,6 +16,14 @@ pub struct SkipParser<Aft, Bef, T> {
 impl<Aft: Debug + 'static, Bef: Debug + 'static, T: Debug + 'static> ParserNode
     for SkipParser<Aft, Bef, T>
 {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Seq(vec![
+            NodeShape::Child(self.before.clone()),
+            NodeShape::Child(self.delegate.clone()),
+            NodeShape::Child(self.after.clone()),
+        ])
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.before.clone(),

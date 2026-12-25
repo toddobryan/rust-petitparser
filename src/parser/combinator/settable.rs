@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -36,6 +36,10 @@ impl<T> Clone for UndefinedParser<T> {
 }
 
 impl<T> ParserNode for UndefinedParser<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
@@ -152,6 +156,10 @@ impl<T> Clone for SettableParser<T> {
 }
 
 impl<T: 'static> ParserNode for SettableParser<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.borrow().clone())
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.borrow().clone()]
     }
@@ -204,6 +212,16 @@ impl<T> Clone for SettableParserRef<T> {
 }
 
 impl<T: 'static> ParserNode for SettableParserRef<T> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(
+            self.delegate
+                .upgrade()
+                .expect("SettableParser owner dropped")
+                .borrow()
+                .clone(),
+        )
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.delegate

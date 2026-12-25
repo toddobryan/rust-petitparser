@@ -1,7 +1,7 @@
 use crate::{
     core::{
         context::Context,
-        node::{NodeKind, ParserNode},
+        node::{NodeKind, NodeShape, ParserNode},
         parser::Parser,
         result::{Failure, ParseResult},
     },
@@ -70,5 +70,9 @@ impl<T: Debug + 'static> ParserNode for HookedParser<T> {
 
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 }

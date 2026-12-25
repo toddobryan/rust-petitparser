@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{NodeKind, ParserNode};
+use crate::core::node::{NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -15,6 +15,10 @@ pub struct LabeledParser<T> {
 impl<T: Clone + Debug + 'static> ParserNode for LabeledParser<T> {
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 
     fn kind(&self) -> NodeKind<'_> {

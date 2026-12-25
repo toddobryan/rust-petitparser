@@ -1,5 +1,5 @@
 use crate::core::context::Context;
-use crate::core::node::{NeverEq, NodeKind, ParserNode};
+use crate::core::node::{NeverEq, NodeKind, NodeShape, ParserNode};
 use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
@@ -14,6 +14,10 @@ pub struct ConstantParser<T, V> {
 }
 
 impl<T: Debug + 'static, V: Debug + 'static> ParserNode for ConstantParser<T, V> {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }

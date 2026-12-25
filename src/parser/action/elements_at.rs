@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::{
     core::{
         context::Context,
-        node::{NodeKind, ParserNode},
+        node::{NodeKind, NodeShape, ParserNode},
         parser::Parser,
         result::{ParseResult, Success},
     },
@@ -28,6 +28,10 @@ impl<I: Debug + 'static, T: Debug> ParserNode for ElementsAtParser<I, T> {
         NodeKind::ElementsAt {
             indexes: &self.indexes,
         }
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 }
 

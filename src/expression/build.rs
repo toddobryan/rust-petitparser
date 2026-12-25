@@ -7,7 +7,7 @@ use rust_petitparser_macros::seq;
 use crate::{
     core::{
         context::Context,
-        node::{NodeKind, ParserNode},
+        node::{NodeKind, NodeShape, ParserNode},
         parser::Parser,
         result::ParseResult,
     },
@@ -116,6 +116,10 @@ pub struct ExpressionParser<T> {
 }
 
 impl<T: Debug + 'static> ParserNode for ExpressionParser<T> {
+    fn shape(&self) -> NodeShape {
+        self.loopback.shape()
+    }
+
     fn kind(&self) -> NodeKind<'_> {
         self.loopback.kind()
     }

@@ -1,5 +1,5 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{KeyedFn, NodeKind, ParserNode, keyed_fn};
+use crate::core::node::{KeyedFn, NodeKind, NodeShape, ParserNode, keyed_fn};
 use crate::core::parser::Parser;
 use crate::core::quote::{quoted, quoted_char};
 use crate::core::result::ParseResult;
@@ -192,6 +192,10 @@ impl CharParser {
 }
 
 impl ParserNode for CharParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
@@ -279,6 +283,10 @@ impl Debug for PredicateCharParser {
 }
 
 impl ParserNode for PredicateCharParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf { nullable: false }
+    }
+
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }

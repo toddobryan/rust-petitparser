@@ -1,5 +1,6 @@
 use std::{iter::zip, rc::Rc};
 
+use crate::core::node::NodeShape;
 use crate::core::quote::quoted;
 use crate::reflection::transform::Rebuilder;
 use crate::{
@@ -45,6 +46,12 @@ impl StringParser {
 }
 
 impl ParserNode for StringParser {
+    fn shape(&self) -> NodeShape {
+        NodeShape::Leaf {
+            nullable: self.literal.is_empty(),
+        }
+    }
+
     fn kind(&self) -> NodeKind<'_> {
         NodeKind::String {
             literal: &self.literal,

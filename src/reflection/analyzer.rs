@@ -40,6 +40,18 @@ impl Analyzer {
         let mut by_ptr: HashMap<PtrKey, Rc<dyn ParserNode>> = HashMap::new();
 
         while let Some(current) = stack.pop() {
+            // Temporary, until `children()` is computed from `shape()`.
+            debug_assert_eq!(
+                current
+                    .shape()
+                    .children()
+                    .iter()
+                    .map(ptr)
+                    .collect::<Vec<_>>(),
+                current.children().iter().map(ptr).collect::<Vec<_>>(),
+                "shape() and children() disagree for {:?}",
+                current.kind()
+            );
             parsers.push(current.clone());
             by_ptr.insert(ptr(&current), current.clone());
             for child in current.children().into_iter().rev() {

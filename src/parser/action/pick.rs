@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::core::{
     context::Context,
-    node::{NodeKind, ParserNode},
+    node::{NodeKind, NodeShape, ParserNode},
     parser::Parser,
     result::{ParseResult, Success},
 };
@@ -20,6 +20,10 @@ pub struct PickParser<I, T> {
 impl<I: Debug + 'static, T: Debug> ParserNode for PickParser<I, T> {
     fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
+    }
+
+    fn shape(&self) -> NodeShape {
+        NodeShape::Child(self.delegate.clone())
     }
 
     fn kind(&self) -> NodeKind<'_> {
