@@ -13,11 +13,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     dart's `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets,
     found as strongly connected components with Tarjan's algorithm, so overlapping cycles share one
     set), `follow_set.rs` (follow
-    sets, built from the first sets), and `utilities.rs` (`is_directly_nullable`,
-    `is_sequence`, `is_repeating`, `nullable_terminals`, `add_all`, and `sequence_steps` and
-    `follow_steps`, which give a parser's steps in order with an `optional` flag each; the first
-    serves first and cycle sets, the second follow sets, listing a part that can repeat more than
-    once). Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
+    sets, built from the first sets), and `utilities.rs` (`is_sequence`, `is_repeating`, `add_all`,
+    and `sequence_steps` and `follow_steps`, which give a parser's steps in order with an `optional`
+    flag each; the first serves cycle sets, the second follow sets, listing a part that can repeat
+    more than once). The first sets come from each parser's `NodeShape` instead, and the other two
+    will (PORTING.md). Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
     `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
     `src/reflection/internal/path.rs`, as in dart's `internal/path.dart`: breadth-first for the two

@@ -3,14 +3,13 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    iter,
     rc::Rc,
 };
 
 use crate::{
     core::node::{NodeKind, ParserNode},
     parser::repeater::separated::Trailing,
-    reflection::analyzer::{PtrKey, ptr},
+    reflection::analyzer::PtrKey,
 };
 
 /// One step of a parser that runs its children in order (see [`sequence_steps`] and
@@ -151,25 +150,6 @@ fn each_child_once(parser: &Rc<dyn ParserNode>) -> Vec<SequenceStep> {
     children.into_iter().map(SequenceStep::required).collect()
 }
 
-/// A parser that matches the empty input on its own — the leaf/repeater cases the analyzer's
-/// first-set seeding needs (dart's `isNullable`). Replaces the old
-/// `ParserNode::is_directly_nullable` flag; classified straight off `kind()`.
-pub(crate) fn is_directly_nullable(p: &Rc<dyn ParserNode>) -> bool {
-    matches!(
-        p.kind(),
-        NodeKind::Position
-            | NodeKind::Epsilon(_)
-            | NodeKind::Success(_)
-            | NodeKind::PossessiveRepeating { min: 0, .. }
-            | NodeKind::GreedyRepeating { min: 0, .. }
-            | NodeKind::LazyRepeating { min: 0, .. }
-            | NodeKind::SeparatedListRepeating { min: 0, .. }
-            | NodeKind::CharacterRepeating { min: 0, .. }
-            | NodeKind::String { literal: "", .. }
-            | NodeKind::Optional { .. }
-    )
-}
-
 /// A parser that runs each of its `children()` exactly once, in order: our stand-in for dart's
 /// `SequentialParser` marker. `Trim` and the separated repeater carry that marker in dart but are
 /// left out here, because some of their children can run zero times or repeat; [`sequence_steps`]
@@ -189,22 +169,6 @@ pub(crate) fn is_repeating(parser: &Rc<dyn ParserNode>) -> bool {
             | NodeKind::LazyRepeating { .. }
             | NodeKind::SeparatedListRepeating { .. }
     )
-}
-
-/// The first-set members that match the empty input: every directly nullable leaf in `parsers`, plus
-/// `sentinel`. Dart filters members with `isNullable`, which drops `epsilon()` leaves as well as the
-/// sentinel. Our sets hold pointers, which have no `kind()` to ask, so collect those pointers once up
-/// front.
-pub(crate) fn nullable_terminals(
-    parsers: &[Rc<dyn ParserNode>],
-    sentinel: &Rc<dyn ParserNode>,
-) -> HashSet<PtrKey> {
-    parsers
-        .iter()
-        .filter(|p| p.children().is_empty() && is_directly_nullable(p))
-        .map(ptr)
-        .chain(iter::once(ptr(sentinel)))
-        .collect()
 }
 
 /// Adds `elements` to the set of `target` in `sets`, returning whether it grew (dart's `addAll`).

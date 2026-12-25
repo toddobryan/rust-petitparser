@@ -361,7 +361,6 @@ impl NodeShape {
 
     /// This shape with every separated `Repeat` written out, `d` separated by `s` as `d (s d)*`, so
     /// the analyzer sees only `Repeat`s without a separator.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the analyzer will use it"))]
     pub(crate) fn unrolled(self) -> Self {
         let all = |parts: Vec<Self>| parts.into_iter().map(Self::unrolled).collect();
         match self {

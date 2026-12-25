@@ -9,7 +9,7 @@ use crate::{
     core::node::ParserNode,
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::{SequenceStep, add_all, follow_steps, nullable_terminals},
+        utilities::{SequenceStep, add_all, follow_steps},
     },
 };
 
@@ -20,6 +20,7 @@ pub(crate) fn compute_follow_sets(
     root: &Rc<dyn ParserNode>,
     parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
+    nullable_parsers: &HashSet<PtrKey>,
     sentinel: &Rc<dyn ParserNode>,
 ) -> HashMap<PtrKey, HashSet<PtrKey>> {
     let mut follow_sets: HashMap<PtrKey, HashSet<PtrKey>> = HashMap::new();
@@ -30,11 +31,10 @@ pub(crate) fn compute_follow_sets(
         }
         follow_sets.insert(ptr(p), p_follow_set);
     }
-    let nullable = nullable_terminals(parsers, sentinel);
     loop {
         let mut changed: bool = false;
         for p in parsers {
-            changed |= expand_follow_set(p, &mut follow_sets, first_sets, &nullable);
+            changed |= expand_follow_set(p, &mut follow_sets, first_sets, nullable_parsers);
         }
         if !changed {
             break;

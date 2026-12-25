@@ -71,8 +71,11 @@ Replace this section at the end of each session.
     - [x] Add `NodeShape` and `shape()` to every parser and the `#[grammar]` macro. An assertion in
       `Analyzer::new` checked that it listed the same parsers as the handwritten `children()`.
     - [x] Make `children()` a provided method, and delete the handwritten ones and the assertion
-    - [ ] Compute first sets, cycle children and follow sets from it; delete `sequence_steps`,
-      `follow_steps`, `SequenceStep` and `is_directly_nullable`
+    - [x] Compute first sets from it, and delete `is_directly_nullable` and `nullable_terminals`. An
+      assertion in `Analyzer::new` checked them against the old ones. They differ only for a
+      separated list whose element is nullable but which needs a separator, which isn't nullable.
+    - [ ] Compute cycle children from it, and delete `sequence_steps`
+    - [ ] Compute follow sets from it, and delete `follow_steps` and `SequenceStep`
     - [ ] Make `And` and `Not` a `Lookahead`. `char('a').and().star()` panics when it matches, and
       `rule = !x rule` recurses forever, and no lint reports either one, because the analyzer
       thinks a lookahead consumes what its delegate does.

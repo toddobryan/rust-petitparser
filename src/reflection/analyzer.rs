@@ -1,10 +1,11 @@
 use std::{
     collections::{HashMap, HashSet},
+    iter,
     rc::Rc,
 };
 
 use crate::{
-    core::node::ParserNode,
+    core::node::{NodeShape, ParserNode},
     parser::misc::epsilon::epsilon,
     reflection::{
         always_succeeds::compute_always_succeeds,
@@ -52,9 +53,25 @@ impl Analyzer {
         let sentinel: Rc<dyn ParserNode> = Rc::new(epsilon());
         by_ptr.insert(ptr(&sentinel), sentinel.clone());
 
-        let first_sets = compute_first_sets(&parsers, &sentinel);
+        let shapes: HashMap<PtrKey, NodeShape> = parsers
+            .iter()
+            .map(|p| (ptr(p), p.shape().unrolled()))
+            .collect();
+
+        // The first-set members that match the empty input: the nullable leaves, such as `epsilon()`,
+        // and the sentinel. A sequence leaves them out of its first set, since what it can start with
+        // is whatever comes after them.
+        let nullable_parsers: HashSet<PtrKey> = shapes
+            .keys()
+            .filter(|k| matches!(shapes[k], NodeShape::Leaf { nullable: true }))
+            .copied()
+            .chain(iter::once(ptr(&sentinel)))
+            .collect();
+
+        let first_sets = compute_first_sets(&shapes, &parsers, &nullable_parsers, &sentinel);
         let cycle_sets = compute_cycle_sets(&parsers, &first_sets, ptr(&sentinel));
-        let follow_sets = compute_follow_sets(&root, &parsers, &first_sets, &sentinel);
+        let follow_sets =
+            compute_follow_sets(&root, &parsers, &first_sets, &nullable_parsers, &sentinel);
         let always_succeeds = compute_always_succeeds(&parsers);
 
         Analyzer {

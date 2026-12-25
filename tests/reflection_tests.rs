@@ -433,6 +433,28 @@ fn first_set_separated_nullable_element() {
 }
 
 #[gtest]
+fn first_set_separated_nullable_element_with_required_separator() {
+    // Not in dart, which calls both of these nullable: the element can match empty, but two elements
+    // need a separator between them, and a required trailing one is needed even after a single
+    // element. (`plus_sep` with a required trailing separator wouldn't do here: with this element it
+    // takes every separator for itself and always fails.)
+    let two: Rc<dyn ParserNode> = Rc::new(char('a').opt().times_with_sep(
+        2,
+        char(','),
+        Trailing::Disallowed,
+    ));
+    let trailing: Rc<dyn ParserNode> = Rc::new(char('a').opt().times_with_sep(
+        1,
+        char(','),
+        Trailing::Required,
+    ));
+    for parser in [two, trailing] {
+        let analyzer = Analyzer::new(parser.clone());
+        assert_that!(first(&analyzer, &parser), eq(&labels(&["a", ","])));
+    }
+}
+
+#[gtest]
 fn first_set_limited_repeater() {
     // dart's 'limited repeating', plus the greedy repeaters. The delegate has to run at least once
     // in a plus, so its limit can't come first.
