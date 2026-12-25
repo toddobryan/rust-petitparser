@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -13,8 +13,8 @@ pub struct PossessiveRepeatingParser<T> {
     pub max: Option<usize>,
 }
 
-impl<T: Debug + 'static> HasChildren for PossessiveRepeatingParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for PossessiveRepeatingParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

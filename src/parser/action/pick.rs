@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::core::{
     context::Context,
     kind::ParserKind,
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::{ParseResult, Success},
 };
 use crate::reflection::transform::Rebuilder;
@@ -17,8 +17,8 @@ pub struct PickParser<I, T> {
     pub item_type: PhantomData<T>,
 }
 
-impl<I: Debug + 'static, T: Debug> HasChildren for PickParser<I, T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<I: Debug + 'static, T: Debug> ParserNode for PickParser<I, T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

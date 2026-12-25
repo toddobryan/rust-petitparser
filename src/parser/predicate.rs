@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -48,8 +48,8 @@ impl PredicateParser {
     }
 }
 
-impl HasChildren for PredicateParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for PredicateParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

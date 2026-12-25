@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::{KeyedFn, ParserKind};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -26,8 +26,8 @@ impl<P2, T, T2> Clone for FlatMapParser<P2, T, T2> {
     }
 }
 
-impl<P2: Debug, T: Debug + 'static, T2: Debug> HasChildren for FlatMapParser<P2, T, T2> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<P2: Debug, T: Debug + 'static, T2: Debug> ParserNode for FlatMapParser<P2, T, T2> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

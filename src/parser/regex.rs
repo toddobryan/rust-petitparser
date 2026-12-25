@@ -4,7 +4,7 @@ use crate::core::quote::quoted;
 use crate::core::{
     context::{Context, HasContext},
     kind::ParserKind,
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::{Failure, ParseResult, Success},
 };
 use crate::reflection::transform::Rebuilder;
@@ -43,8 +43,8 @@ impl RegexParser {
     }
 }
 
-impl HasChildren for RegexParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for RegexParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

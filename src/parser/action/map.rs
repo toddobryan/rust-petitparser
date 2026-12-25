@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::{Debug, Formatter};
@@ -29,8 +29,8 @@ impl<T: 'static, F> Debug for MapParser<T, F> {
     }
 }
 
-impl<T: 'static, F> HasChildren for MapParser<T, F> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: 'static, F> ParserNode for MapParser<T, F> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

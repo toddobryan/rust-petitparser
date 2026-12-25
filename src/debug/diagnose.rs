@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::core::context::{Context, HasContext};
 use crate::core::location::TextLocation;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::Failure;
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
@@ -16,11 +16,11 @@ use crate::reflection::transform::{Action, Transformed, transform};
 pub struct DiagnosticFrame {
     /// The innermost traced node that failed there: the original node, the one the handler saw,
     /// so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// Its failure.
     pub failure: Failure,
     /// The traced nodes that were running, outermost first, ending with `node`.
-    pub stack: Vec<Rc<dyn HasChildren>>,
+    pub stack: Vec<Rc<dyn ParserNode>>,
 }
 
 impl DiagnosticFrame {
@@ -63,7 +63,7 @@ struct DiagnoseState {
     /// The running nodes, outermost first, each with the `sequence` when it started. Dart keeps
     /// that in a local across the call; ours is split into `enter` and `exit`, and hooks are
     /// called in nested pairs, so the stack is where it waits.
-    active: RefCell<Vec<(Rc<dyn HasChildren>, usize)>>,
+    active: RefCell<Vec<(Rc<dyn ParserNode>, usize)>>,
     /// The farthest failure so far; dart's -1 is `None`.
     max_position: Cell<Option<usize>>,
     failures: RefCell<Vec<DiagnosticFrame>>,
@@ -81,7 +81,7 @@ impl DiagnoseState {
         self.sequence.set(0);
     }
 
-    fn record(&self, node: &Rc<dyn HasChildren>, failure: &Failure) {
+    fn record(&self, node: &Rc<dyn ParserNode>, failure: &Failure) {
         let stack = self
             .active
             .borrow()
@@ -98,7 +98,7 @@ impl DiagnoseState {
 }
 
 struct DiagnoseHook {
-    node: Rc<dyn HasChildren>,
+    node: Rc<dyn ParserNode>,
     state: Rc<DiagnoseState>,
 }
 
@@ -199,7 +199,7 @@ pub fn diagnose<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> 
 pub fn diagnose_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&DiagnosticFrame) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T> {
     let state = Rc::new(DiagnoseState {
         active: RefCell::new(Vec::new()),

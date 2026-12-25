@@ -13,14 +13,14 @@ fn identifier() -> Rc<dyn Parser<(char, Vec<char>)>> {
     Rc::new(seq2(letter(), word().star()))
 }
 
-fn addr(node: &Rc<dyn HasChildren>) -> *const () {
+fn addr(node: &Rc<dyn ParserNode>) -> *const () {
     node.identity()
 }
 
 /// Traces `root` with `predicate`, and returns the traced parser and the events it will collect.
 fn traced<T: std::fmt::Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> (Transformed<T>, Rc<RefCell<Vec<TraceEvent>>>) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let sink = events.clone();
@@ -34,11 +34,11 @@ fn traced<T: std::fmt::Debug + 'static>(
 
 /// What a test expects of one event: its node, its level, and its result, if any.
 enum Expected<'a> {
-    Enter(&'a Rc<dyn HasChildren>, usize),
+    Enter(&'a Rc<dyn ParserNode>, usize),
     /// The node, the level, the end position, and the value's `{:?}` text.
-    Success(&'a Rc<dyn HasChildren>, usize, usize, &'a str),
+    Success(&'a Rc<dyn ParserNode>, usize, usize, &'a str),
     /// The node, the level, the position, and the message.
-    Failure(&'a Rc<dyn HasChildren>, usize, usize, &'a str),
+    Failure(&'a Rc<dyn ParserNode>, usize, usize, &'a str),
 }
 
 fn check_events(events: &[TraceEvent], expected: &[Expected<'_>]) {
@@ -99,7 +99,7 @@ fn success() {
     let (parser, events) = traced(&root, |_| true);
     assert!(parser.parse("a").is_ok());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let letter = root.children()[0].clone();
     let star = root.children()[1].clone();
     let word = star.children()[0].clone();
@@ -129,7 +129,7 @@ fn labeled() {
     });
     assert!(parser.parse("ab123").is_ok());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let first = root.children()[0].clone();
     let remaining = root.children()[1].clone();
     check_events(
@@ -149,7 +149,7 @@ fn failure() {
     let (parser, events) = traced(&root, |_| true);
     assert!(parser.parse("1").is_err());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let letter = root.children()[0].clone();
     let message = "expected letter, but found `1`";
     check_events(

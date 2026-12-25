@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::cell::RefCell;
@@ -35,8 +35,8 @@ impl<T> Clone for UndefinedParser<T> {
     }
 }
 
-impl<T> HasChildren for UndefinedParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T> ParserNode for UndefinedParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 
@@ -151,8 +151,8 @@ impl<T> Clone for SettableParser<T> {
     }
 }
 
-impl<T: 'static> HasChildren for SettableParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: 'static> ParserNode for SettableParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.borrow().clone()]
     }
 
@@ -203,8 +203,8 @@ impl<T> Clone for SettableParserRef<T> {
     }
 }
 
-impl<T: 'static> HasChildren for SettableParserRef<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: 'static> ParserNode for SettableParserRef<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.delegate
                 .upgrade()

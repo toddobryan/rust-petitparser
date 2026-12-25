@@ -73,9 +73,9 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         .collect();
 
     // `start` is stored as `Rc<SettableParser<T>>`, not a bare `SettableParser<T>` like every
-    // other rule field — it's the only field the struct's own generated `HasChildren::children()`
+    // other rule field — it's the only field the struct's own generated `ParserNode::children()`
     // exposes directly (see below), and that method gets called repeatedly by any graph walker
-    // (e.g. `Analyzer`'s fixed-point loops). `HasChildren::children()` must be pointer-stable
+    // (e.g. `Analyzer`'s fixed-point loops). `ParserNode::children()` must be pointer-stable
     // (the same call must return the same `Rc` identity every time), since walkers key their
     // discovered-node maps off `Rc::as_ptr`. A bare field wrapped fresh on each call
     // (`Rc::new(self.start.clone())`) would allocate a *new* Rc — with a new pointer — on every
@@ -164,8 +164,8 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         // there through every rule reachable via `SettableParserRef`. `self.start.clone()` is a
         // plain `Rc` clone (pointer-stable across calls) now that `start` is stored as
         // `Rc<SettableParser<T>>` — see the comment on `field_decls` above.
-        impl HasChildren for #struct_name {
-            fn children(&self) -> Vec<std::rc::Rc<dyn HasChildren>> {
+        impl ParserNode for #struct_name {
+            fn children(&self) -> Vec<std::rc::Rc<dyn ParserNode>> {
                 vec![self.start.clone()]
             }
 

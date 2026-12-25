@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::{NeverEq, ParserKind};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::any::TypeId;
@@ -13,8 +13,8 @@ pub struct ConstantParser<T, V> {
     pub value: V,
 }
 
-impl<T: Debug + 'static, V: Debug + 'static> HasChildren for ConstantParser<T, V> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static, V: Debug + 'static> ParserNode for ConstantParser<T, V> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

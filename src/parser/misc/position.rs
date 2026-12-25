@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::rc::Rc;
@@ -8,8 +8,8 @@ use std::rc::Rc;
 #[derive(Clone, Debug)]
 pub struct PositionParser;
 
-impl HasChildren for PositionParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for PositionParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

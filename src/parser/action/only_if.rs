@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -66,8 +66,8 @@ where
     }
 }
 
-impl<T: Debug + 'static> HasChildren for OnlyIfParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for OnlyIfParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

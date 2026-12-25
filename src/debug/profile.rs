@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::core::context::Context;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
 use crate::reflection::transform::{Action, Transformed, transform};
@@ -14,7 +14,7 @@ use crate::reflection::transform::{Action, Transformed, transform};
 #[derive(Clone)]
 pub struct ProfileFrame {
     /// The original node, the one the handler saw, so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// How many times the node was called.
     pub count: usize,
     /// How many of those calls succeeded.
@@ -50,7 +50,7 @@ impl Display for ProfileFrame {
 
 /// A node's numbers while parsing. It is also the node's hook.
 struct FrameState {
-    node: Rc<dyn HasChildren>,
+    node: Rc<dyn ParserNode>,
     count: Cell<usize>,
     success_count: Cell<usize>,
     /// How many calls of this node are running, so a recursive one is timed once.
@@ -60,7 +60,7 @@ struct FrameState {
 }
 
 impl FrameState {
-    fn new(node: Rc<dyn HasChildren>) -> Self {
+    fn new(node: Rc<dyn ParserNode>) -> Self {
         FrameState {
             node,
             count: Cell::new(0),
@@ -160,7 +160,7 @@ pub fn profile<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> {
 pub fn profile_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&ProfileFrame) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T> {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let made = frames.clone();

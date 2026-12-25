@@ -22,7 +22,7 @@ Todd decided the three new upstream features (see "New upstream features"); `.th
 The debug tools are done ([debug-tools.md](debug-tools.md)): every parser has `rebuild`,
 `transform` copies a grammar, `Parser<T>` requires `T: Debug`, and `trace`, `progress`, `profile`,
 `backtrack` and `diagnose` report through `Action::Hook`.
-An `Rc` now has its parser's identity (`HasChildren::identity`), so a parser shared through
+An `Rc` now has its parser's identity (`ParserNode::identity`), so a parser shared through
 `seq3(.., p.clone(), ..)` is one node, `find_all_paths` is a lazy iterator, and `flat_map` takes
 closures. `Indent` and the list sequence (`SequenceParser`) are done.
 **The 7.3.0 port is finished**: Todd dropped streaming (see "Not in this plan"). `ChoiceParser::new`
@@ -240,7 +240,7 @@ several.
        tail again. So the tail embeds `.borrow()`, and something outside the cycle must own the
        placeholders, or they are dropped when `build` returns, as `loopback` once was. Decided
        (2026-12-20): `build` returns an `ExpressionParser<T>` that holds `loopback` and the placeholders and delegates
-       `Parser` and `HasChildren` to `loopback`. Callers still see `impl Parser<T>`.
+       `Parser` and `ParserNode` to `loopback`. Callers still see `impl Parser<T>`.
      - Build the operator choice once and share it between the terms and the tail. Write the folds
        once each as named functions, with the tail as an `Option`, which is `e7c4113`.
   3. Done: **Move the build code into `src/expression/build.rs`**, a private module like upstream's
@@ -288,7 +288,7 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
     (`src/reflection/internal/path.rs:11-28`) into a struct that holds its stack, and implement
     `Iterator<Item = ParserPath>` for it:
     - `path: ParserPath`, the path so far, exactly as the recursive version pushes and pops it;
-    - `frames: Vec<(Vec<Rc<dyn HasChildren>>, usize)>`, one per node on `path` whose children
+    - `frames: Vec<(Vec<Rc<dyn ParserNode>>, usize)>`, one per node on `path` whose children
       are being tried: that node's `children()`, called once and kept, and the index of the next
       child to try. This is what the recursion keeps in its local `children` and loop variable;
     - `fresh: bool`, whether `path`'s last node has yet to be checked against the predicate;
@@ -323,19 +323,19 @@ These are not upstream bugs. The open ones come first; the rest were reproduced,
   - Found on 2026-12-21 while porting `backtrack`. Fixed on 2026-12-22 as the hints below say: the
     analyzer now sees `seq2(a.clone(), a.clone())` as 2 nodes, `backtrack` reports a parser shared
     through `seq3`, and `DuplicateParser` no longer reports the wrappers of one parser. Tested by
-    `an_rc_has_its_parsers_identity` (`has_children_tests.rs`),
+    `an_rc_has_its_parsers_identity` (`parser_node_tests.rs`),
     `wrappers_of_one_parser_become_one_node` (`transform_tests.rs`),
     `analyzer_takes_the_callers_rc_for_a_wrapped_parser` (`reflection_tests.rs`),
     `duplicate_parser_ignores_a_shared_rc` (`linter_tests.rs`) and
     `sharing_through_seq3_shares_the_frame` (`backtrack_tests.rs`).
-  - **Hints (2026-12-22).** Add a provided method to `HasChildren` (`src/core/parser.rs:42`):
+  - **Hints (2026-12-22).** Add a provided method to `ParserNode` (`src/core/parser.rs:42`):
     `fn identity(&self) -> PtrKey`, the address of `self` as a thin pointer. `Self` is `?Sized`
     in a trait, so cast with `(self as *const Self).cast()` (or `as *const ()`): dropping a fat
     pointer's metadata is always allowed. `PtrKey` is in `crate::core::kind`.
   - The `Rc<P>` blanket impl (`parser.rs:80-88`) overrides it with `(**self).identity()`. **This
     override is the whole fix, and the easy one to forget**: without it every `Rc` falls back to
     the default, which is the `Rc`'s own address, and nothing changes. It's the same trap as the
-    old `is_*` flags (CLAUDE.md, "Blanket `impl HasChildren for Rc<P>` only delegated
+    old `is_*` flags (CLAUDE.md, "Blanket `impl ParserNode for Rc<P>` only delegated
     `children()`"). It recurses, so `Rc<Rc<Rc<P>>>` reaches `P` too.
   - Only `Rc<P>` forwards. A parser is transparent, and may forward, only if it passes *both*
     `kind()` and `children()` through. `Transformed` and the `#[grammar]` struct list their root

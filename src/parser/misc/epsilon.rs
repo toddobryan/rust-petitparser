@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::{NeverEq, ParserKind};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -11,8 +11,8 @@ pub struct EpsilonParser<T: Clone + Debug> {
     pub result: T,
 }
 
-impl<T: Clone + Debug> HasChildren for EpsilonParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Clone + Debug> ParserNode for EpsilonParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

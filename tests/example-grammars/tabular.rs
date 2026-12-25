@@ -11,8 +11,8 @@ pub struct TabularDefinition {
     newline: Rc<dyn Parser<String>>,
 }
 
-impl HasChildren for TabularDefinition {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for TabularDefinition {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.quote.clone(),
             self.escape.clone(),

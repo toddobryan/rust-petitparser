@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::core::{
     context::{Context, HasContext},
     kind::{NeverEq, ParserKind},
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::ParseResult,
 };
 use crate::reflection::transform::Rebuilder;
@@ -41,12 +41,12 @@ impl<T: Debug + 'static> Parser<Option<T>> for OptionalParser<T> {
     }
 }
 
-impl<T: Debug + 'static> HasChildren for OptionalParser<T> {
+impl<T: Debug + 'static> ParserNode for OptionalParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Optional { otherwise: None }
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 }
@@ -81,14 +81,14 @@ impl<T: Clone + Debug + 'static> Parser<T> for OptionalWithParser<T> {
     }
 }
 
-impl<T: Debug + 'static> HasChildren for OptionalWithParser<T> {
+impl<T: Debug + 'static> ParserNode for OptionalWithParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Optional {
             otherwise: Some(NeverEq),
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 }

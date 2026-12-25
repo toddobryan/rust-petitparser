@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::core::{
     context::{Context, HasContext},
     kind::ParserKind,
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::ParseResult,
 };
 use crate::reflection::transform::Rebuilder;
@@ -17,8 +17,8 @@ pub struct GreedyRepeatingParser<T, L> {
     pub max: Option<usize>,
 }
 
-impl<T: Debug + 'static, L: Debug + 'static> HasChildren for GreedyRepeatingParser<T, L> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static, L: Debug + 'static> ParserNode for GreedyRepeatingParser<T, L> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }
 

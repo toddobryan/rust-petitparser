@@ -6,7 +6,7 @@ use rust_petitparser::prelude::*;
 use std::rc::Rc;
 
 /// The linter's warnings and errors. Dart's `linter` ignores rules of type info by default.
-fn lint(parser: Rc<dyn HasChildren>) -> Vec<String> {
+fn lint(parser: Rc<dyn ParserNode>) -> Vec<String> {
     linter(parser, ALL_LINTER_RULES)
         .into_iter()
         .filter(|issue| issue.severity != LinterType::Info)

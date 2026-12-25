@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::core::{
     context::{Context, HasContext},
     kind::ParserKind,
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
 };
 use crate::reflection::transform::Rebuilder;
 
@@ -15,10 +15,10 @@ pub struct TrimmingParser<T, Bef, Aft> {
     pub after: Rc<dyn Parser<Aft>>,
 }
 
-impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> HasChildren
+impl<T: Debug + 'static, Bef: Debug + 'static, Aft: Debug + 'static> ParserNode
     for TrimmingParser<T, Bef, Aft>
 {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.before.clone(),
             self.delegate.clone(),

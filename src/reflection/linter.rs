@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::{core::parser::HasChildren, reflection::analyzer::Analyzer};
+use crate::{core::parser::ParserNode, reflection::analyzer::Analyzer};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LinterType {
@@ -14,17 +14,17 @@ pub struct LinterIssue {
     pub title: String,
     pub severity: LinterType,
     pub description: String,
-    // the offending parser — Rc<dyn HasChildren> so it's type-erased
-    pub parser: Rc<dyn HasChildren>,
+    // the offending parser — Rc<dyn ParserNode> so it's type-erased
+    pub parser: Rc<dyn ParserNode>,
 }
 
 pub trait LinterRule {
     fn severity(&self) -> LinterType;
     fn title(&self) -> &str;
-    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn HasChildren>, issues: &mut Vec<LinterIssue>);
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>);
 }
 
-pub fn linter(root: Rc<dyn HasChildren>, rules: &[&dyn LinterRule]) -> Vec<LinterIssue> {
+pub fn linter(root: Rc<dyn ParserNode>, rules: &[&dyn LinterRule]) -> Vec<LinterIssue> {
     let analyzer = Analyzer::new(root);
     let mut issues = Vec::new();
     for parser in &analyzer.parsers {

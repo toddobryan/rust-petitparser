@@ -32,7 +32,7 @@ fn hash_of<T: Hash>(value: &T) -> u64 {
 }
 
 /// Titles of all linter issues except "Duplicate parser", which Dart's test leaves out too.
-fn lint(parser: Rc<dyn HasChildren>) -> Vec<String> {
+fn lint(parser: Rc<dyn ParserNode>) -> Vec<String> {
     linter(parser, ALL_LINTER_RULES)
         .into_iter()
         .map(|issue| issue.title)

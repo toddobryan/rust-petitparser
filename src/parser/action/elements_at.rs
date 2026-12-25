@@ -6,7 +6,7 @@ use crate::{
     core::{
         context::Context,
         kind::ParserKind,
-        parser::{HasChildren, Parser},
+        parser::{Parser, ParserNode},
         result::{ParseResult, Success},
     },
     reflection::transform::Rebuilder,
@@ -19,8 +19,8 @@ pub struct ElementsAtParser<I, T> {
     pub item_type: PhantomData<T>,
 }
 
-impl<I: Debug + 'static, T: Debug> HasChildren for ElementsAtParser<I, T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<I: Debug + 'static, T: Debug> ParserNode for ElementsAtParser<I, T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

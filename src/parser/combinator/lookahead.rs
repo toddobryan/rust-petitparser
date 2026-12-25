@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::prelude::HasContext;
 use crate::reflection::transform::Rebuilder;
@@ -12,8 +12,8 @@ pub struct AndParser<T> {
     pub delegate: Rc<dyn Parser<T>>,
 }
 
-impl<T: Debug + 'static> HasChildren for AndParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for AndParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 
@@ -56,8 +56,8 @@ pub struct NotParser<T> {
     pub message: String,
 }
 
-impl<T: Debug + 'static> HasChildren for NotParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for NotParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

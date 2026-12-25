@@ -14,14 +14,14 @@ fn identifier() -> Rc<dyn Parser<(char, Vec<char>)>> {
     Rc::new(seq2(letter(), word().star()))
 }
 
-fn addr(node: &Rc<dyn HasChildren>) -> *const () {
+fn addr(node: &Rc<dyn ParserNode>) -> *const () {
     node.identity()
 }
 
 /// Reports `root`'s progress with `predicate`, and returns the parser and the frames it will collect.
 fn with_progress<T: std::fmt::Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> (Transformed<T>, Rc<RefCell<Vec<ProgressFrame>>>) {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let sink = frames.clone();
@@ -35,7 +35,7 @@ fn with_progress<T: std::fmt::Debug + 'static>(
 
 /// Checks each frame's node, by pointer, and its position, and that its line starts with one `*`
 /// more than the position.
-fn check_frames(frames: &[ProgressFrame], expected: &[(&Rc<dyn HasChildren>, usize)]) {
+fn check_frames(frames: &[ProgressFrame], expected: &[(&Rc<dyn ParserNode>, usize)]) {
     let lines: Vec<String> = frames.iter().map(|f| f.to_string()).collect();
     assert_eq!(frames.len(), expected.len(), "{}", lines.join("\n"));
     for (i, (frame, (node, position))) in frames.iter().zip(expected).enumerate() {
@@ -52,7 +52,7 @@ fn success() {
     let (parser, frames) = with_progress(&root, |_| true);
     assert!(parser.parse("ab123").is_ok());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let letter = root.children()[0].clone();
     let star = root.children()[1].clone();
     let word = star.children()[0].clone();
@@ -82,7 +82,7 @@ fn labeled() {
     });
     assert!(parser.parse("ab123").is_ok());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let first = root.children()[0].clone();
     let remaining = root.children()[1].clone();
     let frames = frames.borrow();
@@ -97,7 +97,7 @@ fn failure() {
     let (parser, frames) = with_progress(&root, |_| true);
     assert!(parser.parse("1").is_err());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let letter = root.children()[0].clone();
     check_frames(&frames.borrow(), &[(&root, 0), (&letter, 0)]);
 }

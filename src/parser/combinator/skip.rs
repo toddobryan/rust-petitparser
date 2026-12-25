@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -13,10 +13,10 @@ pub struct SkipParser<Aft, Bef, T> {
     pub after: Rc<dyn Parser<Aft>>,
 }
 
-impl<Aft: Debug + 'static, Bef: Debug + 'static, T: Debug + 'static> HasChildren
+impl<Aft: Debug + 'static, Bef: Debug + 'static, T: Debug + 'static> ParserNode
     for SkipParser<Aft, Bef, T>
 {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![
             self.before.clone(),
             self.delegate.clone(),

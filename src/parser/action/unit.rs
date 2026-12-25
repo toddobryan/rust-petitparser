@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::core::{
     context::Context,
     kind::ParserKind,
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::{ParseResult, Success},
 };
 use crate::reflection::transform::Rebuilder;
@@ -18,12 +18,12 @@ pub struct UnitParser<T> {
     pub delegate: Rc<dyn Parser<T>>,
 }
 
-impl<T: Debug + 'static> HasChildren for UnitParser<T> {
+impl<T: Debug + 'static> ParserNode for UnitParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Unit
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 }

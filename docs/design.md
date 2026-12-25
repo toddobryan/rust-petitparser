@@ -14,7 +14,7 @@ units — scale-invariant, since the cost is one vtable hop + lost inlining *per
 call count scales with input), and **~0% on AST-building grammars** (Smalltalk: statistically flat).
 Build (grammar construction) time is 2–3× (every layer heap-allocs an `Rc`) but in absolute µs,
 amortized over all parses → irrelevant. Chosen knowingly: the win is dramatically simpler code,
-smaller combinator types, faster compiles, and a near-free `HasChildren`. NOTE: the catastrophic
+smaller combinator types, faster compiles, and a near-free `ParserNode`. NOTE: the catastrophic
 exponential backtracking some grammars exhibit (e.g. the Dart grammar on real-world input) is an
 *orthogonal* no-memoization (non-packrat) property — `ref0`-style object sharing (our
 `SettableParser`/`#[grammar]`) avoids combinatorial explosion at graph *construction*, not at
@@ -27,7 +27,7 @@ builds an AST and takes 40/160/320 ms, so don't compare across that change.
 ## The abandoned alternative
 
 **Abandoned alternative (was branch `rc-everywhere`, commit `e3f3aaf`, since deleted).** The other
-way to get `HasChildren` was to keep monomorphized generic storage and widen ~390 call sites with
+way to get `ParserNode` was to keep monomorphized generic storage and widen ~390 call sites with
 `Clone + 'static` bounds (so `children()` could `Rc::new(self.delegate.clone())`). Zero runtime
 cost but pervasive bound noise. Benchmarked the `Rc` approach against it, chose `Rc` for the
 simpler code, and deleted both the `rc-everywhere` and `rc-storage` work branches once `rc-storage`

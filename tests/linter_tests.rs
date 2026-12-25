@@ -17,7 +17,7 @@ use std::rc::Rc;
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-fn assert_no_issues(root: Rc<dyn HasChildren>, rules: &[&dyn LinterRule]) {
+fn assert_no_issues(root: Rc<dyn ParserNode>, rules: &[&dyn LinterRule]) {
     let issues = linter(root, rules);
     assert!(
         issues.is_empty(),
@@ -26,7 +26,7 @@ fn assert_no_issues(root: Rc<dyn HasChildren>, rules: &[&dyn LinterRule]) {
     );
 }
 
-fn assert_one_issue(root: Rc<dyn HasChildren>, rules: &[&dyn LinterRule], expected_title: &str) {
+fn assert_one_issue(root: Rc<dyn ParserNode>, rules: &[&dyn LinterRule], expected_title: &str) {
     let issues = linter(root, rules);
     assert_eq!(
         issues.len(),
@@ -44,7 +44,7 @@ fn assert_one_issue(root: Rc<dyn HasChildren>, rules: &[&dyn LinterRule], expect
 
 #[gtest]
 fn parsers_single_leaf() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let p: Rc<dyn ParserNode> = Rc::new(char('a'));
     let a = Analyzer::new(p);
     assert_that!(a.parsers.len(), eq(1));
 }
@@ -52,7 +52,7 @@ fn parsers_single_leaf() {
 #[gtest]
 fn parsers_nested() {
     // star(char('a')) → 2 nodes: the star + char('a')
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let a = Analyzer::new(p);
     assert_that!(a.parsers.len(), eq(2));
 }
@@ -60,7 +60,7 @@ fn parsers_nested() {
 #[gtest]
 fn parsers_branched() {
     // choice!(char('a'), char('b')) → 3 nodes
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p);
     assert_that!(a.parsers.len(), eq(3));
 }
@@ -68,11 +68,11 @@ fn parsers_branched() {
 #[gtest]
 fn parsers_rc_share_dedupes() {
     // seq2(a, a) where a is the same Rc. seq2 wraps each argument in an Rc of its own, but a
-    // wrapper has the identity of the parser inside it (`HasChildren::identity`), so the
+    // wrapper has the identity of the parser inside it (`ParserNode::identity`), so the
     // analyzer sees 2 nodes, seq2 and the char, as dart's `allParser` 'duplicated' test does
     // (`parser2.seq(parser2)` -> {parser1, parser2}).
     let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
-    let p: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), a.clone()));
+    let p: Rc<dyn ParserNode> = Rc::new(seq2(a.clone(), a.clone()));
     let a = Analyzer::new(p);
     assert_that!(a.parsers.len(), eq(2));
 }
@@ -82,7 +82,7 @@ fn duplicate_parser_ignores_a_shared_rc() {
     // Before wrappers took their parser's identity, each wrapper was a node of its own, equal to
     // the other, so DuplicateParser reported 2 instances of a parser that was already shared.
     let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
-    let p: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), a.clone()));
+    let p: Rc<dyn ParserNode> = Rc::new(seq2(a.clone(), a.clone()));
     assert_no_issues(p, &[&DuplicateParser]);
 }
 
@@ -108,7 +108,7 @@ fn parsers_grammar_shared_rule_dedupes() {
     // above) -- but both resolve through the same underlying SettableParser slot, so the
     // `char('a')` leaf itself is not duplicated.
     let g = SharedRuleGrammar::new();
-    let root: Rc<dyn HasChildren> = Rc::new(g);
+    let root: Rc<dyn ParserNode> = Rc::new(g);
     let analyzer = Analyzer::new(root);
     let char_leaf_count = analyzer
         .parsers
@@ -131,7 +131,7 @@ fn parsers_self_referential_terminates_without_infinite_loop() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(s_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let a = Analyzer::new(root);
     assert_that!(a.parsers.len(), eq(2));
 }
@@ -142,36 +142,36 @@ fn parsers_self_referential_terminates_without_infinite_loop() {
 
 #[gtest]
 fn is_nullable_char_is_false() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let p: Rc<dyn ParserNode> = Rc::new(char('a'));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
 
 #[gtest]
 fn is_nullable_epsilon_is_true() {
-    let p: Rc<dyn HasChildren> = Rc::new(epsilon());
+    let p: Rc<dyn ParserNode> = Rc::new(epsilon());
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 }
 
 #[gtest]
 fn is_nullable_plus_is_false() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').plus());
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').plus());
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
 
 #[gtest]
 fn is_nullable_star_is_true() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 }
 
 #[gtest]
 fn is_nullable_opt_is_true() {
-    let opt: Rc<dyn HasChildren> = Rc::new(char('a').opt());
-    let opt_with: Rc<dyn HasChildren> = Rc::new(char('a').opt_with('!'));
+    let opt: Rc<dyn ParserNode> = Rc::new(char('a').opt());
+    let opt_with: Rc<dyn ParserNode> = Rc::new(char('a').opt_with('!'));
     for p in [opt, opt_with] {
         let a = Analyzer::new(p.clone());
         assert_that!(a.is_nullable(&p), is_true());
@@ -180,21 +180,21 @@ fn is_nullable_opt_is_true() {
 
 #[gtest]
 fn is_nullable_choice_of_non_nullables_is_false() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
 
 #[gtest]
 fn is_nullable_choice_with_epsilon_is_true() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 }
 
 #[gtest]
 fn is_nullable_sequence_of_non_nullables_is_false() {
-    let p: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')).map(|_| ()));
+    let p: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b')).map(|_| ()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
@@ -202,7 +202,7 @@ fn is_nullable_sequence_of_non_nullables_is_false() {
 #[gtest]
 fn is_nullable_sequence_nullable_first_nonnullable_second_is_false() {
     // seq2(epsilon, char('a')): first is nullable but second is not → not nullable
-    let p: Rc<dyn HasChildren> =
+    let p: Rc<dyn ParserNode> =
         Rc::new(seq2(epsilon().map(|_| ()), char('a').constant(())).map(|_| ()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
@@ -211,7 +211,7 @@ fn is_nullable_sequence_nullable_first_nonnullable_second_is_false() {
 #[gtest]
 fn is_nullable_sequence_both_nullable_is_true() {
     // seq2(epsilon, star(char('a'))): both children nullable → sequence is nullable
-    let p: Rc<dyn HasChildren> =
+    let p: Rc<dyn ParserNode> =
         Rc::new(seq2(epsilon().map(|_| ()), char('a').star().map(|_| ())).map(|_| ()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
@@ -219,22 +219,22 @@ fn is_nullable_sequence_both_nullable_is_true() {
 
 #[gtest]
 fn is_nullable_empty_string_is_true() {
-    let p: Rc<dyn HasChildren> = Rc::new(string(""));
+    let p: Rc<dyn ParserNode> = Rc::new(string(""));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 
-    let p: Rc<dyn HasChildren> = Rc::new(string("a"));
+    let p: Rc<dyn ParserNode> = Rc::new(string("a"));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 }
 
 #[gtest]
 fn is_nullable_trimming_follows_its_delegate() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), char('!')));
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').trim_with(char(' '), char('!')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_false());
 
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.is_nullable(&p), is_true());
 }
@@ -247,7 +247,7 @@ fn is_nullable_trimming_follows_its_delegate() {
 fn is_nullable_limited_repeater_ignores_its_limit() {
     // dart's 'limited repeating'. The limit is only a lookahead, so a nullable one doesn't make the
     // repeater nullable: only `min: 0` or a nullable delegate does.
-    let cases: [(Rc<dyn HasChildren>, bool); 6] = [
+    let cases: [(Rc<dyn ParserNode>, bool); 6] = [
         (Rc::new(char('a').plus_lazy(epsilon())), false),
         (Rc::new(char('a').opt().plus_lazy(char('b'))), true),
         (Rc::new(char('a').star_lazy(char('b'))), true),
@@ -276,7 +276,7 @@ fn is_nullable_transitive_through_choice() {
     let a_char = char('a').constant(());
     let cap_a = choice!(a_char, cap_b); // nullable via cap_b branch
 
-    let root: Rc<dyn HasChildren> = Rc::new(cap_a);
+    let root: Rc<dyn ParserNode> = Rc::new(cap_a);
     let analyzer = Analyzer::new(root.clone());
 
     // Root (cap_a) is directly in parsers[0] and can be looked up by its ptr.
@@ -307,7 +307,7 @@ fn is_nullable_sequence_stops_propagating_at_nonnullable_child() {
     let s: Rc<dyn Parser<()>> =
         Rc::new(seq4(cap_a.clone(), cap_b.clone(), c_char, d_char).map(|_| ()));
 
-    let s_hc: Rc<dyn HasChildren> = s.clone();
+    let s_hc: Rc<dyn ParserNode> = s.clone();
     let analyzer = Analyzer::new(s_hc.clone());
     assert_that!(analyzer.is_nullable(&s_hc), is_false());
 }
@@ -317,7 +317,7 @@ fn is_nullable_sequence_stops_propagating_at_nonnullable_child() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 fn always_succeeds<T: Debug + 'static>(p: impl Parser<T>) -> bool {
-    let p: Rc<dyn HasChildren> = Rc::new(p);
+    let p: Rc<dyn ParserNode> = Rc::new(p);
     Analyzer::new(p.clone()).always_succeeds(&p)
 }
 
@@ -377,7 +377,7 @@ fn always_succeeds_for_limited_repeaters_depends_on_the_limit() {
 fn always_succeeds_is_false_for_nullable_parsers_that_can_fail() {
     fn expect_nullable_but_can_fail<T: Debug + 'static>(p: impl Parser<T>, input: &str) {
         let p = Rc::new(p);
-        let node: Rc<dyn HasChildren> = p.clone();
+        let node: Rc<dyn ParserNode> = p.clone();
         expect_true!(Analyzer::new(node.clone()).is_nullable(&node), "{p:?}");
         expect_can_fail(p, input);
     }
@@ -441,7 +441,7 @@ fn always_succeeds_in_recursive_rules() {
 
 #[gtest]
 fn first_set_leaf_has_one_terminal_and_is_not_nullable() {
-    let p: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let p: Rc<dyn ParserNode> = Rc::new(char('a'));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(1));
     assert_that!(a.is_nullable(&p), is_false());
@@ -450,7 +450,7 @@ fn first_set_leaf_has_one_terminal_and_is_not_nullable() {
 #[gtest]
 fn first_set_star_has_one_terminal_and_is_nullable() {
     // star(char('a')): first_set = {char('a')}, nullable because min == 0
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(1));
     assert_that!(a.is_nullable(&p), is_true());
@@ -458,7 +458,7 @@ fn first_set_star_has_one_terminal_and_is_nullable() {
 
 #[gtest]
 fn first_set_choice_accumulates_both_branches() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(2));
     assert_that!(a.is_nullable(&p), is_false());
@@ -471,7 +471,7 @@ fn first_set_choice_with_epsilon_is_nullable_one_terminal() {
     // nullable sentinel. When propagated into the choice, both char('a').constant(())
     // and epsilon() appear as non-sentinel terminals → 2 entries. The choice is also
     // nullable because of the epsilon branch.
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(2));
     assert_that!(a.is_nullable(&p), is_true());
@@ -480,7 +480,7 @@ fn first_set_choice_with_epsilon_is_nullable_one_terminal() {
 #[gtest]
 fn first_set_sequence_stops_at_nonnullable_first_child() {
     // seq2(char('a'), char('b')): char('a') not nullable → first_set = {char('a')}
-    let p: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')).map(|_| ()));
+    let p: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b')).map(|_| ()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(1));
     assert_that!(a.is_nullable(&p), is_false());
@@ -493,7 +493,7 @@ fn first_set_sequence_looks_past_nullable_first_child() {
     // nullable child to the second one, but drops nullable members, epsilon included, as dart's
     // `addAllNonNullable` does. So: 1 terminal {char_a}, not nullable (the second child char('a')
     // is not nullable, so the whole sequence isn't).
-    let p: Rc<dyn HasChildren> =
+    let p: Rc<dyn ParserNode> =
         Rc::new(seq2(epsilon().map(|_| ()), char('a').constant(())).map(|_| ()));
     let a = Analyzer::new(p.clone());
     assert_that!(a.first_set(&p).len(), eq(1));
@@ -507,7 +507,7 @@ fn first_set_sequence_looks_past_nullable_first_child() {
 #[gtest]
 fn cycle_set_acyclic_grammar_all_empty() {
     // star(char('a')): no left-recursive cycle anywhere in the graph
-    let p: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let p: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let a = Analyzer::new(p);
     for parser in &a.parsers {
         assert_that!(a.cycle_set(parser).len(), eq(0));
@@ -516,7 +516,7 @@ fn cycle_set_acyclic_grammar_all_empty() {
 
 #[gtest]
 fn cycle_set_no_false_positive_for_acyclic_choice() {
-    let p: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let p: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(p);
     for parser in &a.parsers {
         assert_that!(a.cycle_set(parser).is_empty(), is_true());
@@ -529,7 +529,7 @@ fn cycle_set_self_reference_detected() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(s_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let a = Analyzer::new(root);
     // parsers[0] = SettableParser, parsers[1] = SettableParserRef (the borrow)
     // The ref's children() re-resolves to itself → cycle
@@ -545,7 +545,7 @@ fn cycle_set_starts_at_the_parser_it_was_computed_from() {
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(choice!(s_ref, char('x')));
-    let body = HasChildren::children(&s)[0].clone();
+    let body = ParserNode::children(&s)[0].clone();
     let a = Analyzer::new(body.clone());
     let cycle = a.cycle_set(&body);
     assert_that!(cycle.len(), eq(2));
@@ -566,9 +566,9 @@ fn cycle_set_mutual_recursion_detected() {
     let p_for_s = p_par.borrow();
     p_par.set(seq3(s_for_p1, char('+').constant(()), s_for_p2).map(|_| ()));
     s_par.set(choice!(p_for_s, char('p').constant(())));
-    let root: Rc<dyn HasChildren> = Rc::new(s_par);
+    let root: Rc<dyn ParserNode> = Rc::new(s_par);
     // Keep p_par alive: its inner RefCell is referenced by the weak borrows above
-    let _p_alive: Rc<dyn HasChildren> = Rc::new(p_par);
+    let _p_alive: Rc<dyn ParserNode> = Rc::new(p_par);
     let a = Analyzer::new(root);
     let has_cycle = a.parsers.iter().any(|p| !a.cycle_set(p).is_empty());
     assert_that!(has_cycle, is_true());
@@ -585,7 +585,7 @@ fn cycle_set_overlapping_cycles() {
     c.set(choice!(b.borrow(), char('c')));
     b.set(choice!(c.borrow(), a.borrow()));
     a.set(choice!(b.borrow(), char('a')));
-    let bodies = [&a, &b, &c].map(|rule| HasChildren::children(rule)[0].clone());
+    let bodies = [&a, &b, &c].map(|rule| ParserNode::children(rule)[0].clone());
     let analyzer = Analyzer::new(bodies[2].clone());
     for parser in &bodies {
         let cycle = analyzer.cycle_set(parser);
@@ -608,8 +608,8 @@ fn cycle_set_keeps_separate_cycles_apart() {
     let outer_ref = outer.borrow();
     outer.set(choice!(inner.borrow(), inner.borrow(), outer_ref));
 
-    let inner_body = HasChildren::children(&inner)[0].clone();
-    let outer_body = HasChildren::children(&outer)[0].clone();
+    let inner_body = ParserNode::children(&inner)[0].clone();
+    let outer_body = ParserNode::children(&outer)[0].clone();
     let analyzer = Analyzer::new(outer_body.clone());
     for body in [&inner_body, &outer_body] {
         let cycle = analyzer.cycle_set(body);
@@ -628,13 +628,13 @@ fn cycle_set_limited_repeater() {
     let mut rec: SettableParser<Vec<char>> = SettableParser::undefined();
     let rec_ref = rec.borrow();
     rec.set(char('a').plus_lazy(rec_ref));
-    let plus = HasChildren::children(&rec)[0].clone();
+    let plus = ParserNode::children(&rec)[0].clone();
     assert!(Analyzer::new(plus.clone()).cycle_set(&plus).is_empty());
 
     let mut rec: SettableParser<Vec<char>> = SettableParser::undefined();
     let rec_ref = rec.borrow();
     rec.set(char('a').star_lazy(rec_ref));
-    let star = HasChildren::children(&rec)[0].clone();
+    let star = ParserNode::children(&rec)[0].clone();
     let a = Analyzer::new(star.clone());
     assert!(a.cycle_set(&star).iter().any(|p| Rc::ptr_eq(p, &star)));
 }
@@ -645,7 +645,7 @@ fn cycle_set_trimming_left_recursion() {
     let mut rec: SettableParser<char> = SettableParser::undefined();
     let rec_ref = rec.borrow();
     rec.set(char('a').trim_with(rec_ref, char('b')));
-    let trimmed = HasChildren::children(&rec)[0].clone();
+    let trimmed = ParserNode::children(&rec)[0].clone();
     let a = Analyzer::new(trimmed.clone());
     assert!(
         a.cycle_set(&trimmed)
@@ -661,7 +661,7 @@ fn cycle_set_trimming_left_recursion() {
 #[gtest]
 fn unresolved_settable_flags_undefined_settable() {
     let s: SettableParser<()> = SettableParser::undefined();
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_one_issue(root, &[&UnresolvedSettable], "Unresolved settable");
 }
 
@@ -669,19 +669,19 @@ fn unresolved_settable_flags_undefined_settable() {
 fn unresolved_settable_no_issue_after_set() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     s.set(char('a').constant(()));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&UnresolvedSettable]);
 }
 
 #[gtest]
 fn unresolved_settable_no_issue_for_non_settable_parser() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star());
     assert_no_issues(root, &[&UnresolvedSettable]);
 }
 
 #[gtest]
 fn unresolved_settable_no_issue_for_choice() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     assert_no_issues(root, &[&UnresolvedSettable]);
 }
 
@@ -696,7 +696,7 @@ fn warning_for<T: Debug + 'static>(
     rule: &dyn LinterRule,
     title: &str,
 ) -> String {
-    let root: Rc<dyn HasChildren> = Rc::new(p);
+    let root: Rc<dyn ParserNode> = Rc::new(p);
     let mut issues = linter(root.clone(), &[rule]);
     assert_eq!(issues.len(), 1, "{root:?}");
     let issue = issues.remove(0);
@@ -794,31 +794,31 @@ fn nullable_lookahead_no_issue_when_the_delegate_can_fail() {
 #[gtest]
 fn nullable_repeater_flags_star_of_star() {
     // outer star's child (inner star) is nullable (min=0) → flagged
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star().star());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star().star());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_flags_star_of_epsilon() {
-    let root: Rc<dyn HasChildren> = Rc::new(epsilon().star());
+    let root: Rc<dyn ParserNode> = Rc::new(epsilon().star());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_flags_plus_of_epsilon() {
-    let root: Rc<dyn HasChildren> = Rc::new(epsilon().plus());
+    let root: Rc<dyn ParserNode> = Rc::new(epsilon().plus());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_no_issue_for_star_of_char() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
 #[gtest]
 fn nullable_repeater_no_issue_for_plus_of_char() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').plus());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').plus());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
@@ -826,21 +826,21 @@ fn nullable_repeater_no_issue_for_plus_of_char() {
 fn nullable_repeater_separated_nullable_element_nonnullable_sep_no_issue() {
     // epsilon element, any() separator (not nullable) → the separated-repeater exemption
     // applies: only flag when the *separator* is also nullable.
-    let root: Rc<dyn HasChildren> = Rc::new(epsilon().star_with_sep(any(), Trailing::Disallowed));
+    let root: Rc<dyn ParserNode> = Rc::new(epsilon().star_with_sep(any(), Trailing::Disallowed));
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
 #[gtest]
 fn nullable_repeater_separated_nullable_element_nullable_sep_flagged() {
     // epsilon element AND epsilon separator → exemption does not apply, issue raised
-    let root: Rc<dyn HasChildren> =
+    let root: Rc<dyn ParserNode> =
         Rc::new(epsilon().star_with_sep(epsilon(), Trailing::Disallowed));
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_nonnullable_element_and_sep_no_issue() {
-    let root: Rc<dyn HasChildren> = Rc::new(any().star_with_sep(any(), Trailing::Disallowed));
+    let root: Rc<dyn ParserNode> = Rc::new(any().star_with_sep(any(), Trailing::Disallowed));
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
@@ -848,26 +848,26 @@ fn nullable_repeater_nonnullable_element_and_sep_no_issue() {
 fn nullable_repeater_no_issue_for_skip_with_one_nullable_part() {
     // skip_left(q) is skip(q, epsilon()). A skip is a sequence, so it can match empty only if all
     // three parts can; the epsilon() alone must not make it nullable.
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').skip_left(char('b')).star());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').skip_left(char('b')).star());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
 #[gtest]
 fn nullable_repeater_flags_skip_with_all_parts_nullable() {
-    let root: Rc<dyn HasChildren> = Rc::new(epsilon().skip(epsilon(), epsilon()).star());
+    let root: Rc<dyn ParserNode> = Rc::new(epsilon().skip(epsilon(), epsilon()).star());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_flags_star_of_empty_string() {
-    let root: Rc<dyn HasChildren> = Rc::new(string("").star());
+    let root: Rc<dyn ParserNode> = Rc::new(string("").star());
     assert_one_issue(root, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_no_issue_for_opt_of_a_nullable_parser() {
     // opt() isn't a repeater: it runs its delegate once, so an empty match is fine.
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star().opt());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star().opt());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
@@ -875,21 +875,21 @@ fn nullable_repeater_no_issue_for_opt_of_a_nullable_parser() {
 // repeated until it fails, so one that can match empty panics with "must always consume".
 #[gtest]
 fn nullable_repeater_flags_nullable_trimmer() {
-    let before: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(epsilon(), char(' ')));
+    let before: Rc<dyn ParserNode> = Rc::new(char('a').trim_with(epsilon(), char(' ')));
     assert_one_issue(before, &[&NullableRepeater], "Nullable repeater");
 
-    let after: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), epsilon()));
+    let after: Rc<dyn ParserNode> = Rc::new(char('a').trim_with(char(' '), epsilon()));
     assert_one_issue(after, &[&NullableRepeater], "Nullable repeater");
 
     // One issue for the parser, not one for each trimmer.
-    let both: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(epsilon(), epsilon()));
+    let both: Rc<dyn ParserNode> = Rc::new(char('a').trim_with(epsilon(), epsilon()));
     assert_one_issue(both, &[&NullableRepeater], "Nullable repeater");
 }
 
 #[gtest]
 fn nullable_repeater_no_issue_for_trimming_a_nullable_parser() {
     // Only the trimmers are repeated, so the parser between them can match empty.
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').opt().trim());
     assert_no_issues(root, &[&NullableRepeater]);
 }
 
@@ -909,7 +909,7 @@ fn left_recursion_flags_self_reference() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(s_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_one_issue(root, &[&LeftRecursion], "Left recursion");
 }
 
@@ -923,7 +923,7 @@ fn left_recursion_flags_every_rule_on_overlapping_cycles() {
     r.set(choice!(u.borrow(), v.borrow()));
     u.set(choice!(r.borrow(), char('u')));
     v.set(choice!(u.borrow(), char('v')));
-    let [r, u, v] = [&r, &u, &v].map(|rule| HasChildren::children(rule)[0].clone());
+    let [r, u, v] = [&r, &u, &v].map(|rule| ParserNode::children(rule)[0].clone());
     let issues = linter(r.clone(), &[&LeftRecursion]);
     for (name, body) in [("r", r), ("u", u), ("v", v)] {
         assert!(
@@ -935,7 +935,7 @@ fn left_recursion_flags_every_rule_on_overlapping_cycles() {
 
 #[gtest]
 fn left_recursion_no_issue_for_non_recursive_parser() {
-    let root: Rc<dyn HasChildren> = Rc::new(digit());
+    let root: Rc<dyn ParserNode> = Rc::new(digit());
     assert_no_issues(root, &[&LeftRecursion]);
 }
 
@@ -946,7 +946,7 @@ fn left_recursion_no_issue_for_recursion_inside_skip() {
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(choice!(s_ref.skip(char('('), char(')')), char('x')));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }
 
@@ -958,7 +958,7 @@ fn left_recursion_flags_recursion_inside_skip_with_nullable_before() {
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(choice!(s_ref.skip(epsilon(), epsilon()), char('x')));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let issues = linter(root, &[&LeftRecursion]);
     let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
     assert_that!(titles, not(is_empty()));
@@ -971,7 +971,7 @@ fn left_recursion_no_issue_for_recursion_in_right_trimmer() {
     let mut s: SettableParser<char> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(char('a').trim_with(char(' '), s_ref));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }
 
@@ -981,7 +981,7 @@ fn left_recursion_no_issue_for_recursion_in_separator() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(char('a').plus_sep(s_ref, Trailing::Disallowed).constant(()));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }
 
@@ -991,7 +991,7 @@ fn left_recursion_no_issue_for_recursion_in_greedy_limit() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(char('a').plus_greedy(s_ref).constant(()));
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&LeftRecursion]);
 }
 
@@ -1007,7 +1007,7 @@ fn left_recursion_flags_recursion_in_separator_after_nullable_element() {
             .plus_sep(s_ref, Trailing::Disallowed)
             .constant(()),
     );
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let issues = linter(root, &[&LeftRecursion]);
     let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
     assert_that!(titles, not(is_empty()));
@@ -1021,7 +1021,7 @@ fn left_recursion_flags_recursion_in_separator_after_nullable_element() {
 #[gtest]
 fn nested_choice_flags_choice_nested_directly_inside_another() {
     // [char('1'), [char('2'), char('3')].toChoiceParser(), char('4')].toChoiceParser()
-    let root: Rc<dyn HasChildren> =
+    let root: Rc<dyn ParserNode> =
         Rc::new(choice!(char('1'), choice!(char('2'), char('3')), char('4')));
     assert_one_issue(root, &[&NestedChoice], "Nested choice");
 }
@@ -1029,7 +1029,7 @@ fn nested_choice_flags_choice_nested_directly_inside_another() {
 #[gtest]
 fn nested_choice_flags_nested_choice_in_last_position() {
     // dart's 'with issue at end': [char('1'), [char('2'), char('3')].toChoiceParser()].toChoiceParser()
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), choice!(char('2'), char('3'))));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), choice!(char('2'), char('3'))));
     assert_one_issue(root, &[&NestedChoice], "Nested choice");
 }
 
@@ -1039,7 +1039,7 @@ fn nested_choice_no_issue_when_nested_choice_is_flattened() {
     // it's no longer directly is_choice() from its parent's perspective. .constant(()) unifies
     // the three choice arms to one type -- dart's dynamically-typed toChoiceParser() doesn't
     // need this, since it freely mixes char and String results.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
         char('1').constant(()),
         choice!(char('2'), char('3')).input().constant(()),
         char('4').constant(()),
@@ -1055,7 +1055,7 @@ fn nested_choice_no_issue_when_nested_choice_is_flattened() {
 fn unreachable_choice_flags_alternative_after_nullable() {
     // [char('1'), char('2'), epsilon(), char('3')].toChoiceParser() -- epsilon() at index 2
     // means char('3') can never be reached. .constant(()) unifies char/epsilon's value types.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
         char('1').constant(()),
         char('2').constant(()),
         epsilon(),
@@ -1066,13 +1066,13 @@ fn unreachable_choice_flags_alternative_after_nullable() {
 
 #[gtest]
 fn unreachable_choice_no_issue_without_nullable_alternative() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), char('2'), char('3')));
     assert_no_issues(root, &[&UnreachableChoice]);
 }
 
 #[gtest]
 fn unreachable_choice_flags_alternative_after_empty_string() {
-    let root: Rc<dyn HasChildren> =
+    let root: Rc<dyn ParserNode> =
         Rc::new(choice!(string("").constant(()), char('a').constant(())));
     assert_one_issue(root, &[&UnreachableChoice], "Unreachable choice");
 }
@@ -1124,21 +1124,21 @@ fn unreachable_optional_no_issue_when_the_delegate_can_fail() {
 #[gtest]
 fn character_repeater_flags_flattened_char_parser_star() {
     // char('a').star().flatten()
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star().input());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star().input());
     assert_one_issue(root, &[&CharacterRepeater], "Character repeater");
 }
 
 #[gtest]
 fn character_repeater_flags_flattened_any_parser_plus() {
     // any().plus().flatten()
-    let root: Rc<dyn HasChildren> = Rc::new(any().plus().input());
+    let root: Rc<dyn ParserNode> = Rc::new(any().plus().input());
     assert_one_issue(root, &[&CharacterRepeater], "Character repeater");
 }
 
 #[gtest]
 fn character_repeater_no_issue_for_tokenized_repeater() {
     // char('a').plus().token() -- token(), not flatten()/input(), so is_input() is false
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').plus().token());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').plus().token());
     assert_no_issues(root, &[&CharacterRepeater]);
 }
 
@@ -1149,14 +1149,14 @@ fn character_repeater_no_issue_for_tokenized_repeater() {
 #[gtest]
 fn unnecessary_input_flags_char_delegate_with_no_message() {
     // any().flatten() -- any() is already char-shaped, no message to enable the fast path
-    let root: Rc<dyn HasChildren> = Rc::new(any().input());
+    let root: Rc<dyn ParserNode> = Rc::new(any().input());
     assert_one_issue(root, &[&UnnecessaryInput], "Unnecessary input");
 }
 
 #[gtest]
 fn unnecessary_input_no_issue_when_delegate_is_not_string_shaped() {
     // any().optional().flatten() -- opt() isn't one of the five string-shaped delegate kinds
-    let root: Rc<dyn HasChildren> = Rc::new(any().opt().input());
+    let root: Rc<dyn ParserNode> = Rc::new(any().opt().input());
     assert_no_issues(root, &[&UnnecessaryInput]);
 }
 
@@ -1166,14 +1166,13 @@ fn unnecessary_input_no_issue_when_delegate_is_not_string_shaped() {
 
 #[gtest]
 fn unoptimized_input_flags_flatten_with_no_message() {
-    let root: Rc<dyn HasChildren> = Rc::new(any().input());
+    let root: Rc<dyn ParserNode> = Rc::new(any().input());
     assert_one_issue(root, &[&UnoptimizedInput], "Unoptimized input");
 }
 
 #[gtest]
 fn unoptimized_input_no_issue_when_message_provided() {
-    let root: Rc<dyn HasChildren> =
-        Rc::new(any().input_with_message("anything really".to_string()));
+    let root: Rc<dyn ParserNode> = Rc::new(any().input_with_message("anything really".to_string()));
     assert_no_issues(root, &[&UnoptimizedInput]);
 }
 
@@ -1186,7 +1185,7 @@ fn duplicate_parser_flags_two_structurally_equal_children() {
     // seq2(digit(), digit()): the two digit() leaves are structurally equal (same CharKind,
     // same message), so the first one is flagged. Only the first occurrence reports (dart's
     // `duplicates.first == parser` guard), so exactly one issue.
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(digit(), digit()));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(digit(), digit()));
     assert_one_issue(root, &[&DuplicateParser], "Duplicate parser");
 }
 
@@ -1195,13 +1194,13 @@ fn duplicate_parser_flags_two_structurally_equal_children() {
 // they compared by closure pointer and were never equal.
 #[gtest]
 fn duplicate_parser_flags_two_equal_strings() {
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string("foo")));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(string("foo"), string("foo")));
     assert_one_issue(root, &[&DuplicateParser], "Duplicate parser");
 }
 
 #[gtest]
 fn duplicate_parser_no_issue_when_strings_differ() {
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string("bar")));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(string("foo"), string("bar")));
     assert_no_issues(root, &[&DuplicateParser]);
 }
 
@@ -1209,7 +1208,7 @@ fn duplicate_parser_no_issue_when_strings_differ() {
 // different input, so they must not compare equal.
 #[gtest]
 fn duplicate_parser_no_issue_for_string_and_string_ignore_case() {
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(string("foo"), string_ignore_case("foo")));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(string("foo"), string_ignore_case("foo")));
     assert_no_issues(root, &[&DuplicateParser]);
 }
 
@@ -1217,7 +1216,7 @@ fn duplicate_parser_no_issue_for_string_and_string_ignore_case() {
 // UnnecessaryInput): string() already returns the matched input.
 #[gtest]
 fn unnecessary_input_flags_string() {
-    let root: Rc<dyn HasChildren> = Rc::new(string("foo").input());
+    let root: Rc<dyn ParserNode> = Rc::new(string("foo").input());
     assert_one_issue(root, &[&UnnecessaryInput], "Unnecessary input");
 }
 
@@ -1225,7 +1224,7 @@ fn unnecessary_input_flags_string() {
 fn duplicate_parser_no_issue_when_children_differ() {
     // Distinct messages make the two digits structurally unequal (message is part of the
     // Char kind), so neither is a duplicate.
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(
         digit().with_message("first"),
         digit().with_message("second"),
     ));
@@ -1240,7 +1239,7 @@ fn duplicate_parser_no_issue_when_children_differ() {
 fn repeated_choice_flags_identical_alternatives() {
     // [1, 2, 3, 2, 4]: children[1] and children[3] are both char('2') → structurally equal,
     // so the second is unreachable. One issue on the choice.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
         char('1'),
         char('2'),
         char('3'),
@@ -1252,7 +1251,7 @@ fn repeated_choice_flags_identical_alternatives() {
 
 #[gtest]
 fn repeated_choice_no_issue_when_all_alternatives_distinct() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3'), char('4')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), char('2'), char('3'), char('4')));
     assert_no_issues(root, &[&RepeatedChoice]);
 }
 
@@ -1338,7 +1337,7 @@ fn shadowed_choice_no_issue_when_character_classes_only_overlap() {
 #[gtest]
 fn shadowed_choice_reports_each_shadowed_alternative() {
     // any() shadows both of the others; letter() and digit() don't overlap.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(any(), letter(), digit()));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(any(), letter(), digit()));
     assert_that!(linter(root, &[&ShadowedChoice]).len(), eq(2));
 }
 
@@ -1475,7 +1474,7 @@ fn shadowed_choice_leaves_nullable_and_equal_alternatives_to_other_rules() {
 
 #[gtest]
 fn unit_constant_flags_constant_unit() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').constant(()));
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').constant(()));
     let issues = linter(root.clone(), &[&UnitConstant]);
     assert_that!(issues.len(), eq(1));
     expect_that!(issues[0].title, eq("Unit constant"));
@@ -1500,7 +1499,7 @@ fn unit_constant_no_issue_for_unit_or_other_constants() {
 
 #[gtest]
 fn unmerged_character_choice_flags_neighboring_characters() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(letter(), char('_')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(letter(), char('_')));
     let issues = linter(root, &[&UnmergedCharacterChoice]);
     assert_that!(issues.len(), eq(1));
     assert_that!(issues[0].title, eq("Unmerged character choice"));
@@ -1509,7 +1508,7 @@ fn unmerged_character_choice_flags_neighboring_characters() {
 
 #[gtest]
 fn unmerged_character_choice_reports_each_run() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
         char('a'),
         char('b'),
         char('x').trim(),
@@ -1531,17 +1530,17 @@ fn unmerged_character_choice_reports_each_run() {
 
 #[gtest]
 fn unmerged_character_choice_no_issue_without_neighbors() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(letter(), char('_').trim(), digit()));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(letter(), char('_').trim(), digit()));
     assert_no_issues(root, &[&UnmergedCharacterChoice]);
 }
 
 #[gtest]
 fn unmerged_character_choice_no_issue_for_custom_predicate_or_map() {
-    let custom: Rc<dyn HasChildren> =
+    let custom: Rc<dyn ParserNode> =
         Rc::new(choice!(letter(), char_if(|c| c == '_', "underscore")));
     assert_no_issues(custom, &[&UnmergedCharacterChoice]);
     // Merging these would lose which one matched.
-    let mapped: Rc<dyn HasChildren> = Rc::new(choice!(letter().map(|_| 1), digit().map(|_| 2)));
+    let mapped: Rc<dyn ParserNode> = Rc::new(choice!(letter().map(|_| 1), digit().map(|_| 2)));
     assert_no_issues(mapped, &[&UnmergedCharacterChoice]);
 }
 
@@ -1559,7 +1558,7 @@ fn overlapping_choice_flags_alternatives_with_equal_first_sets() {
     // .constant(()) unifies the mixed value types (char vs (char, char)) into one Parser<()>;
     // it's transparent to first-sets (first_set(x.constant(())) == first_set(x)), so the
     // overlap is detected exactly as in dart.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
         char('1').constant(()),
         seq2(char('2'), char('a')).constant(()),
         seq2(char('2'), char('b')).constant(()),
@@ -1571,14 +1570,14 @@ fn overlapping_choice_flags_alternatives_with_equal_first_sets() {
 #[gtest]
 fn overlapping_choice_no_issue_when_first_sets_disjoint() {
     // [char('1'), char('2'), char('3')] -- first-sets {1}, {2}, {3} are pairwise disjoint.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), char('2'), char('3')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), char('2'), char('3')));
     assert_no_issues(root, &[&OverlappingChoice]);
 }
 
 #[gtest]
 fn overlapping_choice_no_issue_when_one_first_set_is_a_subset() {
     // Ported from upstream 319fdd9. First sets {1} and {1, 2} share the '1' but aren't equal.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('1'), choice!(char('1'), char('2'))));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), choice!(char('1'), char('2'))));
     assert_no_issues(root, &[&OverlappingChoice]);
 }
 
@@ -1591,8 +1590,7 @@ fn unused_result_flags_flatten_over_a_result_producing_child() {
     // dart: digit().map(int.parse).star().flatten()
     // The .map(...) is a result-producing parser buried under star().input(); the flatten
     // discards its result and returns the consumed input instead → one issue on the flatten.
-    let root: Rc<dyn HasChildren> =
-        Rc::new(digit().map(|c| c.to_digit(10).unwrap()).star().input());
+    let root: Rc<dyn ParserNode> = Rc::new(digit().map(|c| c.to_digit(10).unwrap()).star().input());
     assert_one_issue(root, &[&UnusedResult], "Unused result");
 }
 
@@ -1600,15 +1598,15 @@ fn unused_result_flags_flatten_over_a_result_producing_child() {
 fn unused_result_no_issue_without_a_result_producing_child() {
     // digit().star().flatten() -- digit (char) and star (repeating) are not result-producing,
     // so the flatten discards nothing meaningful.
-    let root: Rc<dyn HasChildren> = Rc::new(digit().star().input());
+    let root: Rc<dyn ParserNode> = Rc::new(digit().star().input());
     assert_no_issues(root, &[&UnusedResult]);
 }
 
 #[gtest]
 fn unused_result_no_issue_for_opt() {
-    let opt: Rc<dyn HasChildren> = Rc::new(char('a').opt().input());
+    let opt: Rc<dyn ParserNode> = Rc::new(char('a').opt().input());
     assert_no_issues(opt, &[&UnusedResult]);
-    let opt_with: Rc<dyn HasChildren> = Rc::new(char('a').opt_with('!').input());
+    let opt_with: Rc<dyn ParserNode> = Rc::new(char('a').opt_with('!').input());
     assert_no_issues(opt_with, &[&UnusedResult]);
 }
 
@@ -1657,7 +1655,7 @@ fn unused_result_no_issue_for_discarding_on_purpose() {
 #[gtest]
 fn unused_result_shows_the_path_to_the_result() {
     let p = char('a').skip_right(char('b').token().opt());
-    let root: Rc<dyn HasChildren> = Rc::new(p);
+    let root: Rc<dyn ParserNode> = Rc::new(p);
     let opt = root.children()[2].clone();
     let token = opt.children()[0].clone();
     // Each parser's kind, not its `Debug`, which would print its whole subtree.
@@ -1700,7 +1698,7 @@ fn strong_settable_cycle_flags_clone_instead_of_borrow() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let strong_clone = s.clone();
     s.set(strong_clone);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_one_issue(root, &[&StrongSettableCycle], "Strong settable cycle");
 }
 
@@ -1710,7 +1708,7 @@ fn strong_settable_cycle_no_issue_for_correct_borrow() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let weak_ref = s.borrow();
     s.set(weak_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     assert_no_issues(root, &[&StrongSettableCycle]);
 }
 
@@ -1719,13 +1717,13 @@ fn strong_settable_cycle_no_issue_for_grammar_generated_recursion() {
     // A real #[grammar]-generated recursive grammar closes every cycle through SettableParserRef
     // (the macro rewrites rule calls to `.borrow()`), so it must never trip this rule.
     let g = SharedRuleGrammar::new();
-    let root: Rc<dyn HasChildren> = Rc::new(g);
+    let root: Rc<dyn ParserNode> = Rc::new(g);
     assert_no_issues(root, &[&StrongSettableCycle]);
 }
 
 #[gtest]
 fn strong_settable_cycle_no_issue_for_acyclic_grammar() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')).star());
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')).star());
     assert_no_issues(root, &[&StrongSettableCycle]);
 }
 
@@ -1736,14 +1734,14 @@ fn strong_settable_cycle_no_issue_for_acyclic_grammar() {
 #[gtest]
 fn all_rules_clean_grammar_produces_no_issues() {
     // A well-formed grammar: no undefined settables, no nullable repeaters.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(string("a"), string("b")).star());
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(string("a"), string("b")).star());
     let issues = linter(root, ALL_LINTER_RULES);
     assert_that!(issues.len(), eq(0));
 }
 
 #[gtest]
 fn all_rules_include_the_choice_rules() {
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(any(), digit()));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(any(), digit()));
     let issues = linter(root, ALL_LINTER_RULES);
     for title in ["Shadowed choice", "Unmerged character choice"] {
         expect_true!(issues.iter().any(|issue| issue.title == title));
@@ -1753,7 +1751,7 @@ fn all_rules_include_the_choice_rules() {
 #[gtest]
 fn all_rules_include_the_always_succeeds_rules() {
     let lazy = any().star_lazy(epsilon()).input();
-    let root: Rc<dyn HasChildren> = Rc::new(seq3(lazy, epsilon().and(), epsilon().opt()));
+    let root: Rc<dyn ParserNode> = Rc::new(seq3(lazy, epsilon().and(), epsilon().opt()));
     let issues = linter(root, ALL_LINTER_RULES);
     for title in [
         "Nullable limit",
@@ -1766,14 +1764,14 @@ fn all_rules_include_the_always_succeeds_rules() {
 
 #[gtest]
 fn all_rules_include_unit_constant() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').constant(()));
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').constant(()));
     let issues = linter(root, ALL_LINTER_RULES);
     expect_true!(issues.iter().any(|issue| issue.title == "Unit constant"));
 }
 
 #[gtest]
 fn all_rules_undefined_settable_found() {
-    let root: Rc<dyn HasChildren> = Rc::new(SettableParser::<()>::undefined());
+    let root: Rc<dyn ParserNode> = Rc::new(SettableParser::<()>::undefined());
     let issues = linter(root, ALL_LINTER_RULES);
     assert!(
         issues.iter().any(|i| i.title == "Unresolved settable"),

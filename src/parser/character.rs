@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::{KeyedFn, ParserKind, keyed_fn};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::quote::{quoted, quoted_char};
 use crate::core::result::ParseResult;
 use crate::parser::repeater::character::CharacterRepeatingParser;
@@ -191,8 +191,8 @@ impl CharParser {
     }
 }
 
-impl HasChildren for CharParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for CharParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 
@@ -278,8 +278,8 @@ impl Debug for PredicateCharParser {
     }
 }
 
-impl HasChildren for PredicateCharParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for PredicateCharParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

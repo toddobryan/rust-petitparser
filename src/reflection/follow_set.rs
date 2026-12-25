@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::HasChildren,
+    core::parser::ParserNode,
     reflection::{
         analyzer::{PtrKey, ptr},
         utilities::{SequenceStep, add_all, follow_steps, nullable_terminals},
@@ -17,10 +17,10 @@ use crate::{
 /// it, plus `sentinel` if the input can end after it. Only `root` starts out followed by the end.
 /// Iterates to a fixed point, like the first sets it is built from.
 pub(crate) fn compute_follow_sets(
-    root: &Rc<dyn HasChildren>,
-    parsers: &[Rc<dyn HasChildren>],
+    root: &Rc<dyn ParserNode>,
+    parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    sentinel: &Rc<dyn HasChildren>,
+    sentinel: &Rc<dyn ParserNode>,
 ) -> HashMap<PtrKey, HashSet<PtrKey>> {
     let mut follow_sets: HashMap<PtrKey, HashSet<PtrKey>> = HashMap::new();
     for p in parsers {
@@ -46,7 +46,7 @@ pub(crate) fn compute_follow_sets(
 /// Grows the follow sets of `parser`'s children from `parser`'s own follow set and its children's
 /// first sets. Returns whether any set grew.
 fn expand_follow_set(
-    parser: &Rc<dyn HasChildren>,
+    parser: &Rc<dyn ParserNode>,
     follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     nullable: &HashSet<PtrKey>,
@@ -62,7 +62,7 @@ fn expand_follow_set(
 /// first one that must run and can't match empty; if there is none, it is also followed by whatever
 /// follows `parser` itself.
 fn expand_follow_set_of_sequence(
-    parser: &Rc<dyn HasChildren>,
+    parser: &Rc<dyn ParserNode>,
     steps: &[SequenceStep],
     follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
@@ -92,7 +92,7 @@ fn expand_follow_set_of_sequence(
 
 /// Every child is followed by whatever follows `parser` (a choice, a wrapper, a reference, ...).
 fn inherit_follow_set(
-    parser: &Rc<dyn HasChildren>,
+    parser: &Rc<dyn ParserNode>,
     follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
 ) -> bool {
     // Copied, because a child can be the parser itself (a self-referencing rule).

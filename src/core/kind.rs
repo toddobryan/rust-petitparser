@@ -188,7 +188,7 @@ pub enum ParserKind<'a> {
         message: &'a str,
     },
     Unit,
-    /// Catch-all for custom `HasChildren` implementors outside this crate's own parser set
+    /// Catch-all for custom `ParserNode` implementors outside this crate's own parser set
     /// (e.g. `TabularDefinition`). The payload is the custom parser's own structural-equality
     /// hook: it lets a downstream parser opt into the linter's `DuplicateParser`/`RepeatedChoice`/
     /// etc. by defining how two of its kind compare. Use [`AlwaysDistinct`] to opt out (never
@@ -199,7 +199,7 @@ pub enum ParserKind<'a> {
 
 /// The structural-equality hook a custom (out-of-crate) parser supplies via
 /// [`ParserKind::Other`]. Implement it, then return `ParserKind::Other(Rc::new(YourKind))` from
-/// your parser's `HasChildren::kind()`.
+/// your parser's `ParserNode::kind()`.
 ///
 /// Compare against `other` by downcasting it (trait-upcast to `&dyn Any`, then `downcast_ref`) —
 /// for a parser whose identity is entirely its children, that's just a type check:

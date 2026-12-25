@@ -690,7 +690,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   r: &mut Rebuilder) -> Rc<dyn Parser<T>>`: leaves return `self`, combinators return a new instance
   built from `r.transformed(&child)` for each child. `transform(root, handler)`
   (`src/reflection/transform.rs`, dart's `transformParser`) copies a graph bottom-up; the handler
-  sees each original node once, as an `Rc<dyn HasChildren>`, and answers `Action::Keep`,
+  sees each original node once, as an `Rc<dyn ParserNode>`, and answers `Action::Keep`,
   `Action::Replace(..)` or `Action::Hook(Rc<dyn Hook>)`. Shared nodes stay shared (a memo keyed by
   the original's address), cycles end at settables (`transformed_settable` makes the new settable
   before rebuilding its body), and the result, a `Transformed<T>`, keeps the new settables alive in

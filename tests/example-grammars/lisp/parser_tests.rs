@@ -26,7 +26,7 @@ fn parse(source: &str) -> Vec<Value> {
 }
 
 /// All linter issues except "Duplicate parser", which dart's test leaves out too.
-fn lint(parser: Rc<dyn HasChildren>) -> Vec<String> {
+fn lint(parser: Rc<dyn ParserNode>) -> Vec<String> {
     linter(parser, ALL_LINTER_RULES)
         .into_iter()
         .filter(|issue| issue.title != "Duplicate parser")

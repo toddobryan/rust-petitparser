@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::HasChildren,
+    core::parser::ParserNode,
     reflection::{
         analyzer::{PtrKey, ptr},
         utilities::{add_all, is_directly_nullable, nullable_terminals, sequence_steps},
@@ -17,8 +17,8 @@ use crate::{
 /// `sentinel` if it can match the empty input. Iterates to a fixed point, since recursive grammars
 /// make the sets depend on each other.
 pub(crate) fn compute_first_sets(
-    parsers: &[Rc<dyn HasChildren>],
-    sentinel: &Rc<dyn HasChildren>,
+    parsers: &[Rc<dyn ParserNode>],
+    sentinel: &Rc<dyn ParserNode>,
 ) -> HashMap<PtrKey, HashSet<PtrKey>> {
     let sentinel_ptr = ptr(sentinel);
     let mut first_sets: HashMap<PtrKey, HashSet<PtrKey>> = HashMap::new();
@@ -46,7 +46,7 @@ pub(crate) fn compute_first_sets(
 }
 
 fn expand_first_set(
-    parser: &Rc<dyn HasChildren>,
+    parser: &Rc<dyn ParserNode>,
     first_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
     nullable: &HashSet<PtrKey>,

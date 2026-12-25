@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::{
-    core::{kind::ParserKind, parser::HasChildren},
+    core::{kind::ParserKind, parser::ParserNode},
     parser::character::{CharKind, chars_eq_ignore_case},
     reflection::{
         analyzer::{Analyzer, ptr},
@@ -50,7 +50,7 @@ impl LinterRule for CharacterRepeater {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Input { .. }) {
@@ -92,13 +92,8 @@ impl LinterRule for DuplicateParser {
         "Duplicate parser"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
-        let duplicates: Vec<&Rc<dyn HasChildren>> = analyzer
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
+        let duplicates: Vec<&Rc<dyn ParserNode>> = analyzer
             .parsers
             .iter()
             .filter(|p2| parsers_equal(parser, p2))
@@ -131,12 +126,7 @@ impl LinterRule for LeftRecursion {
         "Left recursion"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if !analyzer.cycle_set(parser).is_empty() {
             issues.push(LinterIssue {
                 title: self.title().to_string(),
@@ -166,7 +156,7 @@ impl LinterRule for NestedChoice {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
@@ -205,12 +195,7 @@ impl LinterRule for NullableLimit {
         "Nullable limit"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         let effect = match parser.kind() {
             ParserKind::LazyRepeating { min, .. } => format!(
                 "A lazy repeater stops as soon as its limit matches, so this one always stops \
@@ -250,12 +235,7 @@ impl LinterRule for NullableLookahead {
         "Nullable lookahead"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         let effect = match parser.kind() {
             ParserKind::And => "a positive lookahead for it always succeeds too",
             ParserKind::Not { .. } => "a negative lookahead for it always fails",
@@ -287,12 +267,7 @@ impl LinterRule for NullableRepeater {
         "Nullable repeater"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if is_repeating(parser)
             && parser
                 .children()
@@ -342,12 +317,7 @@ impl LinterRule for OverlappingChoice {
         "Overlapping choice"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
             let children = parser.children();
             for (i, child_i) in children.iter().enumerate() {
@@ -388,7 +358,7 @@ impl LinterRule for RepeatedChoice {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
@@ -438,12 +408,7 @@ impl LinterRule for ShadowedChoice {
         "Shadowed choice"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
             let children = parser.children();
             for (i, first) in children.iter().enumerate() {
@@ -478,7 +443,7 @@ impl LinterRule for ShadowedChoice {
 }
 
 /// Whether `first` succeeds everywhere `second` would. May miss cases, but never reports a false one.
-fn is_shadowed(first: &Rc<dyn HasChildren>, second: &Rc<dyn HasChildren>) -> bool {
+fn is_shadowed(first: &Rc<dyn ParserNode>, second: &Rc<dyn ParserNode>) -> bool {
     match (first.kind(), second.kind()) {
         (
             ParserKind::String {
@@ -541,7 +506,7 @@ fn starts_with_ignore_case(literal: &str, prefix: &str) -> bool {
 
 /// Looks through parsers that match exactly the input their delegate does, and only change the value
 /// or the failure message.
-fn skip_value_wrappers(parser: &Rc<dyn HasChildren>) -> Rc<dyn HasChildren> {
+fn skip_value_wrappers(parser: &Rc<dyn ParserNode>) -> Rc<dyn ParserNode> {
     let mut parser = parser.clone();
     while matches!(
         parser.kind(),
@@ -578,7 +543,7 @@ impl LinterRule for UnitConstant {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Constant { is_unit: true, .. }) {
@@ -610,11 +575,11 @@ impl LinterRule for UnmergedCharacterChoice {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
-            let is_char = |p: &Rc<dyn HasChildren>| matches!(p.kind(), ParserKind::Char { .. });
+            let is_char = |p: &Rc<dyn ParserNode>| matches!(p.kind(), ParserKind::Char { .. });
             let children = parser.children();
             let mut start = 0;
             for run in children.chunk_by(|a, b| is_char(a) && is_char(b)) {
@@ -653,7 +618,7 @@ impl LinterRule for UnnecessaryInput {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Input { .. })
@@ -697,7 +662,7 @@ impl LinterRule for UnoptimizedInput {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if matches!(parser.kind(), ParserKind::Input { .. })
@@ -728,12 +693,7 @@ impl LinterRule for UnreachableChoice {
         "Unreachable choice"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if matches!(parser.kind(), ParserKind::Choice { .. }) {
             let length = parser.children().len();
             for (i, child) in parser.children().iter().enumerate() {
@@ -775,12 +735,7 @@ impl LinterRule for UnreachableOptional {
         "Unreachable optional"
     }
 
-    fn run(
-        &self,
-        analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
-        issues: &mut Vec<LinterIssue>,
-    ) {
+    fn run(&self, analyzer: &Analyzer, parser: &Rc<dyn ParserNode>, issues: &mut Vec<LinterIssue>) {
         if matches!(parser.kind(), ParserKind::Optional { .. }) {
             let delegate = &parser.children()[0];
             if analyzer.always_succeeds(delegate) {
@@ -814,7 +769,7 @@ impl LinterRule for UnresolvedSettable {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         // An unresolved settable is the owning `SettableParser` (kind `Settable`, *not* the
@@ -858,7 +813,7 @@ impl LinterRule for UnusedResult {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         // A recursive parser can reach itself, but its own result isn't the one being discarded.
@@ -885,7 +840,7 @@ impl LinterRule for UnusedResult {
 }
 
 /// The children whose results `parser` never uses, except for `unit()`, which discards on purpose.
-fn discarded_children(parser: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
+fn discarded_children(parser: &Rc<dyn ParserNode>) -> Vec<Rc<dyn ParserNode>> {
     let mut children = parser.children();
     match parser.kind() {
         ParserKind::Input { .. } | ParserKind::Not { .. } | ParserKind::Constant { .. } => children,
@@ -922,7 +877,7 @@ impl LinterRule for StrongSettableCycle {
     fn run(
         &self,
         _analyzer: &Analyzer,
-        parser: &Rc<dyn HasChildren>,
+        parser: &Rc<dyn ParserNode>,
         issues: &mut Vec<LinterIssue>,
     ) {
         if on_strong_cycle(parser) {
@@ -944,13 +899,13 @@ impl LinterRule for StrongSettableCycle {
 /// walk at every `SettableRef` node, whose one outgoing edge is the `Weak` upgrade that
 /// legitimately breaks a recursive cycle. A `SettableRef` can never anchor a strong cycle, so it's
 /// never itself flagged.
-fn on_strong_cycle(start: &Rc<dyn HasChildren>) -> bool {
+fn on_strong_cycle(start: &Rc<dyn ParserNode>) -> bool {
     if matches!(start.kind(), ParserKind::SettableRef) {
         return false;
     }
     let start_ptr = ptr(start);
     let mut visited: HashSet<*const ()> = HashSet::new();
-    let mut stack: Vec<Rc<dyn HasChildren>> = start.children();
+    let mut stack: Vec<Rc<dyn ParserNode>> = start.children();
     while let Some(node) = stack.pop() {
         if ptr(&node) == start_ptr {
             return true; // returned to `start` without crossing a weak (SettableRef) edge

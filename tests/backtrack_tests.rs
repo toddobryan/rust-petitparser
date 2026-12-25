@@ -10,7 +10,7 @@ use rust_petitparser::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn addr(node: &Rc<dyn HasChildren>) -> *const () {
+fn addr(node: &Rc<dyn ParserNode>) -> *const () {
     node.identity()
 }
 
@@ -18,7 +18,7 @@ fn addr(node: &Rc<dyn HasChildren>) -> *const () {
 /// report.
 fn counted<T: std::fmt::Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> (Transformed<T>, Rc<RefCell<Vec<BacktrackFrame>>>) {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let sink = frames.clone();
@@ -60,7 +60,7 @@ fn detects_reparsed_shared_subparser() {
     let (parser, frames) = counted(&root, |_| true);
     assert!(parser.parse("a12?").is_ok());
 
-    let atom: Rc<dyn HasChildren> = atom;
+    let atom: Rc<dyn ParserNode> = atom;
     let word = atom.children()[0].children()[0].clone();
     let frames = frames.borrow();
     // `word` was called at 1, 2 and 3 by each of the first two choices.
@@ -117,7 +117,7 @@ fn sorts_by_duplicate_count_then_max_hits_with_predicate() {
     assert!(parser.parse("ab!").is_err());
 
     let frames = frames.borrow();
-    let expected: [(Rc<dyn HasChildren>, _); 3] = [
+    let expected: [(Rc<dyn ParserNode>, _); 3] = [
         (top, (4, 1, 3, 4, 0)),
         (hot, (4, 2, 2, 3, 1)),
         (tie, (4, 2, 2, 2, 0)),
@@ -148,7 +148,7 @@ fn resets_between_parses() {
     assert!(parser.parse("a").is_ok());
     let frames = frames.borrow();
     assert_eq!(frames.len(), 1);
-    let leaf: Rc<dyn HasChildren> = leaf;
+    let leaf: Rc<dyn ParserNode> = leaf;
     assert_eq!(addr(&frames[0].node), addr(&leaf));
     // 2, not 4: the counts start again for each parse.
     assert_eq!((frames[0].count, frames[0].duplicate_count()), (2, 1));
@@ -160,7 +160,7 @@ fn resets_between_parses() {
 
 /// `seq3(.., atom.clone(), ..)` wraps each clone in an `Rc` of its own, but the wrappers have
 /// `atom`'s identity, so `transform` hooks `atom` once and its repeated call is reported. Before
-/// `HasChildren::identity`, each wrapper was its own node, called once, and the label had no
+/// `ParserNode::identity`, each wrapper was its own node, called once, and the label had no
 /// frame.
 #[gtest]
 fn sharing_through_seq3_shares_the_frame() {
@@ -177,7 +177,7 @@ fn sharing_through_seq3_shares_the_frame() {
         .filter(|f| matches!(f.node.kind(), ParserKind::Labeled { .. }))
         .collect();
     assert_eq!(atom_frames.len(), 1);
-    let atom: Rc<dyn HasChildren> = atom;
+    let atom: Rc<dyn ParserNode> = atom;
     assert_eq!(addr(&atom_frames[0].node), addr(&atom));
     assert_eq!(numbers(atom_frames[0]), (2, 1, 1, 2, 1));
 }

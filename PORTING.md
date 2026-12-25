@@ -53,10 +53,10 @@ Replace this section at the end of each session.
     `max: Some(1)` or `Trailing`.
   - Dart still has both functions in 7.3.0. If this works well here, propose it upstream.
   - **Hints (2026-12-24).** A new `src/core/shape.rs`, exported from the prelude:
-    `Leaf { nullable: bool }`, `Child(Rc<dyn HasChildren>)`, `Seq(Vec<Shape>)`,
+    `Leaf { nullable: bool }`, `Child(Rc<dyn ParserNode>)`, `Seq(Vec<Shape>)`,
     `Choice(Vec<Shape>)`, `Lookahead(Box<Shape>)` and
     `Repeat { body: Box<Shape>, separator: Option<(Box<Shape>, Trailing)>, min, max }`.
-  - `fn shape(&self) -> Shape` on `HasChildren` has no default, so a parser can't forget it. That's
+  - `fn shape(&self) -> Shape` on `ParserNode` has no default, so a parser can't forget it. That's
     why it goes in before 0.1.0: adding a required method later breaks every custom parser.
   - `children()` becomes a provided method that lists the shape's parsers left to right, `body` before
     `separator`. That gives today's lists exactly, so the lints and `parsers_equal`, which use

@@ -131,7 +131,7 @@ macro_rules! assert_fails_at {
 }
 
 /// The issues upstream's `linter(parser)` reports, which leaves out `LinterType::Info`.
-fn lint<P: HasChildren + 'static>(parser: &Rc<P>) -> Vec<String> {
+fn lint<P: ParserNode + 'static>(parser: &Rc<P>) -> Vec<String> {
     linter(parser.clone(), ALL_LINTER_RULES)
         .into_iter()
         .filter(|issue| issue.severity != LinterType::Info)
@@ -140,7 +140,7 @@ fn lint<P: HasChildren + 'static>(parser: &Rc<P>) -> Vec<String> {
 }
 
 /// The `NestedChoice` issues, which are `Info`, so `lint` leaves them out.
-fn nested_choices<P: HasChildren + 'static>(parser: &Rc<P>) -> Vec<String> {
+fn nested_choices<P: ParserNode + 'static>(parser: &Rc<P>) -> Vec<String> {
     linter(parser.clone(), &[&NestedChoice])
         .into_iter()
         .map(|issue| issue.description)

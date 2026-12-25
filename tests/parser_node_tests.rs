@@ -1,4 +1,4 @@
-//! Tests for the `HasChildren` reflection foundation: every parser reports its immediate
+//! Tests for the `ParserNode` reflection foundation: every parser reports its immediate
 //! sub-parsers, and a tree-walker can recurse through an acyclic parser graph.
 
 use googletest::prelude::*;
@@ -9,7 +9,7 @@ use std::rc::Rc;
 /// Recursively counts nodes in an *acyclic* parser graph. (A recursive grammar's graph has
 /// cycles via `SettableParserRef`, so a real linter would track visited nodes by `Rc`
 /// identity; these tests only walk acyclic parsers.)
-fn count_nodes(node: &Rc<dyn HasChildren>) -> usize {
+fn count_nodes(node: &Rc<dyn ParserNode>) -> usize {
     1 + node.children().iter().map(count_nodes).sum::<usize>()
 }
 
@@ -49,7 +49,7 @@ fn skip_reports_before_delegate_and_after() {
 #[gtest]
 fn walks_a_full_acyclic_tree() {
     // token( map( seq2(char, char) ) ): token + map + seq2 + 2 chars = 5 nodes.
-    let p: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')).map(|t| t).token());
+    let p: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b')).map(|t| t).token());
     assert_that!(count_nodes(&p), eq(5));
 }
 
@@ -76,7 +76,7 @@ fn grammar_root_child_is_its_start_rule() {
     // The grammar's single immediate child is the start rule; walking from there reaches the
     // rest of the (here acyclic) graph.
     assert_that!(g.children().len(), eq(1));
-    let root: Rc<dyn HasChildren> = Rc::new(g);
+    let root: Rc<dyn ParserNode> = Rc::new(g);
     // start (SettableParser) -> body ref (SettableParserRef) -> atom (SettableParser)
     //   -> char('a'); plus the grammar node itself.
     assert_that!(count_nodes(&root), ge(4));
@@ -109,6 +109,6 @@ fn equal_parsers_have_different_identities() {
 /// of its own.
 #[gtest]
 fn a_grammar_is_not_its_start_rule() {
-    let root: Rc<dyn HasChildren> = Rc::new(TinyGrammar::new());
+    let root: Rc<dyn ParserNode> = Rc::new(TinyGrammar::new());
     assert_that!(root.identity(), not(eq(root.children()[0].identity())));
 }

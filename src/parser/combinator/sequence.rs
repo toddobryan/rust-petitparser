@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::core::result::Success;
 use crate::reflection::transform::Rebuilder;
@@ -80,11 +80,11 @@ macro_rules! impl_seq {
             }
         }
 
-        impl <$($value),+> HasChildren for $name<$($value),+>
+        impl <$($value),+> ParserNode for $name<$($value),+>
         where
             $($value: Debug + 'static,)+
         {
-            fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+            fn children(&self) -> Vec<Rc<dyn ParserNode>> {
                 vec![$(self.$field.clone()),+]
             }
 
@@ -189,15 +189,15 @@ impl<T> Clone for SequenceParser<T> {
     }
 }
 
-impl<T: Debug + 'static> HasChildren for SequenceParser<T> {
+impl<T: Debug + 'static> ParserNode for SequenceParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Seq
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         self.parsers
             .iter()
-            .map(|parser| parser.clone() as Rc<dyn HasChildren>)
+            .map(|parser| parser.clone() as Rc<dyn ParserNode>)
             .collect()
     }
 }

@@ -78,10 +78,10 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   printed — `Weak`'s refusal to look past itself is accidentally what keeps today's code safe.
   dart sidesteps this entirely because `Parser.toString()` is just `'$runtimeType'` (shallow, never
   recurses into children) — there's no equivalent "just print the class name" for a `dyn` trait
-  object in Rust without hand-building one from `HasChildren`'s existing kind-flags
+  object in Rust without hand-building one from `ParserNode`'s existing kind-flags
   (`is_settable`/`is_choice`/`is_sequence`/`is_char`/etc., all already non-recursive one-hop checks
   built for the linter). Two designs discussed, not yet built:
-  - Minimal: a `kind_name(&Rc<dyn HasChildren>) -> &'static str` built from the kind flags, used by
+  - Minimal: a `kind_name(&Rc<dyn ParserNode>) -> &'static str` built from the kind flags, used by
     `SettableParserRef::fmt` after `.upgrade()` to print e.g. `"-> SettableParser"` instead of
     `"(Weak)"` — bounded depth 1 always (never calls `{:?}` on the target, just inspects its kind),
     so no recursion risk. Cheap, but still not a full "show me the structure" debug view.
@@ -117,7 +117,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   reaches refcount 0) and, per the entry above, would stack-overflow on `Debug` print once/if that
   becomes recursive. **Investigated whether this is detectable with today's infrastructure — it is
   not, without a new signal.** The reason: `s.set(s.borrow())` (correct) and `s.set(s.clone())`
-  (broken) produce *byte-for-byte identical* `HasChildren::children()` graphs. Traced both by hand:
+  (broken) produce *byte-for-byte identical* `ParserNode::children()` graphs. Traced both by hand:
   in the correct case, `SettableParserRef::children()` upgrades the `Weak` and returns the current
   `RefCell` content, which (post-`.set()`) is the `SettableParserRef` itself — a length-1 self-loop
   at that node's own `Rc::as_ptr`. In the broken case, `SettableParser::children()` reads the same
@@ -127,7 +127,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   built purely on `children()` (including `cycle_set`, which is further scoped to zero-width/
   nullable-prefix reachability for left-recursion specifically — a different, narrower question
   than "is there an unbroken strong cycle anywhere") can tell these two cases apart. To make it
-  detectable: add a new `HasChildren::is_weak_reference(&self) -> bool { false }` default,
+  detectable: add a new `ParserNode::is_weak_reference(&self) -> bool { false }` default,
   overridden `true` only by `SettableParserRef` (the *only* type that can legitimately close a
   cycle — it exists exclusively via `.borrow()`, never by misuse). Then a new rule needs its own
   graph walk (can't reuse `cycle_set` as-is — that one deliberately stops at a sequence's first

@@ -480,7 +480,7 @@ fn choice_parser_with_no_choices_fails_where_it_starts() {
 
 #[gtest]
 fn choice_parser_with_no_choices_is_a_terminal_that_never_matches() {
-    let p: Rc<dyn HasChildren> = Rc::new(ChoiceParser::<char>::new(vec![]));
+    let p: Rc<dyn ParserNode> = Rc::new(ChoiceParser::<char>::new(vec![]));
     let analyzer = Analyzer::new(p.clone());
     expect_that!(analyzer.parsers.len(), eq(1));
     expect_false!(analyzer.is_nullable(&p));

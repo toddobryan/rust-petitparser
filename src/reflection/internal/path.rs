@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    core::{kind::PtrKey, parser::HasChildren},
+    core::{kind::PtrKey, parser::ParserNode},
     reflection::{analyzer::ptr, path::ParserPath},
 };
 
@@ -12,7 +12,7 @@ use crate::{
 /// as dart's `depthFirstSearch` (a `sync*` generator) does. A path that matches isn't extended,
 /// and no path visits a parser twice.
 pub(crate) fn depth_first_search<P: Fn(&ParserPath) -> bool>(
-    source: Rc<dyn HasChildren>,
+    source: Rc<dyn ParserNode>,
     predicate: P,
 ) -> impl Iterator<Item = ParserPath> + use<P> {
     DepthFirstSearch::new(source, predicate)
@@ -26,14 +26,14 @@ struct DepthFirstSearch<P> {
     path: ParserPath,
     /// For each parser on `path` whose children are being tried: its children, and the index of the
     /// next one to try.
-    frames: Vec<(Vec<Rc<dyn HasChildren>>, usize)>,
+    frames: Vec<(Vec<Rc<dyn ParserNode>>, usize)>,
     /// Whether `path`'s last parser has yet to be checked against `predicate`. It has no frame.
     fresh: bool,
     predicate: P,
 }
 
 impl<P> DepthFirstSearch<P> {
-    fn new(source: Rc<dyn HasChildren>, predicate: P) -> Self {
+    fn new(source: Rc<dyn ParserNode>, predicate: P) -> Self {
         Self {
             path: ParserPath::new(vec![source], Vec::new()),
             frames: Vec::new(),
@@ -84,7 +84,7 @@ impl<P: Fn(&ParserPath) -> bool> Iterator for DepthFirstSearch<P> {
 }
 
 pub(crate) fn breadth_first_search(
-    source: &Rc<dyn HasChildren>,
+    source: &Rc<dyn ParserNode>,
     predicate: impl Fn(&ParserPath) -> bool,
 ) -> Option<ParserPath> {
     let mut queue: VecDeque<ParserPath> = VecDeque::new();
@@ -108,11 +108,11 @@ pub(crate) fn breadth_first_search(
     None
 }
 
-type ParentMap = HashMap<PtrKey, Option<(Rc<dyn HasChildren>, usize)>>;
+type ParentMap = HashMap<PtrKey, Option<(Rc<dyn ParserNode>, usize)>>;
 
 pub(crate) fn breadth_first_search_target(
-    source: &Rc<dyn HasChildren>,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    source: &Rc<dyn ParserNode>,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Option<ParserPath> {
     if predicate(source) {
         return Some(ParserPath {
@@ -120,7 +120,7 @@ pub(crate) fn breadth_first_search_target(
             indexes: Vec::new(),
         });
     }
-    let mut queue: VecDeque<Rc<dyn HasChildren>> = VecDeque::new();
+    let mut queue: VecDeque<Rc<dyn ParserNode>> = VecDeque::new();
     queue.push_back(source.clone());
     let mut parents: ParentMap = ParentMap::new();
     parents.insert(ptr(source), None);

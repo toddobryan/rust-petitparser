@@ -3,7 +3,7 @@ use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
 use crate::reflection::transform::{Action, Transformed, transform};
@@ -12,7 +12,7 @@ use crate::reflection::transform::{Action, Transformed, transform};
 #[derive(Clone)]
 pub struct ProgressFrame {
     /// The original node, the one the handler saw, so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// Where the node was called.
     pub context: Context,
 }
@@ -41,7 +41,7 @@ impl Display for ProgressFrame {
 type Output = Box<dyn FnMut(&ProgressFrame)>;
 
 struct ProgressHook {
-    node: Rc<dyn HasChildren>,
+    node: Rc<dyn ParserNode>,
     /// Shared by all the hooks of one call of `progress_with`.
     output: Rc<RefCell<Output>>,
 }
@@ -96,7 +96,7 @@ pub fn progress<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> 
 pub fn progress_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&ProgressFrame) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T> {
     let output: Rc<RefCell<Output>> = Rc::new(RefCell::new(Box::new(output)));
     transform(root, move |node| {

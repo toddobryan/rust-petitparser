@@ -10,14 +10,14 @@ use rust_petitparser::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn addr(node: &Rc<dyn HasChildren>) -> *const () {
+fn addr(node: &Rc<dyn ParserNode>) -> *const () {
     node.identity()
 }
 
 /// Diagnoses `root` with `predicate`, and returns the parser and the frames it will report.
 fn diagnosed<T: std::fmt::Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> (Transformed<T>, Rc<RefCell<Vec<DiagnosticFrame>>>) {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let sink = frames.clone();
@@ -32,10 +32,10 @@ fn diagnosed<T: std::fmt::Debug + 'static>(
 /// Checks a frame's node, position, message and stack, all nodes by pointer.
 fn check_frame(
     frame: &DiagnosticFrame,
-    node: &Rc<dyn HasChildren>,
+    node: &Rc<dyn ParserNode>,
     position: usize,
     message: &str,
-    stack: &[&Rc<dyn HasChildren>],
+    stack: &[&Rc<dyn ParserNode>],
 ) {
     assert_eq!(addr(&frame.node), addr(node), "{frame}");
     assert_eq!(frame.position(), position, "{frame}");
@@ -63,7 +63,7 @@ fn deep_failure_hidden_by_outer_choice() {
     // change the message.
     assert_eq!((failure.position(), failure.message.as_str()), (3, "root"));
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     let choice = root.children()[0].clone();
     let unit = choice.children()[0].clone();
     let group = unit.children()[0].clone();
@@ -106,12 +106,12 @@ fn multiple_failures_at_farthest_position() {
     let (parser, frames) = diagnosed(&root, |_| true);
     assert!(parser.parse("ax").is_err());
 
-    let root: Rc<dyn HasChildren> = root;
+    let root: Rc<dyn ParserNode> = root;
     // `end()` is a skip, whose children are before, delegate and after; the delegate is a wrapper
     // round `choice`, which the handler sees as a node of its own.
     let wrapper = root.children()[1].clone();
-    let left: Rc<dyn HasChildren> = left;
-    let right: Rc<dyn HasChildren> = right;
+    let left: Rc<dyn ParserNode> = left;
+    let right: Rc<dyn ParserNode> = right;
     let b = left.children()[1].clone();
     let c = right.children()[1].clone();
     let frames = frames.borrow();

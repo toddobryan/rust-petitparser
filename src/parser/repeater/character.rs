@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::core::{
     context::{Context, HasContext},
     kind::{KeyedFn, ParserKind},
-    parser::{HasChildren, Parser},
+    parser::{Parser, ParserNode},
     result::ParseResult,
 };
 use crate::reflection::transform::Rebuilder;
@@ -48,8 +48,8 @@ impl Debug for CharacterRepeatingParser {
     }
 }
 
-impl HasChildren for CharacterRepeatingParser {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl ParserNode for CharacterRepeatingParser {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 

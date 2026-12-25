@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::{Debug, Display};
@@ -117,10 +117,8 @@ pub struct SeparatedListRepeatingParser<T, Sep> {
     pub trailing: Trailing,
 }
 
-impl<T: Debug + 'static, Sep: Debug + 'static> HasChildren
-    for SeparatedListRepeatingParser<T, Sep>
-{
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static, Sep: Debug + 'static> ParserNode for SeparatedListRepeatingParser<T, Sep> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.separator.clone()]
     }
 

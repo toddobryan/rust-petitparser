@@ -1,17 +1,17 @@
 use std::{collections::HashSet, iter::zip, rc::Rc};
 
 use crate::{
-    core::{kind::PtrKey, parser::HasChildren},
+    core::{kind::PtrKey, parser::ParserNode},
     reflection::analyzer::ptr,
 };
 
-pub(crate) fn parsers_equal(p1: &Rc<dyn HasChildren>, p2: &Rc<dyn HasChildren>) -> bool {
+pub(crate) fn parsers_equal(p1: &Rc<dyn ParserNode>, p2: &Rc<dyn ParserNode>) -> bool {
     structurally_eq(p1.clone(), p2.clone(), &mut HashSet::new())
 }
 
 fn structurally_eq(
-    p1: Rc<dyn HasChildren>,
-    p2: Rc<dyn HasChildren>,
+    p1: Rc<dyn ParserNode>,
+    p2: Rc<dyn ParserNode>,
     seen: &mut HashSet<(PtrKey, PtrKey)>,
 ) -> bool {
     if ptr(&p1) == ptr(&p2) {
@@ -28,8 +28,8 @@ fn structurally_eq(
 }
 
 pub(crate) fn is_parser_iterable_equal(
-    first: &[Rc<dyn HasChildren>],
-    second: &[Rc<dyn HasChildren>],
+    first: &[Rc<dyn ParserNode>],
+    second: &[Rc<dyn ParserNode>],
 ) -> bool {
     first
         .iter()
@@ -46,7 +46,7 @@ mod tests {
     use super::*;
     use crate::prelude::*;
 
-    fn rc<T: Debug + 'static>(p: impl Parser<T>) -> Rc<dyn HasChildren> {
+    fn rc<T: Debug + 'static>(p: impl Parser<T>) -> Rc<dyn ParserNode> {
         Rc::new(p)
     }
 

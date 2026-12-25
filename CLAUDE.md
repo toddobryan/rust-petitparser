@@ -75,7 +75,7 @@ crate. Single `Cargo.lock` at the root.
 
 `src/lib.rs` keeps `core`/`matcher`/`parser` as `pub(crate)`; the only public surface is
 `pub mod prelude` plus a re-export of `grammar`. Downstream code (and the example grammars) does
-`use rust_petitparser::prelude::*;` — the prelude re-exports the `Parser` trait, `HasChildren`,
+`use rust_petitparser::prelude::*;` — the prelude re-exports the `Parser` trait, `ParserNode`,
 `ParserExt`, `Context`/`Success`/`Failure`/`ParseResult`, `Token`, all parser constructors, the
 `assert_success!`/`assert_failure!` macros, and `grammar`.
 
@@ -87,7 +87,7 @@ src/
   core/
     context.rs    - Context, Success, Failure, ParseResult
     location.rs   - TextLocation (1-based line and column), location_at
-    parser.rs     - Parser<T> trait + HasChildren supertrait (see "Storage model" section)
+    parser.rs     - Parser<T> trait + ParserNode supertrait (see "Storage model" section)
     result.rs     - ParseResult type alias
     token.rs      - Token<T>
     test_helpers.rs
@@ -149,17 +149,17 @@ benches/
   parse_grammars.rs - criterion parse/build benchmarks over the Dart + Smalltalk grammars
 ```
 
-## Storage model: `Rc<dyn Parser<T>>` everywhere + `HasChildren` (current design)
+## Storage model: `Rc<dyn Parser<T>>` everywhere + `ParserNode` (current design)
 The combinator core was redesigned (landed on `main`, commits `363633f`/`6d73303`; an abandoned
 alternative was evaluated and discarded, see below). Two intertwined changes:
 
 **1. `Parser<T>` storage is `Rc<dyn Parser<T>>`, not a monomorphized generic.** Every combinator
 that holds a sub-parser stores it as `Rc<dyn Parser<T>>` (dynamic dispatch) rather than a bare
 generic `P: Parser<T>` (static dispatch). Consequences:
-- The trait gained two supertraits: `pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static`.
+- The trait gained two supertraits: `pub trait Parser<T: Debug + 'static>: Debug + ParserNode + 'static`.
   The `'static` (on both `T` and `Self`) is what lets `ParserExt` methods do `Rc::new(self)` →
   `Rc<dyn Parser<T>>` *without* restating `Self: 'static` on every method — satisfying `Parser<T>`
-  already implies it. `HasChildren` is the reflection hook (see below).
+  already implies it. `ParserNode` is the reflection hook (see below).
 - Combinator structs dropped their parser-type generic: `MapParser<T, P, F>` → `MapParser<T, F>`,
   `ConstantParser<T, P, V>` → `ConstantParser<T, V>`, `LabeledParser<P, T>` → `LabeledParser<T>`,
   `SkipParser<A, Aft, B, Bef, P, T>` → `SkipParser<Aft, Bef, T>`, `PossessiveRepeatingParser<P>` →
@@ -176,14 +176,14 @@ generic `P: Parser<T>` (static dispatch). Consequences:
 
 The measured cost of this, and the alternative we abandoned, are in [docs/design.md](docs/design.md).
 
-**2. `HasChildren` — required reflection supertrait (linter groundwork).**
-`pub trait HasChildren: Debug { fn children(&self) -> Vec<Rc<dyn HasChildren>>; }`, a *required*
+**2. `ParserNode` — required reflection supertrait (linter groundwork).**
+`pub trait ParserNode: Debug { fn children(&self) -> Vec<Rc<dyn ParserNode>>; }`, a *required*
 supertrait of `Parser<T>` (no opt-out, no default impl). It is deliberately **not** generic over
 the value type: a parser's children may each produce a different `T`, so a tree-walker needs one
 non-generic `dyn` handle to recurse through — this trait *cannot* be folded into `Parser<T>` and
 cannot be eliminated, only made mandatory (which is what gives universal linter support).
 - Combinator `children()` returns its stored delegate(s) `Rc<dyn Parser<Ti>>` upcast to
-  `Rc<dyn HasChildren>` — a one-liner, because of the `Rc` storage. The upcast is via **trait
+  `Rc<dyn ParserNode>` — a one-liner, because of the `Rc` storage. The upcast is via **trait
   upcasting** (stable Rust 1.86+, available on edition 2024); `vec![self.delegate.clone()]` coerces
   without an explicit `as`, since the fn return type propagates as the expected element type making
   the array literal a coercion site. Multi-delegate combinators list all (e.g. `SkipParser` →
@@ -191,14 +191,14 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
 - `SettableParser`/`SettableParserRef` return their current wrapped delegate; the `#[grammar]` macro
   emits `children()` for the generated grammar struct (returns the start rule — a linter walks
   transitively from there). Exported from the prelude.
-- **A real linter walk must dedupe by `HasChildren::identity()`** — recursive grammars are cyclic
-  via `SettableParserRef`, so naive recursion loops forever. `tests/has_children_tests.rs` only
+- **A real linter walk must dedupe by `ParserNode::identity()`** — recursive grammars are cyclic
+  via `SettableParserRef`, so naive recursion loops forever. `tests/parser_node_tests.rs` only
   deep-walks *acyclic* parsers for this reason. `identity()` is a parser's address, except that an
   `Rc` forwards it to the parser inside (since 2026-12-22), so the wrapper `seq2`/`choice!` put
   around each argument is the same node as what it wraps. Don't use `Rc::as_ptr` or `Rc::ptr_eq`
   for nodes: they tell a wrapper apart from its parser. Only a parser that passes both `kind()` and
   `children()` through may override `identity()`.
-- **Custom `Parser` authors must impl `HasChildren`** (the one obligation the supertrait imposes).
+- **Custom `Parser` authors must impl `ParserNode`** (the one obligation the supertrait imposes).
   The only hand-written custom parser in the examples, `TabularDefinition` (`tabular.rs`), has a
   manual impl returning its four config sub-parsers — the template to follow.
 - **They must also impl `Parser::rebuild`** (since 2026-12-21, for `transform`; see
@@ -211,8 +211,8 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
 
 ## Key Design Decisions
 - `Parser<T>` is generic over `T` (not an associated type), and carries supertraits:
-  `pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static` (see "Storage model" above
-  for the `'static`/`HasChildren` rationale, and "Every value type is `Debug`" below). A struct needs `PhantomData<T>` only when none of
+  `pub trait Parser<T: Debug + 'static>: Debug + ParserNode + 'static` (see "Storage model" above
+  for the `'static`/`ParserNode` rationale, and "Every value type is `Debug`" below). A struct needs `PhantomData<T>` only when none of
   its fields use `T`, such as the result type of `FlatMapParser`; an `Rc<dyn Parser<T>>` field uses it.
 - `ParserExt<T>: Parser<T> + Sized where T: Debug + 'static` extension trait provides method syntax.
   Blanket impl covers all parsers. Its `where` clause isn't redundant: a bound on a trait's type
@@ -223,7 +223,7 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
   convenience wrapper — these are one-shot leaf calls, never invoked elsewhere in the codebase with a
   pre-existing buffer, so there's no reuse to preserve. `all_matches` takes
   a `Context` instead, so it can search a buffer the caller already holds, from any position.
-- Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: HasChildren + ?Sized> HasChildren for Rc<P>` delegates `children()`.
+- Blanket `impl<T: 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P>` (in `core/parser.rs`) — lets `Rc<P>` and `Rc<dyn Parser<T>>` be used as parsers (delegates `parse_on`/`fast_parse_on`). Needed to share a sub-parser across multiple combinators via `Rc::new(..).clone()` (leaf parsers aren't generally `Clone`; combinators are now `Rc`-backed). `Rc<P>` is `Sized`, so it auto-gets `ParserExt` too. A parallel blanket `impl<P: ParserNode + ?Sized> ParserNode for Rc<P>` delegates `children()`.
 - `ChoiceParser::parse_on` keeps the failures so far in an `Option<Failure>` (avoids needing to separate "first" from "rest").
 - `impl_seq!` macro uses `?` operator with sequential context threading. `impl_seqs!` calls it once
   per size, from a list that names only each size's new part, `Seq4 seq4 (P4, T4, p4)`, carrying
@@ -344,7 +344,7 @@ hit the compiler error cold):
 - `just hooks`, once per clone, turns on the pre-commit formatting check in `.githooks/`.
 - Uses `googletest` crate: `#[gtest]`, `assert_that!`, `eq`, `not`
 - Tests split across multiple files: `character_tests.rs`, `combinator_tests.rs`, `repeater_tests.rs`,
-  `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `has_children_tests.rs` (the `HasChildren`
+  `action_tests.rs`, `matcher_tests.rs`, `misc_tests.rs`, `parser_node_tests.rs` (the `ParserNode`
   tree-walk tests — see "Storage model"), `transform_tests.rs`, `trace_tests.rs`, `progress_tests.rs`, `profile_tests.rs`, `backtrack_tests.rs` and
   `diagnose_tests.rs` (the debug tools), `indent_tests.rs`
 - Each test file defines `assert_success!(parser, input, value, pos)` and `assert_failure!(parser, input, message, pos)`

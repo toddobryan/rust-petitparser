@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -17,8 +17,8 @@ pub struct InputParser<T: Debug> {
     pub message: Option<String>,
 }
 
-impl<T: Debug + 'static> HasChildren for InputParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for InputParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

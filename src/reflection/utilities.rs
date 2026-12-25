@@ -8,7 +8,7 @@ use std::{
 };
 
 use crate::{
-    core::{kind::ParserKind, parser::HasChildren},
+    core::{kind::ParserKind, parser::ParserNode},
     parser::repeater::separated::Trailing,
     reflection::analyzer::{PtrKey, ptr},
 };
@@ -16,21 +16,21 @@ use crate::{
 /// One step of a parser that runs its children in order (see [`sequence_steps`] and
 /// [`follow_steps`]).
 pub(crate) struct SequenceStep {
-    pub parser: Rc<dyn HasChildren>,
+    pub parser: Rc<dyn ParserNode>,
     /// The step may run zero times, so the next step can come first even if `parser` itself can't
     /// match empty.
     pub optional: bool,
 }
 
 impl SequenceStep {
-    fn required(parser: Rc<dyn HasChildren>) -> Self {
+    fn required(parser: Rc<dyn ParserNode>) -> Self {
         SequenceStep {
             parser,
             optional: false,
         }
     }
 
-    fn optional(parser: Rc<dyn HasChildren>) -> Self {
+    fn optional(parser: Rc<dyn ParserNode>) -> Self {
         SequenceStep {
             parser,
             optional: true,
@@ -45,7 +45,7 @@ impl SequenceStep {
 /// separator is optional because a single element needs none; like dart, this ignores `min`. A lazy
 /// or greedy repeater's delegate is optional only when `min` is 0. Its limit is optional because it's
 /// a lookahead that consumes nothing.
-pub(crate) fn sequence_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceStep>> {
+pub(crate) fn sequence_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
         ParserKind::Trim => {
             let [before, delegate, after] = trim_parts(parser);
@@ -81,7 +81,7 @@ pub(crate) fn sequence_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<Sequenc
 /// The steps `parser` runs in order, for follow-set analysis, or `None` if its children are simply
 /// followed by whatever follows `parser`. Unlike [`sequence_steps`], a part that can repeat is
 /// listed more than once, which is how the analysis learns what can follow it on the next round.
-pub(crate) fn follow_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceStep>> {
+pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
         ParserKind::Trim => {
             let [before, delegate, after] = trim_parts(parser);
@@ -125,36 +125,36 @@ pub(crate) fn follow_steps(parser: &Rc<dyn HasChildren>) -> Option<Vec<SequenceS
     }
 }
 
-pub(crate) fn trim_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 3] {
+pub(crate) fn trim_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>; 3] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("Trim should always have three children")
     };
     parts
 }
 
-fn separated_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
+fn separated_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>; 2] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("SeparatedListRepeating should always have two children")
     };
     parts
 }
 
-pub(crate) fn limited_parts(parser: &Rc<dyn HasChildren>) -> [Rc<dyn HasChildren>; 2] {
+pub(crate) fn limited_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>; 2] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("GreedyRepeating and LazyRepeating should always have two children")
     };
     parts
 }
 
-fn each_child_once(parser: &Rc<dyn HasChildren>) -> Vec<SequenceStep> {
+fn each_child_once(parser: &Rc<dyn ParserNode>) -> Vec<SequenceStep> {
     let children = parser.children();
     children.into_iter().map(SequenceStep::required).collect()
 }
 
 /// A parser that matches the empty input on its own — the leaf/repeater cases the analyzer's
 /// first-set seeding needs (dart's `isNullable`). Replaces the old
-/// `HasChildren::is_directly_nullable` flag; classified straight off `kind()`.
-pub(crate) fn is_directly_nullable(p: &Rc<dyn HasChildren>) -> bool {
+/// `ParserNode::is_directly_nullable` flag; classified straight off `kind()`.
+pub(crate) fn is_directly_nullable(p: &Rc<dyn ParserNode>) -> bool {
     matches!(
         p.kind(),
         ParserKind::Position
@@ -174,14 +174,14 @@ pub(crate) fn is_directly_nullable(p: &Rc<dyn HasChildren>) -> bool {
 /// `SequentialParser` marker. `Trim` and the separated repeater carry that marker in dart but are
 /// left out here, because some of their children can run zero times or repeat; [`sequence_steps`]
 /// and [`follow_steps`] handle them separately.
-pub(crate) fn is_sequence(parser: &Rc<dyn HasChildren>) -> bool {
+pub(crate) fn is_sequence(parser: &Rc<dyn ParserNode>) -> bool {
     matches!(parser.kind(), ParserKind::Seq | ParserKind::Skip)
 }
 
 /// A repeater: our stand-in for dart's `parser is RepeatingParser`, so it includes the separated
 /// repeater, as dart's class does. `CharacterRepeating` is left out because dart's
 /// `RepeatingCharacterParser` isn't a `RepeatingParser`; it's a leaf with no delegate.
-pub(crate) fn is_repeating(parser: &Rc<dyn HasChildren>) -> bool {
+pub(crate) fn is_repeating(parser: &Rc<dyn ParserNode>) -> bool {
     matches!(
         parser.kind(),
         ParserKind::PossessiveRepeating { .. }
@@ -196,8 +196,8 @@ pub(crate) fn is_repeating(parser: &Rc<dyn HasChildren>) -> bool {
 /// sentinel. Our sets hold pointers, which have no `kind()` to ask, so collect those pointers once up
 /// front.
 pub(crate) fn nullable_terminals(
-    parsers: &[Rc<dyn HasChildren>],
-    sentinel: &Rc<dyn HasChildren>,
+    parsers: &[Rc<dyn ParserNode>],
+    sentinel: &Rc<dyn ParserNode>,
 ) -> HashSet<PtrKey> {
     parsers
         .iter()

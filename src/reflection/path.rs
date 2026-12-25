@@ -1,15 +1,15 @@
 use std::rc::Rc;
 
-use crate::{core::parser::HasChildren, reflection::analyzer::ptr};
+use crate::{core::parser::ParserNode, reflection::analyzer::ptr};
 
 #[derive(Clone, Debug)]
 pub struct ParserPath {
-    pub parsers: Vec<Rc<dyn HasChildren>>,
+    pub parsers: Vec<Rc<dyn ParserNode>>,
     pub indexes: Vec<usize>,
 }
 
 impl ParserPath {
-    pub fn new(parsers: Vec<Rc<dyn HasChildren>>, indexes: Vec<usize>) -> Self {
+    pub fn new(parsers: Vec<Rc<dyn ParserNode>>, indexes: Vec<usize>) -> Self {
         assert!(!parsers.is_empty(), "parsers cannot be empty");
         assert!(
             indexes.len() == parsers.len() - 1,
@@ -23,11 +23,11 @@ impl ParserPath {
         ParserPath { parsers, indexes }
     }
 
-    pub fn source(&self) -> Rc<dyn HasChildren> {
+    pub fn source(&self) -> Rc<dyn ParserNode> {
         self.parsers[0].clone()
     }
 
-    pub fn target(&self) -> Rc<dyn HasChildren> {
+    pub fn target(&self) -> Rc<dyn ParserNode> {
         self.parsers.last().unwrap().clone()
     }
 
@@ -41,11 +41,11 @@ impl ParserPath {
         self.parsers.is_empty()
     }
 
-    pub fn contains(&self, parser: &Rc<dyn HasChildren>) -> bool {
+    pub fn contains(&self, parser: &Rc<dyn ParserNode>) -> bool {
         self.parsers.iter().any(|p| ptr(p) == ptr(parser))
     }
 
-    pub fn push(&mut self, parser: Rc<dyn HasChildren>, index: usize) {
+    pub fn push(&mut self, parser: Rc<dyn ParserNode>, index: usize) {
         self.parsers.push(parser.clone());
         self.indexes.push(index);
     }

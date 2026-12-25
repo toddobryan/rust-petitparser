@@ -3,7 +3,7 @@ use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
@@ -14,7 +14,7 @@ use crate::reflection::transform::{Action, Transformed, transform};
 #[derive(Clone)]
 pub struct TraceEvent {
     /// The original node, the one the handler saw, so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// Where the node was called.
     pub context: Context,
     /// `None` on entry. On exit, the result, with the value as its `{:?}` text.
@@ -61,7 +61,7 @@ impl TraceState {
 }
 
 struct TraceHook {
-    node: Rc<dyn HasChildren>,
+    node: Rc<dyn ParserNode>,
     state: Rc<TraceState>,
 }
 
@@ -143,7 +143,7 @@ pub fn trace<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T> {
 pub fn trace_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&TraceEvent) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T> {
     let state = Rc::new(TraceState {
         output: RefCell::new(Box::new(output)),

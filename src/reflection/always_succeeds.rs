@@ -7,7 +7,7 @@ use std::{collections::HashSet, rc::Rc};
 use crate::{
     core::{
         kind::{ParserKind, PtrKey},
-        parser::HasChildren,
+        parser::ParserNode,
     },
     parser::repeater::separated::Trailing,
     reflection::{
@@ -18,7 +18,7 @@ use crate::{
 
 /// Computes the parsers in `parsers` that always succeed. Starts with none and adds them until a
 /// full pass finds no more, so a recursive rule is added only if it has a way out that can't fail.
-pub(crate) fn compute_always_succeeds(parsers: &[Rc<dyn HasChildren>]) -> HashSet<PtrKey> {
+pub(crate) fn compute_always_succeeds(parsers: &[Rc<dyn ParserNode>]) -> HashSet<PtrKey> {
     let mut always_succeeds: HashSet<PtrKey> = HashSet::new();
     loop {
         let mut changed: bool = false;
@@ -36,7 +36,7 @@ pub(crate) fn compute_always_succeeds(parsers: &[Rc<dyn HasChildren>]) -> HashSe
 }
 
 /// Whether `parser` always succeeds, given that everything in `set_so_far` does.
-fn succeeds_always(parser: &Rc<dyn HasChildren>, set_so_far: &HashSet<PtrKey>) -> bool {
+fn succeeds_always(parser: &Rc<dyn ParserNode>, set_so_far: &HashSet<PtrKey>) -> bool {
     match parser.kind() {
         ParserKind::Epsilon(_)
         | ParserKind::Success(_)

@@ -1,6 +1,6 @@
 use crate::core::context::Context;
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -12,8 +12,8 @@ pub struct LabeledParser<T> {
     pub label: String,
 }
 
-impl<T: Clone + Debug + 'static> HasChildren for LabeledParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Clone + Debug + 'static> ParserNode for LabeledParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 

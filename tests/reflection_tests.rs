@@ -16,11 +16,11 @@ use std::fmt::Debug;
 use std::{cell::Cell, collections::BTreeSet, rc::Rc};
 
 /// Thin data-pointer identity of a node, for order-independent set membership.
-fn addr(p: &Rc<dyn HasChildren>) -> *const () {
+fn addr(p: &Rc<dyn ParserNode>) -> *const () {
     p.identity()
 }
 
-fn contains(nodes: &[Rc<dyn HasChildren>], target: &Rc<dyn HasChildren>) -> bool {
+fn contains(nodes: &[Rc<dyn ParserNode>], target: &Rc<dyn ParserNode>) -> bool {
     nodes.iter().any(|n| Rc::ptr_eq(n, target))
 }
 
@@ -31,7 +31,7 @@ fn contains(nodes: &[Rc<dyn HasChildren>], target: &Rc<dyn HasChildren>) -> bool
 #[gtest]
 fn all_children_single() {
     // dart: inner = char('a'); parser = inner.plus(); allChildren(parser) == {inner}; allChildren(inner) empty.
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').plus());
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').plus());
     let a = Analyzer::new(parser.clone());
     let inner = parser.children()[0].clone(); // the char('a') node as it lives in the graph
     let kids = a.all_children(&parser);
@@ -43,7 +43,7 @@ fn all_children_single() {
 #[gtest]
 fn all_children_multiple() {
     // dart: parser = inner1 & inner2; allChildren(parser) == {inner1, inner2}.
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')));
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b')));
     let a = Analyzer::new(parser.clone());
     let inner1 = parser.children()[0].clone();
     let inner2 = parser.children()[1].clone();
@@ -60,7 +60,7 @@ fn all_children_repeated_distinct_instances_not_deduped() {
     // dart's 'repeated': `inner1 | inner2 | inner2` with inner2 the SAME object twice dedups to
     // {inner1, inner2} (2). Our combinators re-wrap each arg in Rc::new, so the two char('b')
     // arms are distinct nodes -> 3, not 2. Same re-wrap divergence as parsers_raw_rc_share.
-    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b'), char('b')));
+    let parser: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b'), char('b')));
     let a = Analyzer::new(parser.clone());
     assert_that!(a.all_children(&parser).len(), eq(3));
 }
@@ -73,7 +73,7 @@ fn all_children_self_reference_terminates() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(s_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let a = Analyzer::new(root.clone());
     let kids = a.all_children(&root);
     assert_that!(kids.is_empty(), is_false());
@@ -94,7 +94,7 @@ fn all_children_recursive_terminates_over_cycle() {
     let mut cap: SettableParser<()> = SettableParser::undefined();
     let parser: Rc<dyn Parser<()>> = Rc::new(choice!(char('a').constant(()), cap.borrow()));
     cap.set(parser.clone());
-    let root: Rc<dyn HasChildren> = parser.clone();
+    let root: Rc<dyn ParserNode> = parser.clone();
     let a = Analyzer::new(root.clone());
     let kids = a.all_children(&root);
 
@@ -123,7 +123,7 @@ fn all_children_recursive_terminates_over_cycle() {
 #[gtest]
 fn find_path_simple() {
     // dart: parser = char('a'); findPathTo(parser, parser) -> [parser], indexes empty.
-    let root: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let root: Rc<dyn ParserNode> = Rc::new(char('a'));
     let a = Analyzer::new(root.clone());
     let is_root = |p: &ParserPath| Rc::ptr_eq(&p.target(), &root);
 
@@ -144,7 +144,7 @@ fn find_path_choice() {
     // dart: parser = terminal | terminal (shared terminal) -> 2 paths to the one terminal. Our
     // arms are distinct, so: a path to a *specific* arm is unique ([parser, arm], index [0]); and
     // a kind()-predicate matching any char finds *both* arms -> 2 paths.
-    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let parser: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(parser.clone());
     let arm0 = parser.children()[0].clone();
 
@@ -168,7 +168,7 @@ fn find_path_finds_shortest() {
     // dart's 'length': a shared terminal reachable directly (len 2) and via a repeater (len 3);
     // findPath returns the shortest. Reproduced with a kind()-predicate over distinct chars:
     // seq2(char('a'), char('b').star()) has a char at depth 1 (first arm) and depth 2 (star child).
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b').star()));
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b').star()));
     let a = Analyzer::new(parser.clone());
     let is_char = |p: &ParserPath| matches!(p.target().kind(), ParserKind::Char { .. });
 
@@ -186,7 +186,7 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
     let mut s: SettableParser<()> = SettableParser::undefined();
     let s_ref = s.borrow();
     s.set(s_ref);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let a = Analyzer::new(root.clone());
     let paths: Vec<_> = a.find_all_paths(&root, |_: &ParserPath| false).collect();
     assert_that!(paths.is_empty(), is_true());
@@ -194,7 +194,7 @@ fn find_all_paths_false_predicate_is_empty_and_terminates() {
 
 #[gtest]
 fn find_path_to_itself() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let root: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let a = Analyzer::new(root.clone());
     let path = a.find_path_to(&root, &root).unwrap();
     assert!(Rc::ptr_eq(&path.source(), &root));
@@ -206,7 +206,7 @@ fn find_path_to_itself() {
 #[gtest]
 fn find_path_to_child() {
     // seq2(char('a'), char('b').star()): the 'b' is child 0 of child 1.
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b').star()));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b').star()));
     let a = Analyzer::new(root.clone());
     let star = root.children()[1].clone();
     let b = star.children()[0].clone();
@@ -225,7 +225,7 @@ fn find_path_to_finds_shortest() {
     // depth-first search would find it first.
     let mut rule: SettableParser<char> = SettableParser::undefined();
     rule.set(char('a'));
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
     let a = Analyzer::new(root.clone());
     let path = a.find_path_to(&root, &body(&rule)).unwrap();
     assert_eq!(path.parsers.len(), 3); // [root, reference, body], not [root, star, reference, body]
@@ -237,7 +237,7 @@ fn find_all_paths_to_finds_every_route() {
     // The same graph as above, where both routes lead to the rule's body.
     let mut rule: SettableParser<char> = SettableParser::undefined();
     rule.set(char('a'));
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(rule.borrow().star(), rule.borrow()));
     let a = Analyzer::new(root.clone());
     let target = body(&rule);
     let paths: Vec<_> = a.find_all_paths_to(&root, &target).collect();
@@ -250,7 +250,7 @@ fn find_all_paths_to_finds_every_route() {
 #[gtest]
 fn find_path_to_unreachable_target_is_none() {
     // Paths only go down, from a parser to its children.
-    let root: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = Analyzer::new(root.clone());
     let children = root.children();
     assert!(a.find_path_to(&children[0], &root).is_none());
@@ -264,7 +264,7 @@ fn find_path_terminates_on_a_cycle() {
     let s_ref = s.borrow();
     s.set(s_ref);
     let s_body = body(&s);
-    let root: Rc<dyn HasChildren> = Rc::new(s);
+    let root: Rc<dyn ParserNode> = Rc::new(s);
     let a = Analyzer::new(root.clone());
     assert!(a.find_path(&root, &|_| false).is_none());
     assert!(a.find_path_to(&s_body, &root).is_none());
@@ -280,7 +280,7 @@ fn find_path_deep_diamond() {
     for _ in 0..25 {
         node = Rc::new(choice!(node.clone(), node));
     }
-    let root: Rc<dyn HasChildren> = node;
+    let root: Rc<dyn ParserNode> = node;
     let mut leaf = root.clone();
     while let Some(child) = leaf.children().first() {
         leaf = child.clone();
@@ -306,7 +306,7 @@ fn find_all_paths_is_lazy() {
     for _ in 0..25 {
         node = Rc::new(choice!(node.clone(), node));
     }
-    let root: Rc<dyn HasChildren> = node;
+    let root: Rc<dyn ParserNode> = node;
     let a = Analyzer::new(root.clone());
     let calls = Cell::new(0);
     let is_char = |p: &ParserPath| {
@@ -332,16 +332,16 @@ fn find_all_paths_is_lazy() {
 #[should_panic(expected = "source is not part of this analyzer")]
 fn find_path_unknown_source_panics() {
     let a = Analyzer::new(Rc::new(char('a')));
-    let other: Rc<dyn HasChildren> = Rc::new(char('b'));
+    let other: Rc<dyn ParserNode> = Rc::new(char('b'));
     a.find_path(&other, &|_| true);
 }
 
 #[gtest]
 #[should_panic(expected = "target is not part of this analyzer")]
 fn find_path_to_unknown_target_panics() {
-    let root: Rc<dyn HasChildren> = Rc::new(char('a'));
+    let root: Rc<dyn ParserNode> = Rc::new(char('a'));
     let a = Analyzer::new(root.clone());
-    let other: Rc<dyn HasChildren> = Rc::new(char('b'));
+    let other: Rc<dyn ParserNode> = Rc::new(char('b'));
     a.find_path_to(&root, &other);
 }
 
@@ -350,7 +350,7 @@ fn find_path_to_unknown_target_panics() {
 fn parser_path_rejects_an_index_to_the_wrong_child() {
     // Ported from upstream 319fdd9. `choice!` wraps each alternative in its own `Rc`, so `a` is
     // taken from the choice's children rather than built beforehand.
-    let parent: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let parent: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let a = parent.children()[0].clone();
     ParserPath::new(vec![parent, a], vec![1]);
 }
@@ -360,7 +360,7 @@ fn parser_path_rejects_an_index_to_the_wrong_child() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// The first set of `p` as labels, like [`follow`]: "" stands for "can match the empty input".
-fn first(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
+fn first(analyzer: &Analyzer, p: &Rc<dyn ParserNode>) -> BTreeSet<String> {
     let mut labels: BTreeSet<String> = analyzer.first_set(p).iter().map(label).collect();
     if analyzer.is_nullable(p) {
         labels.insert(String::new());
@@ -373,9 +373,9 @@ fn first(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
 #[gtest]
 fn analyzer_takes_the_callers_rc_for_a_wrapped_parser() {
     let a: Rc<dyn Parser<char>> = Rc::new(char('a'));
-    let root: Rc<dyn HasChildren> = Rc::new(seq2(a.clone(), char('b')));
+    let root: Rc<dyn ParserNode> = Rc::new(seq2(a.clone(), char('b')));
     let analyzer = Analyzer::new(root.clone());
-    let a: Rc<dyn HasChildren> = a;
+    let a: Rc<dyn ParserNode> = a;
 
     let first_set = analyzer.first_set(&a);
     assert_that!(first_set.len(), eq(1));
@@ -392,7 +392,7 @@ fn analyzer_takes_the_callers_rc_for_a_wrapped_parser() {
 #[gtest]
 fn first_set_empty_string() {
     // It is a leaf, so it's in its own first set, like epsilon().
-    let parser: Rc<dyn HasChildren> = Rc::new(string(""));
+    let parser: Rc<dyn ParserNode> = Rc::new(string(""));
     let analyzer = Analyzer::new(parser.clone());
     let first_set = analyzer.first_set(&parser);
     assert_that!(first_set.len(), eq(1));
@@ -403,14 +403,14 @@ fn first_set_empty_string() {
 #[gtest]
 fn first_set_trimming_non_nullable_delegate() {
     // The delegate has to consume, so the right trimmer can't come first.
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').trim_with(char(' '), char('!')));
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').trim_with(char(' '), char('!')));
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(first(&analyzer, &parser), eq(&labels(&[" ", "a"])));
 }
 
 #[gtest]
 fn first_set_trimming_nullable_delegate() {
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').opt().trim_with(char(' '), char('!')));
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(first(&analyzer, &parser), eq(&labels(&[" ", "a", "!", ""])));
 }
@@ -418,7 +418,7 @@ fn first_set_trimming_nullable_delegate() {
 #[gtest]
 fn first_set_separated_non_nullable_element() {
     // Not in dart: the element has to consume, so the separator can't come first.
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').plus_sep(char(','), Trailing::Disallowed));
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').plus_sep(char(','), Trailing::Disallowed));
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(first(&analyzer, &parser), eq(&labels(&["a"])));
 }
@@ -427,7 +427,7 @@ fn first_set_separated_non_nullable_element() {
 fn first_set_separated_nullable_element() {
     // The first half of dart's 'separated repeating (nullable element)'. An epsilon() member would
     // be labelled by its Debug, so this also checks that it's filtered out.
-    let parser: Rc<dyn HasChildren> = Rc::new(epsilon().plus_sep(char(','), Trailing::Disallowed));
+    let parser: Rc<dyn ParserNode> = Rc::new(epsilon().plus_sep(char(','), Trailing::Disallowed));
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(first(&analyzer, &parser), eq(&labels(&[",", ""])));
 }
@@ -436,15 +436,15 @@ fn first_set_separated_nullable_element() {
 fn first_set_limited_repeater() {
     // dart's 'limited repeating', plus the greedy repeaters. The delegate has to run at least once
     // in a plus, so its limit can't come first.
-    let plus_lazy: Rc<dyn HasChildren> = Rc::new(char('a').plus_lazy(char('b')));
-    let plus_greedy: Rc<dyn HasChildren> = Rc::new(char('a').plus_greedy(char('b')));
+    let plus_lazy: Rc<dyn ParserNode> = Rc::new(char('a').plus_lazy(char('b')));
+    let plus_greedy: Rc<dyn ParserNode> = Rc::new(char('a').plus_greedy(char('b')));
     for parser in [plus_lazy, plus_greedy] {
         let analyzer = Analyzer::new(parser.clone());
         assert_that!(first(&analyzer, &parser), eq(&labels(&["a"])));
     }
 
-    let star_lazy: Rc<dyn HasChildren> = Rc::new(char('a').star_lazy(char('b')));
-    let star_greedy: Rc<dyn HasChildren> = Rc::new(char('a').star_greedy(char('b')));
+    let star_lazy: Rc<dyn ParserNode> = Rc::new(char('a').star_lazy(char('b')));
+    let star_greedy: Rc<dyn ParserNode> = Rc::new(char('a').star_greedy(char('b')));
     for parser in [star_lazy, star_greedy] {
         let analyzer = Analyzer::new(parser.clone());
         assert_that!(first(&analyzer, &parser), eq(&labels(&["a", "b", ""])));
@@ -459,7 +459,7 @@ fn first_set_limited_repeater() {
 /// as a parser over every printable char and ""; ours are type-erased, so they're labelled by
 /// `kind()` instead: an exact char parser is that char, and "can be followed by the end of input"
 /// is "". Any other member shows up by its `Debug`, so an unexpected one fails visibly.
-fn follow(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
+fn follow(analyzer: &Analyzer, p: &Rc<dyn ParserNode>) -> BTreeSet<String> {
     let mut labels: BTreeSet<String> = analyzer.follow_set(p).iter().map(label).collect();
     if analyzer.is_followed_by_end(p) {
         labels.insert(String::new());
@@ -467,7 +467,7 @@ fn follow(analyzer: &Analyzer, p: &Rc<dyn HasChildren>) -> BTreeSet<String> {
     labels
 }
 
-fn label(p: &Rc<dyn HasChildren>) -> String {
+fn label(p: &Rc<dyn ParserNode>) -> String {
     match p.kind() {
         ParserKind::Char {
             kind: CharKind::Exact(c),
@@ -484,13 +484,13 @@ fn labels(expected: &[&str]) -> BTreeSet<String> {
 /// The node a rule's references lead to: the parser `set` stored. Each `.borrow()` of a rule is its
 /// own node in our graph, with its own follow set, so dart's follow set of the rule is the one on
 /// this node, which every reference shares.
-fn body<T: Debug + 'static>(rule: &SettableParser<T>) -> Rc<dyn HasChildren> {
-    HasChildren::children(rule)[0].clone()
+fn body<T: Debug + 'static>(rule: &SettableParser<T>) -> Rc<dyn ParserNode> {
+    ParserNode::children(rule)[0].clone()
 }
 
 #[gtest]
 fn follow_set_plus() {
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').plus());
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').plus());
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
     assert_that!(
@@ -501,7 +501,7 @@ fn follow_set_plus() {
 
 #[gtest]
 fn follow_set_star() {
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').star());
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').star());
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
     assert_that!(
@@ -512,7 +512,7 @@ fn follow_set_star() {
 
 #[gtest]
 fn follow_set_optional() {
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').opt());
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').opt());
     let analyzer = Analyzer::new(parser.clone());
     let delegate = parser.children()[0].clone();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -521,7 +521,7 @@ fn follow_set_optional() {
 
 #[gtest]
 fn follow_set_choice() {
-    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a'), char('b')));
+    let parser: Rc<dyn ParserNode> = Rc::new(choice!(char('a'), char('b')));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -531,7 +531,7 @@ fn follow_set_choice() {
 
 #[gtest]
 fn follow_set_epsilon_choice() {
-    let parser: Rc<dyn HasChildren> = Rc::new(choice!(char('a').constant(()), epsilon()));
+    let parser: Rc<dyn ParserNode> = Rc::new(choice!(char('a').constant(()), epsilon()));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -541,7 +541,7 @@ fn follow_set_epsilon_choice() {
 
 #[gtest]
 fn follow_set_sequence() {
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b')));
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b')));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -551,7 +551,7 @@ fn follow_set_sequence() {
 
 #[gtest]
 fn follow_set_epsilon_sequence() {
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(epsilon(), char('a')));
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(epsilon(), char('a')));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -561,7 +561,7 @@ fn follow_set_epsilon_sequence() {
 
 #[gtest]
 fn follow_set_optional_sequence() {
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(char('a'), char('b').opt()));
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a'), char('b').opt()));
     let analyzer = Analyzer::new(parser.clone());
     let children = parser.children();
     assert_that!(follow(&analyzer, &parser), eq(&labels(&[""])));
@@ -705,7 +705,7 @@ fn follow_set_self_reference() {
 
 #[gtest]
 fn follow_set_trimming_non_nullable_delegate() {
-    let parser: Rc<dyn HasChildren> =
+    let parser: Rc<dyn ParserNode> =
         Rc::new(seq2(char('a').trim_with(char(' '), char('!')), char('z')));
     let analyzer = Analyzer::new(parser.clone());
     let trim = parser.children()[0].children(); // [left, delegate, right]
@@ -716,7 +716,7 @@ fn follow_set_trimming_non_nullable_delegate() {
 
 #[gtest]
 fn follow_set_trimming_nullable_delegate() {
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(
         char('a').opt().trim_with(char(' '), char('!')),
         char('z'),
     ));
@@ -732,7 +732,7 @@ fn follow_set_trimming_nullable_delegate() {
 
 #[gtest]
 fn follow_set_separated() {
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(
         char('a').plus_with_sep(char(','), Trailing::Disallowed),
         char('z'),
     ));
@@ -745,7 +745,7 @@ fn follow_set_separated() {
 #[gtest]
 fn follow_set_separated_nullable_element() {
     // Dart's test also checks the first set; that half is `first_set_separated_nullable_element`.
-    let parser: Rc<dyn HasChildren> =
+    let parser: Rc<dyn ParserNode> =
         Rc::new(epsilon().plus_with_sep(char(','), Trailing::Disallowed));
     let analyzer = Analyzer::new(parser.clone());
     let separator = parser.children()[1].clone();
@@ -755,7 +755,7 @@ fn follow_set_separated_nullable_element() {
 #[gtest]
 fn follow_set_separated_trailing_allowed() {
     // Not in dart, which has no trailing separators: the last separator can end the list.
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(
         char('a').plus_with_sep(char(','), Trailing::Allowed),
         char('z'),
     ));
@@ -768,7 +768,7 @@ fn follow_set_separated_trailing_allowed() {
 #[gtest]
 fn follow_set_separated_trailing_required() {
     // Not in dart: every element, the last one included, is followed by a separator.
-    let parser: Rc<dyn HasChildren> = Rc::new(seq2(
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(
         char('a').plus_with_sep(char(','), Trailing::Required),
         char('z'),
     ));
@@ -781,7 +781,7 @@ fn follow_set_separated_trailing_required() {
 #[gtest]
 fn follow_set_repeater_running_at_most_once() {
     // Not in dart: with max 1 the delegate isn't followed by itself.
-    let parser: Rc<dyn HasChildren> = Rc::new(char('a').rep(0, Some(1)));
+    let parser: Rc<dyn ParserNode> = Rc::new(char('a').rep(0, Some(1)));
     let analyzer = Analyzer::new(parser.clone());
     assert_that!(follow(&analyzer, &parser.children()[0]), eq(&labels(&[""])));
 }
@@ -789,8 +789,8 @@ fn follow_set_repeater_running_at_most_once() {
 #[gtest]
 fn follow_set_limited_repeater_running_at_most_once() {
     // Not in dart: with max 1 the delegate isn't followed by itself, but still by the limit.
-    let lazy: Rc<dyn HasChildren> = Rc::new(char('a').rep_lazy(char('b'), 0, Some(1)));
-    let greedy: Rc<dyn HasChildren> = Rc::new(char('a').rep_greedy(char('b'), 0, Some(1)));
+    let lazy: Rc<dyn ParserNode> = Rc::new(char('a').rep_lazy(char('b'), 0, Some(1)));
+    let greedy: Rc<dyn ParserNode> = Rc::new(char('a').rep_greedy(char('b'), 0, Some(1)));
     for parser in [lazy, greedy] {
         let analyzer = Analyzer::new(parser.clone());
         let children = parser.children(); // [delegate, limit]
@@ -803,7 +803,7 @@ fn follow_set_limited_repeater_running_at_most_once() {
 // SequenceParser is a sequence to the analyzer, as a `SeqN` is
 // ─────────────────────────────────────────────────────────────────────────────
 
-fn sequence<T: Debug + 'static>(parts: Vec<Rc<dyn Parser<T>>>) -> Rc<dyn HasChildren> {
+fn sequence<T: Debug + 'static>(parts: Vec<Rc<dyn Parser<T>>>) -> Rc<dyn ParserNode> {
     Rc::new(SequenceParser::new(parts))
 }
 

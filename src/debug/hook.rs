@@ -2,7 +2,7 @@ use crate::{
     core::{
         context::Context,
         kind::ParserKind,
-        parser::{HasChildren, Parser},
+        parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },
     reflection::transform::Rebuilder,
@@ -63,12 +63,12 @@ impl<T: Debug + 'static> Parser<T> for HookedParser<T> {
     }
 }
 
-impl<T: Debug + 'static> HasChildren for HookedParser<T> {
+impl<T: Debug + 'static> ParserNode for HookedParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Hooked
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone()]
     }
 }

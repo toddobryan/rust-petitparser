@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::HasChildren,
+    core::parser::ParserNode,
     reflection::{
         analyzer::{PtrKey, ptr},
         utilities::sequence_steps,
@@ -21,10 +21,10 @@ struct CycleFinder<'a> {
     /// The order in which parsers were first visited.
     indices: HashMap<PtrKey, usize>,
     /// The visited parsers whose group isn't finished yet.
-    stack: Vec<Rc<dyn HasChildren>>,
+    stack: Vec<Rc<dyn ParserNode>>,
     /// The members of `stack`, for fast lookup.
     on_stack: HashSet<PtrKey>,
-    cycle_sets: HashMap<PtrKey, Vec<Rc<dyn HasChildren>>>,
+    cycle_sets: HashMap<PtrKey, Vec<Rc<dyn ParserNode>>>,
 }
 
 impl<'a> CycleFinder<'a> {
@@ -34,7 +34,7 @@ impl<'a> CycleFinder<'a> {
     /// If that is `node`'s own index, `node` is the first member of its group, and the group is
     /// everything on the stack from `node` up. A child that was visited but is no longer on the stack
     /// is ignored: its group is finished, so it can't lead back to `node`.
-    fn strong_connect(&mut self, node: &Rc<dyn HasChildren>) -> usize {
+    fn strong_connect(&mut self, node: &Rc<dyn ParserNode>) -> usize {
         let index = self.indices.len();
         self.indices.insert(ptr(node), index);
         let mut low = index;
@@ -74,10 +74,10 @@ impl<'a> CycleFinder<'a> {
 /// Computes the cycle set of every parser in `parsers`: the parsers on a cycle it is part of that
 /// can be followed without consuming input (left recursion), or empty if there is none.
 pub(crate) fn compute_cycle_sets(
-    parsers: &[Rc<dyn HasChildren>],
+    parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
-) -> HashMap<PtrKey, Vec<Rc<dyn HasChildren>>> {
+) -> HashMap<PtrKey, Vec<Rc<dyn ParserNode>>> {
     let mut cycle_finder = CycleFinder {
         first_sets,
         sentinel_ptr,
@@ -98,12 +98,12 @@ pub(crate) fn compute_cycle_sets(
 /// steps, that's every step up to and including the first one that must run and can't match empty;
 /// otherwise it's all of them.
 fn compute_cycle_children(
-    parser: &Rc<dyn HasChildren>,
+    parser: &Rc<dyn ParserNode>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
-) -> Vec<Rc<dyn HasChildren>> {
+) -> Vec<Rc<dyn ParserNode>> {
     if let Some(steps) = sequence_steps(parser) {
-        let mut children: Vec<Rc<dyn HasChildren>> = Vec::new();
+        let mut children: Vec<Rc<dyn ParserNode>> = Vec::new();
         for step in steps {
             let is_nullable = first_sets[&ptr(&step.parser)].contains(&sentinel_ptr);
             children.push(step.parser);

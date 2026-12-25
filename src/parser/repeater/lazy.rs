@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;
@@ -14,8 +14,8 @@ pub struct LazyRepeatingParser<T, L> {
     pub max: Option<usize>,
 }
 
-impl<T: Debug + 'static, L: Debug + 'static> HasChildren for LazyRepeatingParser<T, L> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static, L: Debug + 'static> ParserNode for LazyRepeatingParser<T, L> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.delegate.clone(), self.limit.clone()]
     }
 

@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::HasChildren,
+    core::parser::ParserNode,
     parser::misc::epsilon::epsilon,
     reflection::{
         always_succeeds::compute_always_succeeds,
@@ -18,26 +18,26 @@ use crate::{
 
 pub(crate) type PtrKey = *const ();
 
-pub(crate) fn ptr(p: &Rc<dyn HasChildren>) -> PtrKey {
+pub(crate) fn ptr(p: &Rc<dyn ParserNode>) -> PtrKey {
     p.identity()
 }
 
 pub struct Analyzer {
-    pub parsers: Vec<Rc<dyn HasChildren>>,
-    sentinel: Rc<dyn HasChildren>, // an EpsilonParser<()> used as nullable marker
+    pub parsers: Vec<Rc<dyn ParserNode>>,
+    sentinel: Rc<dyn ParserNode>, // an EpsilonParser<()> used as nullable marker
     first_sets: HashMap<PtrKey, HashSet<PtrKey>>,
-    cycle_sets: HashMap<PtrKey, Vec<Rc<dyn HasChildren>>>,
+    cycle_sets: HashMap<PtrKey, Vec<Rc<dyn ParserNode>>>,
     follow_sets: HashMap<PtrKey, HashSet<PtrKey>>,
     always_succeeds: HashSet<PtrKey>,
-    by_ptr: HashMap<PtrKey, Rc<dyn HasChildren>>, // ptr -> Rc, for lookup
+    by_ptr: HashMap<PtrKey, Rc<dyn ParserNode>>, // ptr -> Rc, for lookup
 }
 
 impl Analyzer {
-    pub fn new(root: Rc<dyn HasChildren>) -> Self {
-        let mut stack: Vec<Rc<dyn HasChildren>> = vec![root.clone()];
+    pub fn new(root: Rc<dyn ParserNode>) -> Self {
+        let mut stack: Vec<Rc<dyn ParserNode>> = vec![root.clone()];
         let mut seen: HashSet<PtrKey> = HashSet::from([ptr(&root)]);
-        let mut parsers: Vec<Rc<dyn HasChildren>> = Vec::new();
-        let mut by_ptr: HashMap<PtrKey, Rc<dyn HasChildren>> = HashMap::new();
+        let mut parsers: Vec<Rc<dyn ParserNode>> = Vec::new();
+        let mut by_ptr: HashMap<PtrKey, Rc<dyn ParserNode>> = HashMap::new();
 
         while let Some(current) = stack.pop() {
             parsers.push(current.clone());
@@ -49,7 +49,7 @@ impl Analyzer {
             }
         }
 
-        let sentinel: Rc<dyn HasChildren> = Rc::new(epsilon());
+        let sentinel: Rc<dyn ParserNode> = Rc::new(epsilon());
         by_ptr.insert(ptr(&sentinel), sentinel.clone());
 
         let first_sets = compute_first_sets(&parsers, &sentinel);
@@ -68,10 +68,10 @@ impl Analyzer {
         }
     }
 
-    pub fn all_children(&self, parser: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
+    pub fn all_children(&self, parser: &Rc<dyn ParserNode>) -> Vec<Rc<dyn ParserNode>> {
         let mut reachable: HashSet<PtrKey> = HashSet::new();
-        let mut result: Vec<Rc<dyn HasChildren>> = Vec::new();
-        let mut stack: Vec<Rc<dyn HasChildren>> = parser.children(); // start from children, not self
+        let mut result: Vec<Rc<dyn ParserNode>> = Vec::new();
+        let mut stack: Vec<Rc<dyn ParserNode>> = parser.children(); // start from children, not self
         while let Some(current) = stack.pop() {
             if reachable.insert(ptr(&current)) {
                 result.push(current.clone());
@@ -95,7 +95,7 @@ impl Analyzer {
     /// If `source` is not part of this analyzer.
     pub fn find_path(
         &self,
-        source: &Rc<dyn HasChildren>,
+        source: &Rc<dyn ParserNode>,
         predicate: &impl Fn(&ParserPath) -> bool,
     ) -> Option<ParserPath> {
         assert!(
@@ -113,8 +113,8 @@ impl Analyzer {
     /// If `source` or `target` is not part of this analyzer.
     pub fn find_path_to(
         &self,
-        source: &Rc<dyn HasChildren>,
-        target: &Rc<dyn HasChildren>,
+        source: &Rc<dyn ParserNode>,
+        target: &Rc<dyn ParserNode>,
     ) -> Option<ParserPath> {
         assert!(
             self.by_ptr.contains_key(&ptr(source)),
@@ -141,7 +141,7 @@ impl Analyzer {
     /// If `source` is not part of this analyzer.
     pub fn find_all_paths<P: Fn(&ParserPath) -> bool>(
         &self,
-        source: &Rc<dyn HasChildren>,
+        source: &Rc<dyn ParserNode>,
         predicate: P,
     ) -> impl Iterator<Item = ParserPath> + use<P> {
         assert!(
@@ -158,8 +158,8 @@ impl Analyzer {
     /// If `source` or `target` is not part of this analyzer.
     pub fn find_all_paths_to(
         &self,
-        source: &Rc<dyn HasChildren>,
-        target: &Rc<dyn HasChildren>,
+        source: &Rc<dyn ParserNode>,
+        target: &Rc<dyn ParserNode>,
     ) -> impl Iterator<Item = ParserPath> + use<> {
         assert!(
             self.by_ptr.contains_key(&ptr(target)),
@@ -171,7 +171,7 @@ impl Analyzer {
         })
     }
 
-    pub fn first_set(&self, p: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
+    pub fn first_set(&self, p: &Rc<dyn ParserNode>) -> Vec<Rc<dyn ParserNode>> {
         let sentinel_ptr = ptr(&self.sentinel);
         self.first_sets[&ptr(p)]
             .iter()
@@ -180,7 +180,7 @@ impl Analyzer {
             .collect()
     }
 
-    pub fn is_nullable(&self, p: &Rc<dyn HasChildren>) -> bool {
+    pub fn is_nullable(&self, p: &Rc<dyn ParserNode>) -> bool {
         self.first_sets[&ptr(p)].contains(&ptr(&self.sentinel))
     }
 
@@ -189,13 +189,13 @@ impl Analyzer {
     /// This is stricter than [`is_nullable`](Self::is_nullable), which says that `p` can match the
     /// empty input. `any().star_lazy(char(';'))` is nullable, but fails if there is no `;`. May miss
     /// parsers that never fail, but a `true` is always right.
-    pub fn always_succeeds(&self, p: &Rc<dyn HasChildren>) -> bool {
+    pub fn always_succeeds(&self, p: &Rc<dyn ParserNode>) -> bool {
         self.always_succeeds.contains(&ptr(p))
     }
 
     /// The terminals that can come right after `p`, not counting the end of input; see
     /// `is_followed_by_end` for that.
-    pub fn follow_set(&self, p: &Rc<dyn HasChildren>) -> Vec<Rc<dyn HasChildren>> {
+    pub fn follow_set(&self, p: &Rc<dyn ParserNode>) -> Vec<Rc<dyn ParserNode>> {
         let sentinel_ptr = ptr(&self.sentinel);
         self.follow_sets[&ptr(p)]
             .iter()
@@ -205,11 +205,11 @@ impl Analyzer {
     }
 
     /// Whether the input can end right after `p` (dart's sentinel in `followSet`).
-    pub fn is_followed_by_end(&self, p: &Rc<dyn HasChildren>) -> bool {
+    pub fn is_followed_by_end(&self, p: &Rc<dyn ParserNode>) -> bool {
         self.follow_sets[&ptr(p)].contains(&ptr(&self.sentinel))
     }
 
-    pub fn cycle_set(&self, p: &Rc<dyn HasChildren>) -> &[Rc<dyn HasChildren>] {
+    pub fn cycle_set(&self, p: &Rc<dyn ParserNode>) -> &[Rc<dyn ParserNode>] {
         self.cycle_sets
             .get(&ptr(p))
             .map(|v| v.as_slice())

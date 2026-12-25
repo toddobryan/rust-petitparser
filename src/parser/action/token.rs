@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::{ParseResult, Success};
 use crate::core::token::Token;
 use crate::reflection::transform::Rebuilder;
@@ -12,8 +12,8 @@ pub struct TokenParser<T> {
     pub parser: Rc<dyn Parser<T>>,
 }
 
-impl<T: Debug + 'static> HasChildren for TokenParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T: Debug + 'static> ParserNode for TokenParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.parser.clone()]
     }
 

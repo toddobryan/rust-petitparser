@@ -6,7 +6,7 @@ use crate::{
     core::{
         context::{Context, HasContext},
         kind::ParserKind,
-        parser::{HasChildren, Parser},
+        parser::{Parser, ParserNode},
         result::{Failure, ParseResult},
     },
     parser::character::chars_eq_ignore_case,
@@ -44,7 +44,7 @@ impl StringParser {
     }
 }
 
-impl HasChildren for StringParser {
+impl ParserNode for StringParser {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::String {
             literal: &self.literal,
@@ -53,7 +53,7 @@ impl HasChildren for StringParser {
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 }

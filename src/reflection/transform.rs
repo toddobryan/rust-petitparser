@@ -6,7 +6,7 @@ use crate::debug::hook::{Hook, HookedParser};
 use crate::{
     core::{
         context::Context,
-        parser::{HasChildren, Parser},
+        parser::{Parser, ParserNode},
         result::ParseResult,
     },
     parser::combinator::settable::SettableParser,
@@ -29,7 +29,7 @@ impl Action {
 }
 
 pub struct Rebuilder<'a> {
-    handler: &'a dyn Fn(&Rc<dyn HasChildren>) -> Action,
+    handler: &'a dyn Fn(&Rc<dyn ParserNode>) -> Action,
     /// Original node's address → its result, an `Rc<dyn Parser<U>>`.
     rebuilt: HashMap<*const (), Box<dyn Any>>,
     /// Original `RefCell`'s address → the new `SettableParser<U>`.
@@ -53,7 +53,7 @@ impl Rebuilder<'_> {
         }
 
         // 2. Ask the handler. It takes the type-erased view, so one handler serves every `U`.
-        let node: Rc<dyn HasChildren> = parser.clone();
+        let node: Rc<dyn ParserNode> = parser.clone();
         let handler = self.handler; // a `&dyn Fn` is `Copy`; this ends the borrow of `self`
         let result = match handler(&node) {
             // 3a. Rebuild it. Its `rebuild` calls `self.transformed` on each of its children.
@@ -104,7 +104,7 @@ impl Rebuilder<'_> {
 
 pub fn transform<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
-    handler: impl Fn(&Rc<dyn HasChildren>) -> Action,
+    handler: impl Fn(&Rc<dyn ParserNode>) -> Action,
 ) -> Transformed<T> {
     let mut rebuilder = Rebuilder {
         handler: &handler,
@@ -150,12 +150,12 @@ impl<T: 'static> Debug for Transformed<T> {
     }
 }
 
-impl<T: 'static> HasChildren for Transformed<T> {
+impl<T: 'static> ParserNode for Transformed<T> {
     fn kind(&self) -> ParserKind<'_> {
         self.root.kind()
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![self.root.clone()]
     }
 }
@@ -181,11 +181,11 @@ mod tests {
     use crate::reflection::equality::parsers_equal;
     use std::collections::HashSet;
 
-    fn keep(_: &Rc<dyn HasChildren>) -> Action {
+    fn keep(_: &Rc<dyn ParserNode>) -> Action {
         Action::Keep
     }
 
-    fn erased<T: 'static>(parser: &Rc<dyn Parser<T>>) -> Rc<dyn HasChildren> {
+    fn erased<T: 'static>(parser: &Rc<dyn Parser<T>>) -> Rc<dyn ParserNode> {
         parser.clone()
     }
 
@@ -194,7 +194,7 @@ mod tests {
     }
 
     /// The address of every node reachable from `root`.
-    fn addresses(root: Rc<dyn HasChildren>) -> HashSet<*const ()> {
+    fn addresses(root: Rc<dyn ParserNode>) -> HashSet<*const ()> {
         Analyzer::new(root).parsers.iter().map(address).collect()
     }
 
@@ -249,7 +249,7 @@ mod tests {
     fn replacing<U: Debug + 'static>(
         source: &Rc<dyn Parser<U>>,
         target: &Rc<dyn Parser<U>>,
-    ) -> impl Fn(&Rc<dyn HasChildren>) -> Action {
+    ) -> impl Fn(&Rc<dyn ParserNode>) -> Action {
         let source = erased(source);
         let target = target.clone();
         move |node| {
@@ -352,7 +352,7 @@ mod tests {
         let _ = transform(&input, move |_| Action::replace(target.clone()));
     }
 
-    fn rc_erased<T: Debug + 'static>(parser: impl Parser<T>) -> Rc<dyn HasChildren> {
+    fn rc_erased<T: Debug + 'static>(parser: impl Parser<T>) -> Rc<dyn ParserNode> {
         Rc::new(parser)
     }
 }

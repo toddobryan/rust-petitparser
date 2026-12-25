@@ -18,7 +18,7 @@ use std::rc::Rc;
 ///
 /// let parser = char('a').map(|_| Opaque);
 /// ```
-pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static {
+pub trait Parser<T: Debug + 'static>: Debug + ParserNode + 'static {
     fn parse_on(&self, context: &Context) -> ParseResult<T>;
 
     fn fast_parse_on(&self, context: &Context) -> Option<usize> {
@@ -37,15 +37,15 @@ pub trait Parser<T: Debug + 'static>: Debug + HasChildren + 'static {
 /// children — no opt-out), and it is deliberately *not* generic over the value type: a
 /// parser's children may each produce a different `T`, so a tree-walker needs a single
 /// non-generic handle to recurse through. `Rc<dyn Parser<T>>` upcasts to
-/// `Rc<dyn HasChildren>` (trait upcasting), which is what makes combinator `children()`
+/// `Rc<dyn ParserNode>` (trait upcasting), which is what makes combinator `children()`
 /// impls one-liners under the `Rc`-storage design.
-pub trait HasChildren: Debug {
+pub trait ParserNode: Debug {
     fn kind(&self) -> ParserKind<'_>;
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>>;
+    fn children(&self) -> Vec<Rc<dyn ParserNode>>;
 
     /// A parser that produces a value which a surrounding flatten (`.input()`) would discard.
-    /// Derived from [`kind`](HasChildren::kind) — the one remaining semantic helper now that the
+    /// Derived from [`kind`](ParserNode::kind) — the one remaining semantic helper now that the
     /// raw type-flags are gone; all classification goes through `kind()` (a `matches!` on the
     /// returned [`ParserKind`]). UnitParser is left out, since returning () is like returning
     /// nothing.
@@ -68,8 +68,8 @@ pub trait HasChildren: Debug {
     ///
     /// An `Rc` passes everything through to the parser inside, so it has that parser's identity.
     /// That's why `seq2(p.clone(), p.clone())` shares `p`, though `seq2` wraps each argument in an
-    /// `Rc` of its own. Override this only in a parser that passes both [`kind`](HasChildren::kind)
-    /// and [`children`](HasChildren::children) through to another.
+    /// `Rc` of its own. Override this only in a parser that passes both [`kind`](ParserNode::kind)
+    /// and [`children`](ParserNode::children) through to another.
     fn identity(&self) -> PtrKey {
         (self as *const Self).cast()
     }
@@ -89,8 +89,8 @@ impl<T: Debug + 'static, P: Parser<T> + ?Sized> Parser<T> for Rc<P> {
     }
 }
 
-impl<P: HasChildren + ?Sized> HasChildren for Rc<P> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<P: ParserNode + ?Sized> ParserNode for Rc<P> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         (**self).children()
     }
 

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
 use crate::reflection::transform::{Action, Transformed, transform};
@@ -15,7 +15,7 @@ use crate::reflection::transform::{Action, Transformed, transform};
 #[derive(Clone)]
 pub struct BacktrackFrame {
     /// The original node, the one the handler saw, so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// How many times the node was called.
     pub count: usize,
     /// How many different positions it was called at.
@@ -53,7 +53,7 @@ impl Display for BacktrackFrame {
 
 /// A node's calls during one parse. It is also the node's hook.
 struct FrameState {
-    node: Rc<dyn HasChildren>,
+    node: Rc<dyn ParserNode>,
     count: Cell<usize>,
     /// Position → calls there, in the order the positions were first called at, as a dart `Map`
     /// keeps them, so a tie for the worst position goes to the first.
@@ -173,7 +173,7 @@ pub fn backtrack<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T>
 pub fn backtrack_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&BacktrackFrame) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T> {
     let frames = Rc::new(RefCell::new(Vec::new()));
     let made = frames.clone();

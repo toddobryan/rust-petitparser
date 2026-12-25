@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::{ParserKind, PtrKey};
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::Failure;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
@@ -41,17 +41,17 @@ impl<T> Clone for ChoiceParser<T> {
     }
 }
 
-impl<T: Debug + 'static> HasChildren for ChoiceParser<T> {
+impl<T: Debug + 'static> ParserNode for ChoiceParser<T> {
     fn kind(&self) -> ParserKind<'_> {
         ParserKind::Choice {
             joiner: self.joiner as PtrKey,
         }
     }
 
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         self.choices
             .iter()
-            .map(|choice| choice.clone() as Rc<dyn HasChildren>)
+            .map(|choice| choice.clone() as Rc<dyn ParserNode>)
             .collect()
     }
 }

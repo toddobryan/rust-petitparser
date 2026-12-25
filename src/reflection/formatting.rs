@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
-use crate::core::parser::HasChildren;
+use crate::core::parser::ParserNode;
 
-pub(crate) fn format_iterable(parsers: &[Rc<dyn HasChildren>], offset: Option<usize>) -> String {
+pub(crate) fn format_iterable(parsers: &[Rc<dyn ParserNode>], offset: Option<usize>) -> String {
     let mut buffer = String::new();
     for (i, p) in parsers.iter().enumerate() {
         if 0 < i {

@@ -39,7 +39,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     own graph node, so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
     follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
     of dart's `expectTerminals`. `PtrKey = *const ()` for Rc identity.
-    Sentinel pattern: a private `Rc<dyn HasChildren>` wrapping `EpsilonParser<()>` is seeded into
+    Sentinel pattern: a private `Rc<dyn ParserNode>` wrapping `EpsilonParser<()>` is seeded into
     first_sets as the nullable marker; NOT in `parsers`, but IS in `by_ptr`.
   - `src/reflection/linter.rs` — `LinterType` (Info/Warning/Error), `LinterIssue`, `LinterRule`
     trait, `linter(root, rules) -> Vec<LinterIssue>` walker.
@@ -50,10 +50,10 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   - **Key bugs fixed during this work:**
     - `compute_first_sets` seeding: built `p_first_set` but forgot `first_sets.insert(ptr(&p),
       p_first_set)` — silently discarded every seeded first_set before the fix.
-    - **Blanket `impl HasChildren for Rc<P>` only delegated `children()`** — all kind-query
+    - **Blanket `impl ParserNode for Rc<P>` only delegated `children()`** — all kind-query
       methods (`is_directly_nullable`, `is_sequence`, `is_choice`, `is_repeating`,
       `is_separated_repeating`, `is_settable`, `is_undefined`, etc.) fell through to the trait
-      default returning `false`. Root cause: when `p: Rc<dyn HasChildren>` and you call
+      default returning `false`. Root cause: when `p: Rc<dyn ParserNode>` and you call
       `p.is_directly_nullable()`, Rust uses the static blanket impl (which doesn't override it)
       rather than the vtable. Fix: add `(**self).method()` delegation for every method in the
       blanket impl (`src/core/parser.rs`). This was the root cause of ALL is_nullable/linter-rule
@@ -66,7 +66,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   - **Structural deduplication (fixed 2026-12-22):** `seq2(a.clone(), a.clone())` where
     `a: Rc<dyn Parser<T>>` used to give 3 nodes, since `seq2`/`choice!` wrap each argument in
     `Rc::new(arg)` and the analyzer told nodes apart by `Rc::as_ptr`. It now uses
-    `HasChildren::identity()`, which an `Rc` forwards to its parser, so it's 2 nodes, as in dart
+    `ParserNode::identity()`, which an `Rc` forwards to its parser, so it's 2 nodes, as in dart
     (`parsers_rc_share_dedupes`). It also stopped `DuplicateParser` from reporting the two
     wrappers as duplicates.
   - **First-set semantics:** a leaf parser (including `EpsilonParser`) IS inserted into its own
@@ -90,7 +90,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     that has an equal `before` trimmer; dart treats one as a sequence, so it reports choices that can
     still match.
   - **Equality core (landed):** property-carrying `#[non_exhaustive] enum ParserKind`
-    (`src/core/kind.rs`) returned by `HasChildren::kind()`, deriving `PartialEq` with a `NeverEq`
+    (`src/core/kind.rs`) returned by `ParserNode::kind()`, deriving `PartialEq` with a `NeverEq`
     marker *struct* (`impl PartialEq { fn eq → false }`) for opaque closure/value variants
     (`Map`/`Constant`/`Epsilon`/`Continuation`/`Success`/`Other`), and `FnKey`s for the
     variants that store a function (`OnlyIf`/`FlatMap`/`PredicateChar`/`Predicate`/`CharacterRepeating`; see
@@ -102,7 +102,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     (tests in `equality.rs`'s `#[cfg(test)] mod`). `MapParser` (bare generic `f: F`) is the sole conservative-`false`
     case; `PredicateChar`/`Predicate`/`CharacterRepeating`/`only_if` compare `FnKey`s. A `char`
     string repeater (`char('a').plus_string()`) captures its `CharKind` in a closure, so two never
-    compare equal, where dart compares the classes. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `HasChildren`
+    compare equal, where dart compares the classes. `ParserKind::Other(Rc<dyn CustomParserKind>)` is the catch-all for custom `ParserNode`
     implementors (`TabularDefinition`): the payload is a `CustomParserKind` trait object (`Any +
     Debug`, with `impl PartialEq for dyn CustomParserKind` delegating to `eq_custom`) that lets a
     downstream parser opt into the equality-based lints by defining how two of its kind compare —
@@ -111,7 +111,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     equal). This is the *one* place `Any`/downcast lives — isolated to the external-parser extension
     point, keeping the built-in core downcast-free. Tested in `src/core/kind.rs`'s `#[cfg(test)]
     mod`; `TabularDefinition` uses a real `TabularKind` (type check) as the in-repo example. The
-    `impl HasChildren for Rc<P>` blanket delegates `kind()` through `(**self)`, and the `#[grammar]`
+    `impl ParserNode for Rc<P>` blanket delegates `kind()` through `(**self)`, and the `#[grammar]`
     macro emits `kind()` delegating to `self.start.kind()`.
   - **`UnusedResult` (landed):** finds the children a parser discards (`discarded_children`: the only
     child of `Input`, `Not` and `Constant`, the parts before and after in `Trim` and `Skip`), then uses
@@ -130,7 +130,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     every rule in every grammar as a warning. We consciously accepted the "must resolve every
     parser" inefficiency when we chose the all-`Settable` design, so this lint doesn't apply to us.
     Not implemented; no test.
-  - **Complete variant list for `ParserKind` (38 variants):** every concrete `HasChildren` impl
+  - **Complete variant list for `ParserKind` (38 variants):** every concrete `ParserNode` impl
     needs a `kind()`. `SeqN`→one `Sequence`, `ChoiceParser`→`Choice { joiner }`; the three repeaters
     (`Possessive`/`Greedy`/`Lazy`) stay distinct; `SettableParser`+`SettableParserRef`→one `Settable`
     (judgment call — merge unless you want owner vs weak-ref to compare unequal); `UndefinedParser`
@@ -146,8 +146,8 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `Epsilon`, `Map`, `Success`. `Optional { otherwise: Option<NeverEq> }` covers both
     `opt()` (`None`, so equal when the delegates are) and `opt_with()` (`Some`, never equal). Unit: `And`, `Position`, `Sequence`, `Skip`,
     `Settable`, `Token`, `Unit`. **NOTE `SkipParser` and `SeparatedListRepeatingParser` are easy to miss** —
-    their `impl … HasChildren` wraps the where-clause so `for TypeName` is on the next line, which a
-    `grep "HasChildren for"` skips right past.
+    their `impl … ParserNode` wraps the where-clause so `for TypeName` is on the next line, which a
+    `grep "ParserNode for"` skips right past.
   - **Deferred refactor 1 — make `ParserKind` borrow (`ParserKind<'_>`), not own.** Currently
     `kind(&self) -> ParserKind` clones every message `String` (and `CharKind`, `Vec<i32>`, …) into an
     owned variant. Change to `fn kind(&self) -> ParserKind<'_>` with data variants holding `&'a str` /
@@ -190,7 +190,7 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     parse-time failure cost is the goal, do the laziness change instead. Measure first — the
     "bites in backtracking-heavy grammars" claim was never benchmarked.
   - **Deferred refactor 3 — collapse the ~18 `is_*` boolean flags into `kind()`. DONE.** All the
-    raw `is_*`/`repeating_min`/`input_message` methods were removed from `HasChildren`, the `Rc<P>`
+    raw `is_*`/`repeating_min`/`input_message` methods were removed from `ParserNode`, the `Rc<P>`
     blanket (now just `children()`+`kind()`), and ~36 per-type overrides; every classification is a
     `matches!(p.kind(), …)`. `is_result_producing` stays as the one derived helper (built on
     `kind()`). Non-1:1 mappings handled: `is_char` → `Char | PredicateChar`, `is_repeating` → all
@@ -202,11 +202,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     compare structurally equal (fixed a latent `DuplicateParser` false-positive). The historical
     rationale for the refactor is preserved below for context.
     ORIGINAL NOTE (gated on refactor 1, now both done): Now that `kind()` encodes everything the
-    `HasChildren` booleans do, the flags (`is_char`/`is_choice`/`is_sequence`/`is_input`/
+    `ParserNode` booleans do, the flags (`is_char`/`is_choice`/`is_sequence`/`is_input`/
     `is_repeating`/`is_map_parser`/…) are redundant: `p.is_char()` → `matches!(p.kind(),
     ParserKind::Char { .. })`, etc. **Win:** ~73 override sites across ~30 files removed, `kind()`
     becomes the single source of truth (a parser can't have `is_char()` disagree with `kind()`), the
-    `impl HasChildren for Rc<P>` blanket shrinks from ~18 delegations to just `kind()`+`children()`,
+    `impl ParserNode for Rc<P>` blanket shrinks from ~18 delegations to just `kind()`+`children()`,
     and custom parsers get *safer* (they return `Other`, so every `matches!` correctly yields
     `false` — they can't lie by overriding a flag). **Why gated on #1:** `is_directly_nullable`/
     `is_sequence` run inside the analyzer's fixpoint loops (`compute_first_sets` iterates to
@@ -228,11 +228,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     cover semantic drift. `is_result_producing` (a default OR of several flags) becomes a `matches!`
     over several variants.
 
-  The kind-flag approach (methods on `HasChildren`) is fully working. The 13 dart classes map to
-  `HasChildren` method overrides: `is_repeating`/`is_separated_repeating`/`is_possessive_repeating`/
+  The kind-flag approach (methods on `ParserNode`) is fully working. The 13 dart classes map to
+  `ParserNode` method overrides: `is_repeating`/`is_separated_repeating`/`is_possessive_repeating`/
   `repeating_min`, `is_sequence`/`is_choice`/`is_settable`/`is_undefined`/`is_directly_nullable`,
   `is_char`/`is_string_predicate`/`is_input`/`is_newline`/`is_char_repeating`/`is_map_parser`/
-  `is_constant_parser`/`is_token_parser`/`is_only_if` — all already defined on `HasChildren` with
+  `is_constant_parser`/`is_token_parser`/`is_only_if` — all already defined on `ParserNode` with
   appropriate overrides in each parser type.
 
   Other reflection bits: `copy`/`transformParser` are **done** as `rebuild` and `transform` (see

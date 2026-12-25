@@ -37,7 +37,7 @@ fn rebuild(self: Rc<Self>, r: &mut Rebuilder<'_>) -> Rc<dyn Parser<T>>;
 - **`Rebuilder` is a struct, not a trait.** A struct's methods can be generic over the value type,
   which `transformed` needs. If `rebuild` took a generic handler instead, `Parser<T>` couldn't be
   used as `dyn` any more.
-- **The handler sees the original node as an `Rc<dyn HasChildren>`**, so it can use `kind()` and
+- **The handler sees the original node as an `Rc<dyn ParserNode>`**, so it can use `kind()` and
   `children()`. Its pointer is the identity `Analyzer` uses, so a tool can match nodes to lints.
 - **Dart differences to document:** leaves come back as the same `Rc`, where dart's copy makes new
   ones. A replacement is used as it is, as in dart. Each `.borrow()` of a rule is its own node, as it
@@ -99,7 +99,7 @@ impl Action {
 }
 
 pub struct Rebuilder<'a> {
-    handler: &'a dyn Fn(&Rc<dyn HasChildren>) -> Action,
+    handler: &'a dyn Fn(&Rc<dyn ParserNode>) -> Action,
     /// Original node's address → its result, an `Rc<dyn Parser<U>>`.
     rebuilt: HashMap<*const (), Box<dyn Any>>,
     /// Original `RefCell`'s address → the new `SettableParser<U>`.
@@ -119,7 +119,7 @@ pub struct Transformed<T> {
 
 pub fn transform<T: 'static>(
     root: &Rc<dyn Parser<T>>,
-    handler: impl Fn(&Rc<dyn HasChildren>) -> Action,
+    handler: impl Fn(&Rc<dyn ParserNode>) -> Action,
 ) -> Transformed<T>;
 ```
 
@@ -127,7 +127,7 @@ pub fn transform<T: 'static>(
 1. The key is `Rc::as_ptr(parser) as *const ()`. If `rebuilt` has it, return
    `downcast_ref::<Rc<dyn Parser<U>>>()` of the entry, cloned. That's how a node shared by two
    parents stays one node.
-2. Upcast with `let node: Rc<dyn HasChildren> = parser.clone();` and ask the handler. Copy the
+2. Upcast with `let node: Rc<dyn ParserNode> = parser.clone();` and ask the handler. Copy the
    handler reference out first (`let handler = self.handler;`), because `self` is borrowed mutably.
 3. `Keep` → `Rc::clone(parser).rebuild(self)`. `Replace(target)` → downcast `target` to
    `Rc<dyn Parser<U>>` and use it without rebuilding. If the downcast fails, panic with a message
@@ -221,7 +221,7 @@ And our own, in a new `tests/transform_tests.rs`:
 - A replacement of the wrong value type panics with the message from `transformed`.
 - Transforming a `Transformed` works and outlives both earlier graphs.
 
-Also in this commit, CLAUDE.md: custom parsers must implement `rebuild` as well as `HasChildren`
+Also in this commit, CLAUDE.md: custom parsers must implement `rebuild` as well as `ParserNode`
 (the "Storage model" section and the `TabularDefinition` note).
 
 ### Step 3: `Parser<T>` requires `T: Debug`
@@ -241,7 +241,7 @@ Anyone whose value type isn't `Debug` can derive it, or wrap the value in a type
   - `UndefinedParser`, `SettableParser` and `SettableParserRef`, `src/parser/combinator/settable.rs:50`,
     `:121`, `:154`, `:164`, `:206`, `:222`;
   - `MapParser`, `src/parser/action/map.rs:32` and `:44-45`, both its input `T` and its output `U`;
-  - `ContinuationParser`'s `HasChildren`, `src/parser/action/continuation.rs:53`;
+  - `ContinuationParser`'s `ParserNode`, `src/parser/action/continuation.rs:53`;
   - `MatchesIterator`/`MatchesIterable`, `src/matcher/matches.rs:16` and `:51`;
   - `Action::replace`, `transformed`, `transformed_settable`, `transform`, `Transformed`'s two impls
     and the test helpers, `src/reflection/transform.rs`;
@@ -322,7 +322,7 @@ pub(crate) struct HookedParser<T> {
 ```rust
 pub struct TraceEvent {
     /// The original node, the one the handler saw, so it can be matched against the original graph.
-    pub node: Rc<dyn HasChildren>,
+    pub node: Rc<dyn ParserNode>,
     /// Where the node was called.
     pub context: Context,
     /// `None` on entry. On exit, the result, with the value as its `{:?}` text.
@@ -334,7 +334,7 @@ pub fn trace<T: Debug + 'static>(root: &Rc<dyn Parser<T>>) -> Transformed<T>;
 pub fn trace_with<T: Debug + 'static>(
     root: &Rc<dyn Parser<T>>,
     output: impl FnMut(&TraceEvent) + 'static,
-    predicate: impl Fn(&Rc<dyn HasChildren>) -> bool,
+    predicate: impl Fn(&Rc<dyn ParserNode>) -> bool,
 ) -> Transformed<T>;
 ```
 
@@ -343,7 +343,7 @@ pub fn trace_with<T: Debug + 'static>(
   parser returns it. Formatting every value is slow, but this is a debugging tool.
 - **Shared state**, one per `trace` call, in an `Rc`: `struct TraceState { output:
   RefCell<Box<dyn FnMut(&TraceEvent)>>, level: Cell<usize> }`. Each node's hook is
-  `TraceHook { node: Rc<dyn HasChildren>, state: Rc<TraceState> }`.
+  `TraceHook { node: Rc<dyn ParserNode>, state: Rc<TraceState> }`.
 - **The level**: `enter` reports at `level`, then sets `level + 1`; `exit` sets it back to
   `level - 1` and reports at that. Hooks are called in nested pairs, so a counter is enough. Dart
   keeps a `parent` link in each event instead; we leave it out, since the level is all printing
@@ -384,10 +384,10 @@ Two more hooks, in `src/debug/profile.rs` and `src/debug/progress.rs` (dart's
 
 **First, share `trace`'s default predicate.** All three tools skip settables by default, for the same
 reason. Move the closure in `trace` (`trace.rs:138`) into a crate-private
-`fn skips_settables(node: &Rc<dyn HasChildren>) -> bool` in `src/debug.rs`, and pass it by name.
+`fn skips_settables(node: &Rc<dyn ParserNode>) -> bool` in `src/debug.rs`, and pass it by name.
 
 **`progress`** is the small one: it reports each call as it starts, and ignores results.
-- `#[derive(Clone)] pub struct ProgressFrame { pub node: Rc<dyn HasChildren>, pub context: Context }`,
+- `#[derive(Clone)] pub struct ProgressFrame { pub node: Rc<dyn ParserNode>, pub context: Context }`,
   with `position()` returning `self.context.position()`.
 - `Display`, like dart's `toString`: `"*"` repeated `position + 1` times, a space, then the node's
   `{:?}` of `kind()`. A line shorter than the one before means the parser went back: it's
@@ -404,7 +404,7 @@ over, not as it goes.
 
   ```rust
   struct FrameState {
-      node: Rc<dyn HasChildren>,
+      node: Rc<dyn ParserNode>,
       count: Cell<usize>,
       success_count: Cell<usize>,
       /// How many calls of this node are running, so a recursive one is timed once.
@@ -433,7 +433,7 @@ over, not as it goes.
   which wraps `root` in a `HookedParser` and keeps `owners`. It has to live in `transform.rs`
   because the fields are private there. The report hook is outside the graph, so a recursive root
   reports once per parse, not once per call.
-- **What `output` gets**: `#[derive(Clone)] pub struct ProfileFrame { pub node: Rc<dyn HasChildren>,
+- **What `output` gets**: `#[derive(Clone)] pub struct ProfileFrame { pub node: Rc<dyn ParserNode>,
   pub count: usize, pub success_count: usize, pub elapsed: Duration }`, a copy of the frame's numbers
   when the parse ended, so a test can keep it. Add `failure_count()`, `count - success_count`. Dart
   hands out the live frame instead. Counts keep adding up over every parse with the same parser, as
@@ -500,7 +500,7 @@ which hides less than dart's `selectLast`, but a `labeled` parent still replaces
   ```rust
   struct DiagnoseState {
       /// The running nodes, outermost first, each with the `sequence` when it started.
-      active: RefCell<Vec<(Rc<dyn HasChildren>, usize)>>,
+      active: RefCell<Vec<(Rc<dyn ParserNode>, usize)>>,
       max_position: Cell<Option<usize>>,   // dart's -1 is None
       failures: RefCell<Vec<DiagnosticFrame>>,
       sequence: Cell<usize>,
@@ -523,7 +523,7 @@ which hides less than dart's `selectLast`, but a `labeled` parent still replaces
 - **The report hook**'s `enter` resets all four; its `exit` calls `output` on each failure, only
   if the whole parse failed.
 - **What `output` gets**: `#[derive(Clone)] pub struct DiagnosticFrame { pub node, pub failure:
-  Failure, pub stack: Vec<Rc<dyn HasChildren>> }`, with `position()` and `location()` from the
+  Failure, pub stack: Vec<Rc<dyn ParserNode>> }`, with `position()` and `location()` from the
   failure. `Display`: `{location}: {message} ({kinds, joined with " > "})`.
 
 **A gotcha the tests have to avoid, and the docs should say.** `seq3(.., atom.clone(), ..)` wraps

@@ -3,7 +3,7 @@ use rust_petitparser::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
-fn keep(_: &Rc<dyn HasChildren>) -> Action {
+fn keep(_: &Rc<dyn ParserNode>) -> Action {
     Action::Keep
 }
 
@@ -119,7 +119,7 @@ fn wrappers_of_one_parser_become_one_node() {
     assert_that!(calls.get(), eq(1));
     assert_that!(value(copy.parse("aa")), some(eq(('a', 'a'))));
 
-    let copy: Rc<dyn HasChildren> = Rc::new(copy);
+    let copy: Rc<dyn ParserNode> = Rc::new(copy);
     let kids = copy.children()[0].children();
     assert!(Rc::ptr_eq(&kids[0], &kids[1]), "one node, used twice");
     // A leaf's `rebuild` returns the leaf, so it's `a` itself.

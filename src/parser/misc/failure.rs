@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
 use crate::core::kind::ParserKind;
-use crate::core::parser::{HasChildren, Parser};
+use crate::core::parser::{Parser, ParserNode};
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;
 use std::fmt::{self, Debug, Formatter};
@@ -45,8 +45,8 @@ impl<T: Debug + 'static> Parser<T> for FailureParser<T> {
     }
 }
 
-impl<T> HasChildren for FailureParser<T> {
-    fn children(&self) -> Vec<Rc<dyn HasChildren>> {
+impl<T> ParserNode for FailureParser<T> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
         vec![]
     }
 
