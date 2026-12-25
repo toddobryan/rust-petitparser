@@ -1,7 +1,7 @@
 use std::{collections::HashSet, iter::zip, rc::Rc};
 
 use crate::{
-    core::{node::PtrKey, parser::ParserNode},
+    core::node::{ParserNode, PtrKey},
     reflection::analyzer::ptr,
 };
 

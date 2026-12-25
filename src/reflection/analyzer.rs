@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::ParserNode,
+    core::node::ParserNode,
     parser::misc::epsilon::epsilon,
     reflection::{
         always_succeeds::compute_always_succeeds,

@@ -5,7 +5,8 @@ use std::rc::Rc;
 use indexmap::IndexMap;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::parser::{Parser, ParserNode};
+use crate::core::node::ParserNode;
+use crate::core::parser::Parser;
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;
 use crate::reflection::transform::{Action, Transformed, transform};

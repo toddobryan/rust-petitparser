@@ -1,8 +1,8 @@
 use crate::{
     core::{
         context::Context,
-        node::NodeKind,
-        parser::{Parser, ParserNode},
+        node::{NodeKind, ParserNode},
+        parser::Parser,
         result::{Failure, ParseResult},
     },
     reflection::transform::Rebuilder,

@@ -1,7 +1,7 @@
 pub use crate::core::context::{Context, HasContext};
 pub use crate::core::location::TextLocation;
-pub use crate::core::node::{AlwaysDistinct, CustomNodeKind, NeverEq, NodeKind};
-pub use crate::core::parser::{Parser, ParserNode};
+pub use crate::core::node::{AlwaysDistinct, CustomNodeKind, NeverEq, NodeKind, ParserNode};
+pub use crate::core::parser::Parser;
 pub use crate::core::result::{Failure, ParseResult, Success};
 pub use crate::core::token::Token;
 pub use crate::debug::backtrack::{BacktrackFrame, backtrack, backtrack_with};

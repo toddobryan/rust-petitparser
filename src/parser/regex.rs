@@ -3,8 +3,8 @@ use regex::{Captures, Match, Regex};
 use crate::core::quote::quoted;
 use crate::core::{
     context::{Context, HasContext},
-    node::NodeKind,
-    parser::{Parser, ParserNode},
+    node::{NodeKind, ParserNode},
+    parser::Parser,
     result::{Failure, ParseResult, Success},
 };
 use crate::reflection::transform::Rebuilder;

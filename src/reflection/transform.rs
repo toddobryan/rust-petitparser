@@ -4,11 +4,7 @@ use std::{any::Any, cell::RefCell, collections::HashMap, rc::Rc};
 use crate::core::node::NodeKind;
 use crate::debug::hook::{Hook, HookedParser};
 use crate::{
-    core::{
-        context::Context,
-        parser::{Parser, ParserNode},
-        result::ParseResult,
-    },
+    core::{context::Context, node::ParserNode, parser::Parser, result::ParseResult},
     parser::combinator::settable::SettableParser,
 };
 

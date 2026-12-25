@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{NodeKind, PtrKey};
-use crate::core::parser::{Parser, ParserNode};
+use crate::core::node::{NodeKind, ParserNode, PtrKey};
+use crate::core::parser::Parser;
 use crate::core::result::Failure;
 use crate::core::result::ParseResult;
 use crate::reflection::transform::Rebuilder;

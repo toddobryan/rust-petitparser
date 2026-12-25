@@ -1,6 +1,6 @@
 use crate::core::context::{Context, HasContext};
-use crate::core::node::{KeyedFn, NodeKind, keyed_fn};
-use crate::core::parser::{Parser, ParserNode};
+use crate::core::node::{KeyedFn, NodeKind, ParserNode, keyed_fn};
+use crate::core::parser::Parser;
 use crate::core::quote::{quoted, quoted_char};
 use crate::core::result::ParseResult;
 use crate::parser::repeater::character::CharacterRepeatingParser;

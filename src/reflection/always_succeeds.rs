@@ -5,10 +5,7 @@
 use std::{collections::HashSet, rc::Rc};
 
 use crate::{
-    core::{
-        node::{NodeKind, PtrKey},
-        parser::ParserNode,
-    },
+    core::node::{NodeKind, ParserNode, PtrKey},
     parser::repeater::separated::Trailing,
     reflection::{
         analyzer::ptr,

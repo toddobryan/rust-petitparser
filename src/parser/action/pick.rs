@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use crate::core::{
     context::Context,
-    node::NodeKind,
-    parser::{Parser, ParserNode},
+    node::{NodeKind, ParserNode},
+    parser::Parser,
     result::{ParseResult, Success},
 };
 use crate::reflection::transform::Rebuilder;

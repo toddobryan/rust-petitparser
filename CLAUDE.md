@@ -87,8 +87,9 @@ src/
   core/
     context.rs    - Context, Success, Failure, ParseResult
     location.rs   - TextLocation (1-based line and column), location_at
-    node.rs       - NodeKind (what a parser is, for the linter and equality), CustomNodeKind, FnKey, KeyedFn
-    parser.rs     - Parser<T> trait + ParserNode supertrait (see "Storage model" section)
+    node.rs       - ParserNode, the supertrait of Parser<T> (see "Storage model" section), NodeKind (what a
+                    parser is, for the linter and equality), CustomNodeKind, FnKey, KeyedFn
+    parser.rs     - Parser<T> trait
     result.rs     - ParseResult type alias
     token.rs      - Token<T>
     test_helpers.rs

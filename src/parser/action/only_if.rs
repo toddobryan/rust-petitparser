@@ -1,6 +1,6 @@
 use crate::core::context::Context;
-use crate::core::node::{KeyedFn, NodeKind, keyed_fn};
-use crate::core::parser::{Parser, ParserNode};
+use crate::core::node::{KeyedFn, NodeKind, ParserNode, keyed_fn};
+use crate::core::parser::Parser;
 use crate::core::result::{Failure, ParseResult, Success};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;

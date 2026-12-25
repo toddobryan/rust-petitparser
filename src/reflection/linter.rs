@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::{core::parser::ParserNode, reflection::analyzer::Analyzer};
+use crate::{core::node::ParserNode, reflection::analyzer::Analyzer};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LinterType {

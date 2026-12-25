@@ -3,7 +3,8 @@ use std::fmt::{Debug, Display, Formatter};
 use std::rc::Rc;
 
 use crate::core::context::{Context, HasContext};
-use crate::core::parser::{Parser, ParserNode};
+use crate::core::node::ParserNode;
+use crate::core::parser::Parser;
 use crate::core::result::{ParseResult, Success};
 use crate::debug::hook::{Hook, Outcome};
 use crate::debug::skips_settables;

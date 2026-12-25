@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    core::parser::ParserNode,
+    core::node::ParserNode,
     reflection::{
         analyzer::{PtrKey, ptr},
         utilities::sequence_steps,

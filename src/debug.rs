@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::core::{node::NodeKind, parser::ParserNode};
+use crate::core::node::{NodeKind, ParserNode};
 
 pub(crate) mod backtrack;
 pub(crate) mod diagnose;

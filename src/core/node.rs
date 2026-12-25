@@ -6,6 +6,63 @@ use crate::parser::{character::CharKind, repeater::separated::Trailing};
 
 pub type PtrKey = *const ();
 
+/// Value-type-erased view of a parser's immediate sub-parsers, used for reflection / the
+/// linter. It is a *required* supertrait of `Parser<T>` (every parser must report its
+/// children — no opt-out), and it is deliberately *not* generic over the value type: a
+/// parser's children may each produce a different `T`, so a tree-walker needs a single
+/// non-generic handle to recurse through. `Rc<dyn Parser<T>>` upcasts to
+/// `Rc<dyn ParserNode>` (trait upcasting), which is what makes combinator `children()`
+/// impls one-liners under the `Rc`-storage design.
+pub trait ParserNode: Debug {
+    fn kind(&self) -> NodeKind<'_>;
+
+    fn children(&self) -> Vec<Rc<dyn ParserNode>>;
+
+    /// A parser that produces a value which a surrounding flatten (`.input()`) would discard.
+    /// Derived from [`kind`](ParserNode::kind) — the one remaining semantic helper now that the
+    /// raw type-flags are gone; all classification goes through `kind()` (a `matches!` on the
+    /// returned [`NodeKind`]). UnitParser is left out, since returning () is like returning
+    /// nothing.
+    fn is_result_producing(&self) -> bool {
+        matches!(
+            self.kind(),
+            NodeKind::Constant { .. }
+                | NodeKind::Input { .. }
+                | NodeKind::Map(_)
+                | NodeKind::ElementsAt { .. }
+                | NodeKind::Pick { .. }
+                | NodeKind::Token
+                | NodeKind::OnlyIf { .. }
+        )
+    }
+
+    /// What tells one node of a graph from another: the analyzer, the path searches, `transform`
+    /// and so the debug tools treat two parsers with the same identity as one node. By default it's
+    /// the parser's address.
+    ///
+    /// An `Rc` passes everything through to the parser inside, so it has that parser's identity.
+    /// That's why `seq2(p.clone(), p.clone())` shares `p`, though `seq2` wraps each argument in an
+    /// `Rc` of its own. Override this only in a parser that passes both [`kind`](ParserNode::kind)
+    /// and [`children`](ParserNode::children) through to another.
+    fn identity(&self) -> PtrKey {
+        (self as *const Self).cast()
+    }
+}
+
+impl<P: ParserNode + ?Sized> ParserNode for Rc<P> {
+    fn children(&self) -> Vec<Rc<dyn ParserNode>> {
+        (**self).children()
+    }
+
+    fn kind(&self) -> NodeKind<'_> {
+        (**self).kind()
+    }
+
+    fn identity(&self) -> PtrKey {
+        (**self).identity()
+    }
+}
+
 /// Identifies a stored function for parser equality, since closures can't be compared.
 ///
 /// A named function or a closure that captures nothing is zero-sized, so two of the same type are

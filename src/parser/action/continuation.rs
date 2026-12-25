@@ -1,5 +1,4 @@
-use crate::core::node::{NeverEq, NodeKind};
-use crate::core::parser::ParserNode;
+use crate::core::node::{NeverEq, NodeKind, ParserNode};
 use crate::prelude::{Context, ParseResult, Parser};
 use crate::reflection::transform::Rebuilder;
 use std::fmt::Debug;

@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::{core::parser::ParserNode, reflection::analyzer::ptr};
+use crate::{core::node::ParserNode, reflection::analyzer::ptr};
 
 #[derive(Clone, Debug)]
 pub struct ParserPath {

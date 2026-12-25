@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use crate::core::{
     context::{Context, HasContext},
-    node::{NeverEq, NodeKind},
-    parser::{Parser, ParserNode},
+    node::{NeverEq, NodeKind, ParserNode},
+    parser::Parser,
     result::ParseResult,
 };
 use crate::reflection::transform::Rebuilder;

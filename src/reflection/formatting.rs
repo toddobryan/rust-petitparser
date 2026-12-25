@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use crate::core::parser::ParserNode;
+use crate::core::node::ParserNode;
 
 pub(crate) fn format_iterable(parsers: &[Rc<dyn ParserNode>], offset: Option<usize>) -> String {
     let mut buffer = String::new();
