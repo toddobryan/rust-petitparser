@@ -7,9 +7,12 @@ use syn::punctuated::Punctuated;
 use syn::visit_mut::{self, VisitMut};
 use syn::{Expr, Token, parse2};
 
+use crate::prelude;
 use crate::seq_input::SeqInput;
 
 pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
+    let pp = prelude();
+
     let module: syn::ItemMod = match parse2(item) {
         Ok(m) => m,
         Err(err) => return err.to_compile_error(),
@@ -53,7 +56,7 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         .map(|f| {
             let name = &f.sig.ident;
             let ty = parser_type(f)?;
-            Ok(quote_spanned! { f.sig.ident.span() => let mut #name: SettableParser<#ty> = SettableParser::undefined(); })
+            Ok(quote_spanned! { f.sig.ident.span() => let mut #name: #pp::SettableParser<#ty> = #pp::SettableParser::undefined(); })
         })
         .collect::<syn::Result<Vec<_>>>()
     {
@@ -90,9 +93,9 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
             let name = &f.sig.ident;
             let ty = parser_type(f)?;
             Ok(if name == "start" {
-                quote_spanned! { f.sig.ident.span() => #name: std::rc::Rc<SettableParser<#ty>> }
+                quote_spanned! { f.sig.ident.span() => #name: ::std::rc::Rc<#pp::SettableParser<#ty>> }
             } else {
-                quote_spanned! { f.sig.ident.span() => #name: SettableParser<#ty> }
+                quote_spanned! { f.sig.ident.span() => #name: #pp::SettableParser<#ty> }
             })
         })
         .collect::<syn::Result<Vec<_>>>()
@@ -106,7 +109,7 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         .map(|f| {
             let name = &f.sig.ident;
             if name == "start" {
-                quote_spanned! { f.sig.ident.span() => #name: std::rc::Rc::new(#name) }
+                quote_spanned! { f.sig.ident.span() => #name: ::std::rc::Rc::new(#name) }
             } else {
                 quote_spanned! { f.sig.ident.span() => #name }
             }
@@ -130,8 +133,8 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
             let ty = parser_type(f)?;
             let fvis = &f.vis;
             Ok(quote! {
-                #fvis fn #name(&self) -> SettableParserRef<#ty> {
-                    self.#name.borrow()
+                #fvis fn #name(&self) -> #pp::SettableParserRef<#ty> {
+                    #pp::SettableParser::borrow(&self.#name)
                 }
             })
         })
@@ -164,31 +167,31 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         // there through every rule reachable via `SettableParserRef`. `self.start.clone()` is a
         // plain `Rc` clone (pointer-stable across calls) now that `start` is stored as
         // `Rc<SettableParser<T>>` — see the comment on `field_decls` above.
-        impl ParserNode for #struct_name {
-            fn children(&self) -> Vec<std::rc::Rc<dyn ParserNode>> {
+        impl #pp::ParserNode for #struct_name {
+            fn children(&self) -> Vec<::std::rc::Rc<dyn #pp::ParserNode>> {
                 vec![self.start.clone()]
             }
 
             // The grammar behaves as its start rule; delegate its kind (a `Settable`).
-            fn kind(&self) -> ParserKind<'_> {
-                self.start.kind()
+            fn kind(&self) -> #pp::ParserKind<'_> {
+                #pp::ParserNode::kind(&self.start)
             }
         }
 
-        impl Parser<#start_type> for #struct_name {
-            fn parse_on(&self, context: &Context) -> ParseResult<#start_type> {
-                self.start.parse_on(context)
+        impl #pp::Parser<#start_type> for #struct_name {
+            fn parse_on(&self, context: &#pp::Context) -> #pp::ParseResult<#start_type> {
+                <_ as #pp::Parser<#start_type>>::parse_on(&self.start, context)
             }
-            fn fast_parse_on(&self, context: &Context) -> Option<usize> {
-                self.start.fast_parse_on(context)
+            fn fast_parse_on(&self, context: &#pp::Context) -> Option<usize> {
+                <_ as #pp::Parser<#start_type>>::fast_parse_on(&self.start, context)
             }
             // The rebuilt graph has no grammar struct, just its start rule. The coercion keeps
             // `start`'s address, so it is the same node the analyzer sees.
             fn rebuild(
-                self: std::rc::Rc<Self>,
-                r: &mut Rebuilder<'_>,
-            ) -> std::rc::Rc<dyn Parser<#start_type>> {
-                let start: std::rc::Rc<dyn Parser<#start_type>> = self.start.clone();
+                self: ::std::rc::Rc<Self>,
+                r: &mut #pp::Rebuilder<'_>,
+            ) -> ::std::rc::Rc<dyn #pp::Parser<#start_type>> {
+                let start: ::std::rc::Rc<dyn #pp::Parser<#start_type>> = self.start.clone();
                 r.transformed(&start)
             }
         }

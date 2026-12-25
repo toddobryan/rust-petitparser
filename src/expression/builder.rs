@@ -3,8 +3,6 @@ use std::{fmt::Debug, rc::Rc};
 use rust_petitparser_macros::seq;
 
 use crate::expression::build::build_expression;
-use crate::parser::combinator::sequence::seq3;
-use crate::parser::ext::MapTuple3;
 use crate::{
     core::parser::Parser, expression::group::ExpressionGroup,
     parser::combinator::settable::SettableParser,

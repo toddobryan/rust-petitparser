@@ -1,4 +1,6 @@
 use proc_macro::TokenStream;
+use proc_macro2::TokenStream as TokenStream2;
+use quote::quote;
 
 use crate::choice::{choice_impl, choice_unit_impl};
 use crate::grammar::grammar_impl;
@@ -34,4 +36,8 @@ pub fn choice(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn choice_unit(input: TokenStream) -> TokenStream {
     choice_unit_impl(input.into()).into()
+}
+
+pub(crate) fn prelude() -> TokenStream2 {
+    quote! { ::rust_petitparser::prelude }
 }

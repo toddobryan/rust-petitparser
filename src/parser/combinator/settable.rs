@@ -249,8 +249,6 @@ impl<T: Debug + 'static> Parser<T> for SettableParserRef<T> {
 mod debug_tests {
     use super::*;
     use crate::parser::character::char;
-    use crate::parser::combinator::choice::ChoiceParser;
-    use crate::parser::ext::ParserExt;
     use rust_petitparser_macros::choice_unit;
 
     // Regression guard: before the cycle-safe Debug, this recursed forever / stack-overflowed.

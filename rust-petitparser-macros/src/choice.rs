@@ -5,6 +5,8 @@ use syn::parse::Parser;
 use syn::spanned::Spanned;
 use syn::{Error, Expr, Token, punctuated::Punctuated};
 
+use crate::prelude;
+
 pub fn choice_impl(input: TokenStream2) -> TokenStream2 {
     match parse_parsers(input, "choice!") {
         Ok(parsers) => build_choice(&parsers, |parser| quote! { #parser }),
@@ -13,11 +15,11 @@ pub fn choice_impl(input: TokenStream2) -> TokenStream2 {
 }
 
 pub fn choice_unit_impl(input: TokenStream2) -> TokenStream2 {
+    let pp = prelude();
     match parse_parsers(input, "choice_unit!") {
         Ok(parsers) => build_choice(&parsers, |parser| {
             let unit = quote_spanned! { parser.span() => unit };
-            // The parentheses keep `.unit()` on the whole expression, whatever it is.
-            quote! { (#parser).#unit() }
+            quote! { #pp::ParserExt::#unit(#parser) }
         }),
         Err(err) => err.to_compile_error(),
     }
@@ -27,11 +29,12 @@ pub fn choice_unit_impl(input: TokenStream2) -> TokenStream2 {
 /// span, so if that parser produces the wrong type of value, the error points at it and not at the
 /// whole macro.
 fn build_choice(parsers: &[Expr], convert: impl Fn(&Expr) -> TokenStream2) -> TokenStream2 {
+    let pp = prelude();
     let choices = parsers.iter().map(|parser| {
         let choice = convert(parser);
         quote_spanned! { parser.span() => ::std::rc::Rc::new(#choice) }
     });
-    quote! { ChoiceParser::new(::std::vec![#(#choices),*]) }
+    quote! { #pp::ChoiceParser::new(::std::vec![#(#choices),*]) }
 }
 
 /// Parses the arguments of the macro called `name`, and checks that there are at least 2.
@@ -61,9 +64,10 @@ mod tests {
 
     #[test]
     fn choice_wraps_each_parser() {
+        let pp = prelude();
         let output = choice_impl(quote! { a, b, c }).to_string();
         let expected = quote! {
-            ChoiceParser::new(
+            #pp::ChoiceParser::new(
                 ::std::vec![::std::rc::Rc::new(a), ::std::rc::Rc::new(b), ::std::rc::Rc::new(c)]
             )
         };
@@ -72,9 +76,10 @@ mod tests {
 
     #[test]
     fn choice_unit_adds_unit_to_each_parser() {
-        // The trailing comma is allowed, and `.unit()` applies to all of `b + c`.
+        // The trailing comma is allowed, and `unit` applies to all of `b + c`.
+        let pp = prelude();
         let output = choice_unit_impl(quote! { a, b + c, }).to_string();
-        let expected = choice_impl(quote! { (a).unit(), (b + c).unit() });
+        let expected = choice_impl(quote! { #pp::ParserExt::unit(a), #pp::ParserExt::unit(b + c) });
         assert_eq!(output, expected.to_string());
     }
 }

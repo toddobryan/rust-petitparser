@@ -18,7 +18,7 @@ use crate::{
             sequence::seq2,
             settable::{SettableParser, SettableParserRef},
         },
-        ext::{MapTuple2, ParserExt},
+        ext::ParserExt,
         repeater::separated::{SeparatedList, Trailing},
     },
     reflection::transform::Rebuilder,

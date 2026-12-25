@@ -86,7 +86,7 @@ Replace this section at the end of each session.
   - [ ] Manifests: `description`, `license`, `repository` and `rust-version` (at least 1.88, for
     let-chains) in both; a `version` beside `path` on the macros dependency, without which
     `cargo package` fails; and an `include` list, to leave out `.idea`, `.claude` and `docs/`
-  - [ ] Macro paths: `#[grammar]`, `choice!` and `seq!` emit bare names, so they only compile where
+  - [x] Macro paths: `#[grammar]`, `choice!` and `seq!` emit bare names, so they only compile where
     the prelude is glob-imported. Emit `::rust_petitparser::prelude::..`, call trait methods as
     `Trait::method(..)`, and add `extern crate self as rust_petitparser;` to `src/lib.rs`, which
     uses `seq!` itself.
