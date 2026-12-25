@@ -6,16 +6,14 @@ use std::{
 };
 
 use crate::{
-    core::node::ParserNode,
-    reflection::{
-        analyzer::{PtrKey, ptr},
-        utilities::sequence_steps,
-    },
+    core::node::{NodeShape, ParserNode},
+    reflection::analyzer::{PtrKey, ptr},
 };
 
 /// Finds groups of parsers that can all reach each other without consuming input, with Tarjan's
 /// algorithm for strongly connected components. Each group is one cycle set.
 struct CycleFinder<'a> {
+    shapes: &'a HashMap<PtrKey, NodeShape>,
     first_sets: &'a HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
     /// The order in which parsers were first visited.
@@ -43,7 +41,7 @@ impl<'a> CycleFinder<'a> {
         self.on_stack.insert(ptr(node));
 
         let mut has_self_loop = false;
-        for child in compute_cycle_children(node, self.first_sets, self.sentinel_ptr) {
+        for child in compute_cycle_children(self.shapes, node, self.first_sets, self.sentinel_ptr) {
             let child_ptr: PtrKey = ptr(&child);
             if child_ptr == ptr(node) {
                 has_self_loop = true;
@@ -74,11 +72,13 @@ impl<'a> CycleFinder<'a> {
 /// Computes the cycle set of every parser in `parsers`: the parsers on a cycle it is part of that
 /// can be followed without consuming input (left recursion), or empty if there is none.
 pub(crate) fn compute_cycle_sets(
+    shapes: &HashMap<PtrKey, NodeShape>,
     parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
 ) -> HashMap<PtrKey, Vec<Rc<dyn ParserNode>>> {
     let mut cycle_finder = CycleFinder {
+        shapes,
         first_sets,
         sentinel_ptr,
         indices: HashMap::new(),
@@ -94,25 +94,59 @@ pub(crate) fn compute_cycle_sets(
     cycle_finder.cycle_sets
 }
 
-/// The children of `parser` that can be reached without consuming input. If `parser` runs them in
-/// steps, that's every step up to and including the first one that must run and can't match empty;
-/// otherwise it's all of them.
+/// Adds the children that `shape` can reach without consuming input to `children`, and returns
+/// whether `shape` can match the empty input.
+fn collect_reachable(
+    shape: &NodeShape,
+    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
+    sentinel: PtrKey,
+    children: &mut Vec<Rc<dyn ParserNode>>,
+) -> bool {
+    match shape {
+        NodeShape::Leaf {
+            nullable: is_nullable,
+        } => *is_nullable,
+        NodeShape::Child(c) => {
+            children.push(c.clone());
+            first_sets[&ptr(c)].contains(&sentinel)
+        }
+        NodeShape::Choice(choices) => {
+            let mut nullable: bool = false;
+            for choice in choices {
+                nullable |= collect_reachable(choice, first_sets, sentinel, children);
+            }
+            nullable
+        }
+        NodeShape::Seq(ps) => ps
+            .iter()
+            .all(|p| collect_reachable(p, first_sets, sentinel, children)),
+        NodeShape::Repeat { max: Some(0), .. } => true,
+        NodeShape::Repeat {
+            body,
+            separator: _,
+            min,
+            max: _,
+        } => collect_reachable(body, first_sets, sentinel, children) || *min == 0,
+        NodeShape::Lookahead(p) => {
+            collect_reachable(p, first_sets, sentinel, children);
+            true
+        }
+    }
+}
+
+/// The children of `parser` that can be reached without consuming input.
 fn compute_cycle_children(
+    shapes: &HashMap<PtrKey, NodeShape>,
     parser: &Rc<dyn ParserNode>,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     sentinel_ptr: PtrKey,
 ) -> Vec<Rc<dyn ParserNode>> {
-    if let Some(steps) = sequence_steps(parser) {
-        let mut children: Vec<Rc<dyn ParserNode>> = Vec::new();
-        for step in steps {
-            let is_nullable = first_sets[&ptr(&step.parser)].contains(&sentinel_ptr);
-            children.push(step.parser);
-            if !step.optional && !is_nullable {
-                break;
-            }
-        }
-        children
-    } else {
-        parser.children()
-    }
+    let mut cycle_children: Vec<Rc<dyn ParserNode>> = Vec::new();
+    collect_reachable(
+        &shapes[&ptr(parser)],
+        first_sets,
+        sentinel_ptr,
+        &mut cycle_children,
+    );
+    cycle_children
 }

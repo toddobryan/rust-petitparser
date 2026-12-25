@@ -986,6 +986,16 @@ fn left_recursion_no_issue_for_recursion_in_separator() {
 }
 
 #[gtest]
+fn left_recursion_no_issue_for_a_repeat_that_never_runs() {
+    // Not in dart, which reports it: a `max` of 0 means the rule never runs itself.
+    let mut s: SettableParser<()> = SettableParser::undefined();
+    let s_ref = s.borrow();
+    s.set(s_ref.rep(0, Some(0)).constant(()));
+    let root: Rc<dyn ParserNode> = Rc::new(s);
+    assert_no_issues(root, &[&LeftRecursion]);
+}
+
+#[gtest]
 fn left_recursion_no_issue_for_recursion_in_greedy_limit() {
     // The element 'a' consumes input before the limit recurses.
     let mut s: SettableParser<()> = SettableParser::undefined();

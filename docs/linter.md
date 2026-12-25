@@ -14,10 +14,10 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     found as strongly connected components with Tarjan's algorithm, so overlapping cycles share one
     set), `follow_set.rs` (follow
     sets, built from the first sets), and `utilities.rs` (`is_sequence`, `is_repeating`, `add_all`,
-    and `sequence_steps` and `follow_steps`, which give a parser's steps in order with an `optional`
-    flag each; the first serves cycle sets, the second follow sets, listing a part that can repeat
-    more than once). The first sets come from each parser's `NodeShape` instead, and the other two
-    will (PORTING.md). Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
+    and `follow_steps`, which gives a parser's steps in order with an `optional` flag each for the
+    follow sets, listing a part that can repeat more than once). The first and cycle sets come from
+    each parser's `NodeShape` instead, and the follow sets will (PORTING.md).
+    Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
     `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
     `src/reflection/internal/path.rs`, as in dart's `internal/path.dart`: breadth-first for the two
@@ -31,8 +31,8 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     means "can match empty"; a lint that says a parser always succeeds needs the first. Like
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
     reports it, where dart keeps it in the set. Follow sets, and the first sets
-    of anything with `sequence_steps`, filter first-set members with dart's `isNullable` (every
-    directly nullable leaf, not just the sentinel; `nullable_terminals`). `follow_steps` differs
+    of a `NodeShape::Seq`, filter first-set members with dart's `isNullable` (every
+    directly nullable leaf, not just the sentinel; `nullable_parsers` in `Analyzer::new`). `follow_steps` differs
     from dart in two ways: a repeater with `max: Some(1)` isn't followed by its own delegate,
     since it runs at most once (`opt()` isn't a repeater, as in dart, so this is for `rep(0, Some(1))`); and
     `Trailing::Allowed`/`Required` add a final separator step. Every `.borrow()` of a rule is its

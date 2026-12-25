@@ -12,8 +12,7 @@ use crate::{
     reflection::analyzer::PtrKey,
 };
 
-/// One step of a parser that runs its children in order (see [`sequence_steps`] and
-/// [`follow_steps`]).
+/// One step of a parser that runs its children in order (see [`follow_steps`]).
 pub(crate) struct SequenceStep {
     pub parser: Rc<dyn ParserNode>,
     /// The step may run zero times, so the next step can come first even if `parser` itself can't
@@ -37,49 +36,9 @@ impl SequenceStep {
     }
 }
 
-/// The steps `parser` runs in order, for first-set and cycle-set analysis, or `None` if it isn't
-/// sequential and any of its children can come first.
-///
-/// `Trim`'s trimmers are optional because each repeats zero or more times. The separated repeater's
-/// separator is optional because a single element needs none; like dart, this ignores `min`. A lazy
-/// or greedy repeater's delegate is optional only when `min` is 0. Its limit is optional because it's
-/// a lookahead that consumes nothing.
-pub(crate) fn sequence_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
-    match parser.kind() {
-        NodeKind::Trim => {
-            let [before, delegate, after] = trim_parts(parser);
-            Some(vec![
-                SequenceStep::optional(before),
-                SequenceStep::required(delegate),
-                SequenceStep::optional(after),
-            ])
-        }
-        NodeKind::SeparatedListRepeating { .. } => {
-            let [delegate, separator] = separated_parts(parser);
-            Some(vec![
-                SequenceStep::required(delegate),
-                SequenceStep::optional(separator),
-            ])
-        }
-        NodeKind::GreedyRepeating { min, .. } | NodeKind::LazyRepeating { min, .. } => {
-            let [delegate, limit] = limited_parts(parser);
-            Some(vec![
-                if min == 0 {
-                    SequenceStep::optional(delegate)
-                } else {
-                    SequenceStep::required(delegate)
-                },
-                SequenceStep::optional(limit),
-            ])
-        }
-        _ if is_sequence(parser) => Some(each_child_once(parser)),
-        _ => None,
-    }
-}
-
 /// The steps `parser` runs in order, for follow-set analysis, or `None` if its children are simply
-/// followed by whatever follows `parser`. Unlike [`sequence_steps`], a part that can repeat is
-/// listed more than once, which is how the analysis learns what can follow it on the next round.
+/// followed by whatever follows `parser`. A part that can repeat is listed more than once, which is
+/// how the analysis learns what can follow it on the next round.
 pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
     match parser.kind() {
         NodeKind::Trim => {
@@ -152,8 +111,8 @@ fn each_child_once(parser: &Rc<dyn ParserNode>) -> Vec<SequenceStep> {
 
 /// A parser that runs each of its `children()` exactly once, in order: our stand-in for dart's
 /// `SequentialParser` marker. `Trim` and the separated repeater carry that marker in dart but are
-/// left out here, because some of their children can run zero times or repeat; [`sequence_steps`]
-/// and [`follow_steps`] handle them separately.
+/// left out here, because some of their children can run zero times or repeat; [`follow_steps`]
+/// handles them separately.
 pub(crate) fn is_sequence(parser: &Rc<dyn ParserNode>) -> bool {
     matches!(parser.kind(), NodeKind::Seq | NodeKind::Skip)
 }

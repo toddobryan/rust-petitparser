@@ -69,7 +69,7 @@ impl Analyzer {
             .collect();
 
         let first_sets = compute_first_sets(&shapes, &parsers, &nullable_parsers, &sentinel);
-        let cycle_sets = compute_cycle_sets(&parsers, &first_sets, ptr(&sentinel));
+        let cycle_sets = compute_cycle_sets(&shapes, &parsers, &first_sets, ptr(&sentinel));
         let follow_sets =
             compute_follow_sets(&root, &parsers, &first_sets, &nullable_parsers, &sentinel);
         let always_succeeds = compute_always_succeeds(&parsers);
