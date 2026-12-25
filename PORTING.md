@@ -13,11 +13,12 @@ Dart's `True`, `Value` and `Conjunction` apart; lisp, regexp, markdown and pytho
 Default messages now quote in backticks, not Dart's double quotes (Todd decided 2026-12-23), which
 also fixed `only_if`'s doubled quotes ([docs/features.md](docs/features.md)).
 
-Next, Todd to choose: the `Shape` item below, which waited for the port to finish; the
-`FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)); or failure-path performance
-([docs/linter.md](docs/linter.md), "Deferred refactor 2").
+Next: the `Shape` item below (Todd chose it on 2026-12-24), then "Before publishing 0.1.0".
 
 Decisions for Todd:
+- Whether the `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)) goes in 0.1.0. It breaks
+  every `.map(|x| ..)` a user has written, so it's before publishing or a breaking release later.
+- The license; see "Before publishing 0.1.0".
 - Dart's file test fetches the Dart grammar's own source from GitHub on every run, as the BibTeX
   test does, since this repository has no `.dart` files to parse. The alternative is a few sample
   files checked in under `tests/`.
@@ -50,8 +51,52 @@ Replace this section at the end of each session.
     each parser. `Trim` would be `Seq[Repeat(before), delegate, Repeat(after)]`. Nullability, first
     sets, follow sets and cycle children would all be computed from it, with no special cases for
     `max: Some(1)` or `Trailing`.
-  - Wait until the port is done: dart still has both functions in 7.3.0, and matching it keeps the
-    remaining analyzer commits easy to port. If it works well here, propose it upstream.
+  - Dart still has both functions in 7.3.0. If this works well here, propose it upstream.
+  - **Hints (2026-12-24).** A new `src/core/shape.rs`, exported from the prelude:
+    `Leaf { nullable: bool }`, `Child(Rc<dyn HasChildren>)`, `Seq(Vec<Shape>)`,
+    `Choice(Vec<Shape>)`, `Lookahead(Box<Shape>)` and
+    `Repeat { body: Box<Shape>, separator: Option<(Box<Shape>, Trailing)>, min, max }`.
+  - `fn shape(&self) -> Shape` on `HasChildren` has no default, so a parser can't forget it. That's
+    why it goes in before 0.1.0: adding a required method later breaks every custom parser.
+  - `children()` becomes a provided method that lists the shape's parsers left to right, `body` before
+    `separator`. That gives today's lists exactly, so the lints and `parsers_equal`, which use
+    positions, don't change. It's why `Repeat` holds the separator: written as `d (s d)*`, a
+    separated list names both parsers twice, and removing duplicates would make `seq3(p, p, q)`
+    and `seq3(p, q, q)` compare equal.
+  - `Shape::unrolled` rewrites a `Repeat` with a separator as `d (s d)*` and its trailing separator.
+    The analyzer calls it once per parser, before the passes, so they never see a separator.
+  - `always_succeeds` stays on `kind()`: a shape can't say that a parser may fail after its children
+    succeed, as `OnlyIf`, `FlatMap` and `Trailing::Required` do.
+  - One commit each:
+    - [ ] Add `Shape` and `shape()` to every parser and the `#[grammar]` macro, with a test that the
+      list computed from it matches the handwritten `children()`, by `identity()` and in order, on
+      every example grammar
+    - [ ] Make `children()` a provided method and delete the handwritten ones, except `Transformed`'s
+    - [ ] Compute first sets, cycle children and follow sets from it; delete `sequence_steps`,
+      `follow_steps`, `SequenceStep` and `is_directly_nullable`
+    - [ ] Make `And` and `Not` a `Lookahead`. `char('a').and().star()` panics when it matches, and
+      `rule = !x rule` recurses forever, and no lint reports either one, because the analyzer
+      thinks a lookahead consumes what its delegate does.
+    - [ ] Fix `Transformed` (`src/reflection/transform.rs`): its `kind()` is the root's but its only
+      child is the root, so `Analyzer::new` panics on the result of transforming a `Trim`
+
+- [ ] Before publishing 0.1.0 (checked 2026-12-24 from a separate crate)
+  - [ ] License: upstream is MIT, so a port has to keep Lukas Renggli's copyright notice. Add a
+    `LICENSE` here and in `rust-petitparser-macros/`.
+  - [ ] Manifests: `description`, `license`, `repository` and `rust-version` (at least 1.88, for
+    let-chains) in both; a `version` beside `path` on the macros dependency, without which
+    `cargo package` fails; and an `include` list, to leave out `.idea`, `.claude` and `docs/`
+  - [ ] Macro paths: `#[grammar]`, `choice!` and `seq!` emit bare names, so they only compile where
+    the prelude is glob-imported. Emit `::rust_petitparser::prelude::..`, call trait methods as
+    `Trait::method(..)`, and add `extern crate self as rust_petitparser;` to `src/lib.rs`, which
+    uses `seq!` itself.
+  - [ ] `#[grammar]` silently drops anything in the module that isn't a `fn`, such as a `use` or a
+    `const`; make it a spanned error
+  - [ ] `assert_success!` and `assert_failure!` need the caller to have `googletest`; use `assert_eq!`
+    and `$crate::prelude::Context`
+  - [ ] Docs: the README, crate docs (with the `Debug` and `Clone` rules from CLAUDE.md), `ParserExt`
+    and `character.rs`. About 360 public items have none; the rest can wait.
+  - The macros crate has to be published first.
 
 - [x] Print `kind()`, not the parser's `Debug`, in the linter's messages
   - `format_iterable` (`src/reflection/formatting.rs`) and the `{:?}` in the rules' messages
