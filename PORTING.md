@@ -1,6 +1,6 @@
 # Plan
 
-## Where we left off (2026-12-25)
+## Where we left off (2026-12-26)
 
 All 1653 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
 then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
@@ -17,7 +17,9 @@ The `NodeShape` item below is finished (2026-12-25): each parser describes how i
 and the analyzer computes everything but `always_succeeds` from that. `HasChildren` is now
 `ParserNode`, `ParserKind` is `NodeKind`, and both are in `src/core/node.rs`.
 
-Next: "Before publishing 0.1.0", below.
+Next: "Before publishing 0.1.0", below. What `#[grammar]` should do with attributes, doc comments and
+parameters is decided but not started; its box has the hints. Todd put it off for now (2026-12-26),
+and the other boxes there don't depend on it.
 
 Decisions for Todd:
 - Whether the `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)) goes in 0.1.0. It breaks
@@ -113,6 +115,33 @@ Replace this section at the end of each session.
     - a rule's parameters, so using one gives "cannot find value"
 
     And it panics on `mod foo;` and on a missing `start`, where a spanned error would be clearer.
+
+    Decided 2026-12-26: support what has an obvious meaning and make everything else a spanned error,
+    since accepting something later breaks nobody, but changing what's silently ignored could. All
+    of it is in `rust-petitparser-macros/src/grammar.rs`. One commit each:
+    - [ ] Doc comments, and `#[deprecated]` on a `pub` rule
+      - A `pub` rule's docs go on its accessor, a private rule's on its struct field, and the
+        module's on the struct, above `#[derive(Debug)]`. `#[deprecated]` goes on the accessor.
+      - `fn doc_attrs(attrs: &[syn::Attribute]) -> Vec<syn::Attribute>` keeps those whose path is
+        `doc`, and sets `style` to `AttrStyle::Outer`: a `//!` is in the same `attrs` list, and
+        `#![doc = ..]` isn't allowed on a struct.
+      - Put "does this rule get an accessor?" in an `is_public(f)`, used both by the accessors and to
+        choose where the docs go.
+      - Not on the `.set(..)` statement, where a doc comment triggers `unused_doc_comments`.
+      - Give the generated `new()` a doc comment too, since its user can't.
+      - Clippy may now find problems in the example grammars' 109 rule doc comments; fix them there.
+    - [ ] Lint attributes, and an error for every other attribute
+      - `allow`, `expect`, `warn` and `deny` go on a rule's `.set(..)` statement, where its body ends
+        up, and nowhere else, or `expect` would report that it was unfulfilled. On the module, they
+        go on the `impl` block that has `new()`.
+      - `#[cfg(..)]` on a rule is an error for now: it would have to go on all five things a rule
+        generates. On the whole module it already works, because the compiler handles it first.
+    - [ ] Errors for parameters and in place of the two panics, and accessors for `pub(crate)` rules
+      - A rule is stored once, as a field, so one with parameters has nowhere to live. Message: "a
+        rule can't take parameters; move this function outside the module, and pass it any rules it
+        needs". The same goes for generics, `where`, `async`, `const`, `unsafe` and `extern`.
+      - Dart allows parameters, through `ref1(rule, arg)`. We could add that later.
+      - A `pub(crate) fn` rule gets no accessor today, because only plain `pub` is matched.
   - [ ] `assert_success!` and `assert_failure!` need the caller to have `googletest`; use `assert_eq!`
     and `$crate::prelude::Context`
   - [ ] Docs: the README, crate docs (with the `Debug` and `Clone` rules from CLAUDE.md), `ParserExt`
