@@ -30,18 +30,24 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         None => panic!("#[grammar] requires an inline module with content (not mod foo;)"),
     };
 
-    let functions: Vec<syn::ItemFn> = items
-        .iter()
-        .filter_map(|item| {
-            if let syn::Item::Fn(f) = item {
-                Some(f.clone())
-            } else {
-                None
-            }
-        })
-        .collect();
+    let mut owned_fns: Vec<syn::ItemFn> = Vec::new();
+    let mut errors: Option<syn::Error> = None;
 
-    let mut owned_fns: Vec<syn::ItemFn> = functions.iter().map(|f| (*f).clone()).collect();
+    for item in items {
+        if let syn::Item::Fn(f) = item {
+            owned_fns.push(f.clone())
+        } else {
+            let error = syn::Error::new_spanned(
+                item,
+                "a `#[grammar]` module can only contain `fn` rules; move this outside the module, \
+                where the rules can still see it",
+            );
+            match &mut errors {
+                None => errors = Some(error),
+                Some(e) => e.combine(error),
+            }
+        }
+    }
 
     let parser_names: HashSet<String> = owned_fns.iter().map(|f| f.sig.ident.to_string()).collect();
 
@@ -144,7 +150,10 @@ pub(crate) fn grammar_impl(item: TokenStream2) -> TokenStream2 {
         Err(err) => return err.to_compile_error(),
     };
 
+    let stray_items = errors.map(|e| e.to_compile_error());
+
     let output = quote! {
+        #stray_items
         #[derive(Debug)]
         #[allow(dead_code)]
         #mod_vis struct #struct_name {
@@ -427,5 +436,46 @@ mod tests {
             },
             quote! { choice!(a.borrow(), b.borrow()) },
         );
+    }
+
+    /// How many `compile_error!`s are in the output of `grammar_impl`.
+    fn compile_errors(output: &str) -> usize {
+        output.matches("compile_error !").count()
+    }
+
+    #[test]
+    fn reports_every_item_that_is_not_a_rule() {
+        let output = grammar_impl(quote! {
+            mod foo {
+                use super::*;
+                const LIMIT: usize = 2;
+                pub fn start() -> impl Parser<char> {
+                    any()
+                }
+                struct Unused;
+            }
+        })
+        .to_string();
+        assert_eq!(compile_errors(&output), 3, "{output}");
+        assert_eq!(output.matches("can only contain `fn` rules").count(), 3);
+        // The grammar is still there, so its uses don't add errors of their own.
+        assert!(output.contains("struct Foo"), "{output}");
+        assert!(output.contains("start . set"), "{output}");
+    }
+
+    #[test]
+    fn reports_nothing_when_every_item_is_a_rule() {
+        let output = grammar_impl(quote! {
+            mod foo {
+                pub fn start() -> impl Parser<char> {
+                    letter()
+                }
+                fn letter() -> impl Parser<char> {
+                    any()
+                }
+            }
+        })
+        .to_string();
+        assert_eq!(compile_errors(&output), 0, "{output}");
     }
 }

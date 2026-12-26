@@ -2,7 +2,7 @@
 
 ## Where we left off (2026-12-25)
 
-All 1651 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
+All 1653 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
 then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
 
 Every example from dart-petitparser-examples is now at `v7.3.0` ([docs/examples.md](docs/examples.md)):
@@ -105,8 +105,14 @@ Replace this section at the end of each session.
     the prelude is glob-imported. Emit `::rust_petitparser::prelude::..`, call trait methods as
     `Trait::method(..)`, and add `extern crate self as rust_petitparser;` to `src/lib.rs`, which
     uses `seq!` itself.
-  - [ ] `#[grammar]` silently drops anything in the module that isn't a `fn`, such as a `use` or a
+  - [x] `#[grammar]` silently drops anything in the module that isn't a `fn`, such as a `use` or a
     `const`; make it a spanned error
+  - [ ] `#[grammar]` also drops these without saying so:
+    - attributes and doc comments on a rule or on the module, so a `///` on a `pub fn` rule never
+      reaches the method users see, and a `#[cfg(..)]` on a rule is ignored
+    - a rule's parameters, so using one gives "cannot find value"
+
+    And it panics on `mod foo;` and on a missing `start`, where a spanned error would be clearer.
   - [ ] `assert_success!` and `assert_failure!` need the caller to have `googletest`; use `assert_eq!`
     and `$crate::prelude::Context`
   - [ ] Docs: the README, crate docs (with the `Debug` and `Clone` rules from CLAUDE.md), `ParserExt`

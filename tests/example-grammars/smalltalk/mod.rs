@@ -54,8 +54,6 @@ where
 
 #[grammar]
 pub mod smalltalk_grammar {
-    use super::*;
-
     pub fn start() -> impl Parser<Method> {
         method().end()
     }
