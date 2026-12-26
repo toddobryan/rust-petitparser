@@ -33,10 +33,12 @@ impl<T> Token<T> {
         self.context.position()
     }
 
+    /// The position just after the token's last char.
     pub fn end(&self) -> usize {
         self.end
     }
 
+    /// Where the token is in the input, in chars. It's empty if the parser consumed nothing.
     pub fn range(&self) -> Range<usize> {
         self.start()..self.end
     }

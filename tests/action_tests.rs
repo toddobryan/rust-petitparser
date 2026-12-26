@@ -183,6 +183,19 @@ fn token_start_and_end_locations() {
 }
 
 #[gtest]
+fn token_range_is_in_chars_and_leaves_out_the_end() {
+    // `λ` is two bytes but one char.
+    let p = letter().star().token().skip_left(string("λ "));
+    let token = p.parse("λ abc!").unwrap().value;
+    assert_that!(token.start(), eq(2));
+    assert_that!(token.end(), eq(5));
+    assert_that!(token.range(), eq(&(2..5)));
+
+    let empty = p.parse("λ !").unwrap().value;
+    assert_that!(empty.range(), eq(&(2..2)));
+}
+
+#[gtest]
 fn token_accessors_across_mixed_line_endings() {
     // Same fixture as dart's token test: \n, \r, \r\n, and \n line endings in one buffer,
     // exercising every Token accessor (value/buffer/start/end/length/locations/input)
