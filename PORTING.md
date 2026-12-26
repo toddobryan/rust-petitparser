@@ -22,7 +22,6 @@ Next: "Before publishing 0.1.0", below.
 Decisions for Todd:
 - Whether the `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)) goes in 0.1.0. It breaks
   every `.map(|x| ..)` a user has written, so it's before publishing or a breaking release later.
-- The license; see "Before publishing 0.1.0".
 - Dart's file test fetches the Dart grammar's own source from GitHub on every run, as the BibTeX
   test does, since this repository has no `.dart` files to parse. The alternative is a few sample
   files checked in under `tests/`.
@@ -96,8 +95,9 @@ Replace this section at the end of each session.
       passes `shape()` and `identity()` through to the root too now.
 
 - [ ] Before publishing 0.1.0 (checked 2026-12-24 from a separate crate)
-  - [ ] License: upstream is MIT, so a port has to keep Lukas Renggli's copyright notice. Add a
-    `LICENSE` here and in `rust-petitparser-macros/`.
+  - [x] License: MIT (Todd decided 2026-12-25), as upstream is, so a port has to keep Lukas
+    Renggli's copyright notice. There's a `LICENSE` here and one in `rust-petitparser-macros/`, since
+    each crate is packaged from its own folder.
   - [ ] Manifests: `description`, `license`, `repository` and `rust-version` (at least 1.88, for
     let-chains) in both; a `version` beside `path` on the macros dependency, without which
     `cargo package` fails; and an `include` list, to leave out `.idea`, `.claude` and `docs/`
