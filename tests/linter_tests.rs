@@ -1611,6 +1611,16 @@ fn overlapping_choice_no_issue_when_first_sets_disjoint() {
 }
 
 #[gtest]
+fn overlapping_choice_flags_equal_positive_lookaheads() {
+    // Both have to start with an 'a', whatever comes after the lookahead.
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(
+        seq2(char('a').and(), letter()),
+        seq2(char('a').and(), any()),
+    ));
+    assert_one_issue(root, &[&OverlappingChoice], "Overlapping choice");
+}
+
+#[gtest]
 fn overlapping_choice_no_issue_for_negative_lookaheads() {
     // Neither one has anything it can start with, so their first sets are equal but don't overlap.
     let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1').not(), char('2').not()));

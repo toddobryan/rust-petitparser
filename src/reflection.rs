@@ -8,6 +8,7 @@ pub(crate) mod formatting;
 pub(crate) mod internal;
 pub(crate) mod linter;
 pub(crate) mod linter_rules;
+pub(crate) mod nullable;
 pub(crate) mod path;
 pub(crate) mod transform;
 pub(crate) mod utilities;

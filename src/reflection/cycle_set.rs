@@ -14,8 +14,7 @@ use crate::{
 /// algorithm for strongly connected components. Each group is one cycle set.
 struct CycleFinder<'a> {
     shapes: &'a HashMap<PtrKey, NodeShape>,
-    first_sets: &'a HashMap<PtrKey, HashSet<PtrKey>>,
-    sentinel_ptr: PtrKey,
+    nullable_parsers: &'a HashSet<PtrKey>,
     /// The order in which parsers were first visited.
     indices: HashMap<PtrKey, usize>,
     /// The visited parsers whose group isn't finished yet.
@@ -41,7 +40,7 @@ impl<'a> CycleFinder<'a> {
         self.on_stack.insert(ptr(node));
 
         let mut has_self_loop = false;
-        for child in compute_cycle_children(self.shapes, node, self.first_sets, self.sentinel_ptr) {
+        for child in compute_cycle_children(self.shapes, node, self.nullable_parsers) {
             let child_ptr: PtrKey = ptr(&child);
             if child_ptr == ptr(node) {
                 has_self_loop = true;
@@ -74,13 +73,11 @@ impl<'a> CycleFinder<'a> {
 pub(crate) fn compute_cycle_sets(
     shapes: &HashMap<PtrKey, NodeShape>,
     parsers: &[Rc<dyn ParserNode>],
-    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    sentinel_ptr: PtrKey,
+    nullable_parsers: &HashSet<PtrKey>,
 ) -> HashMap<PtrKey, Vec<Rc<dyn ParserNode>>> {
     let mut cycle_finder = CycleFinder {
         shapes,
-        first_sets,
-        sentinel_ptr,
+        nullable_parsers,
         indices: HashMap::new(),
         stack: Vec::new(),
         on_stack: HashSet::new(),
@@ -98,8 +95,7 @@ pub(crate) fn compute_cycle_sets(
 /// whether `shape` can match the empty input.
 fn collect_reachable(
     shape: &NodeShape,
-    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    sentinel: PtrKey,
+    nullable_parsers: &HashSet<PtrKey>,
     children: &mut Vec<Rc<dyn ParserNode>>,
 ) -> bool {
     match shape {
@@ -108,27 +104,27 @@ fn collect_reachable(
         } => *is_nullable,
         NodeShape::Child(c) => {
             children.push(c.clone());
-            first_sets[&ptr(c)].contains(&sentinel)
+            nullable_parsers.contains(&ptr(c))
         }
         NodeShape::Choice(choices) => {
             let mut nullable: bool = false;
             for choice in choices {
-                nullable |= collect_reachable(choice, first_sets, sentinel, children);
+                nullable |= collect_reachable(choice, nullable_parsers, children);
             }
             nullable
         }
         NodeShape::Seq(ps) => ps
             .iter()
-            .all(|p| collect_reachable(p, first_sets, sentinel, children)),
+            .all(|p| collect_reachable(p, nullable_parsers, children)),
         NodeShape::Repeat { max: Some(0), .. } => true,
         NodeShape::Repeat {
             body,
             separator: _,
             min,
             max: _,
-        } => collect_reachable(body, first_sets, sentinel, children) || *min == 0,
+        } => collect_reachable(body, nullable_parsers, children) || *min == 0,
         NodeShape::PositiveLookahead(p) | NodeShape::NegativeLookahead(p) => {
-            collect_reachable(p, first_sets, sentinel, children);
+            collect_reachable(p, nullable_parsers, children);
             true
         }
     }
@@ -138,15 +134,9 @@ fn collect_reachable(
 fn compute_cycle_children(
     shapes: &HashMap<PtrKey, NodeShape>,
     parser: &Rc<dyn ParserNode>,
-    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    sentinel_ptr: PtrKey,
+    nullable_parsers: &HashSet<PtrKey>,
 ) -> Vec<Rc<dyn ParserNode>> {
     let mut cycle_children: Vec<Rc<dyn ParserNode>> = Vec::new();
-    collect_reachable(
-        &shapes[&ptr(parser)],
-        first_sets,
-        sentinel_ptr,
-        &mut cycle_children,
-    );
+    collect_reachable(&shapes[&ptr(parser)], nullable_parsers, &mut cycle_children);
     cycle_children
 }

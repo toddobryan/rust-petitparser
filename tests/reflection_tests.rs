@@ -475,12 +475,13 @@ fn first_set_limited_repeater() {
 
 #[gtest]
 fn first_set_lookahead() {
-    // Not in dart, which thinks a lookahead consumes what its delegate does. What a negative one
-    // looks for is what can't come next, so it isn't in the first set.
+    // What a positive lookahead looks for has to come next, so nothing after it is in the first set,
+    // even though it's nullable. What a negative one looks for can't come next, so it's left out (not
+    // in dart, which treats both alike).
     let and: Rc<dyn ParserNode> = Rc::new(seq2(char('a').and(), char('z')));
     let not: Rc<dyn ParserNode> = Rc::new(seq2(char('a').not(), char('z')));
     for (parser, lookahead_first, sequence_first) in [
-        (and, labels(&["a", ""]), labels(&["a", "z"])),
+        (and, labels(&["a", ""]), labels(&["a"])),
         (not, labels(&[""]), labels(&["z"])),
     ] {
         let analyzer = Analyzer::new(parser.clone());
@@ -490,6 +491,11 @@ fn first_set_lookahead() {
         );
         assert_that!(first(&analyzer, &parser), eq(&sequence_first));
     }
+
+    // Matches empty when an 'a' comes next, so it's nullable, but it can't start with a 'z'.
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(char('a').and(), char('z').opt()));
+    let analyzer = Analyzer::new(parser.clone());
+    assert_that!(first(&analyzer, &parser), eq(&labels(&["a", ""])));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -891,11 +897,11 @@ fn follow_set_limited_repeater_running_at_most_once() {
 
 #[gtest]
 fn follow_set_lookahead() {
-    // Both can match empty, so what comes before one is followed by what comes after it, and by the
-    // delegate of a positive one too. The delegate of a negative one is what can't come next.
+    // What comes before a positive lookahead is followed by its delegate. The delegate of a negative
+    // one is what can't come next, so what comes before it is followed by what comes after it.
     let and: Rc<dyn ParserNode> = Rc::new(seq3(char('x'), char('a').and(), char('z')));
     let not: Rc<dyn ParserNode> = Rc::new(seq3(char('x'), char('a').not(), char('z')));
-    for (parser, after_x) in [(and, labels(&["a", "z"])), (not, labels(&["z"]))] {
+    for (parser, after_x) in [(and, labels(&["a"])), (not, labels(&["z"]))] {
         let analyzer = Analyzer::new(parser.clone());
         let children = parser.children(); // [x, lookahead, z]
         assert_that!(follow(&analyzer, &children[0]), eq(&after_x));

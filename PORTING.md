@@ -85,6 +85,8 @@ Replace this section at the end of each session.
     - [x] Make `And` a `PositiveLookahead` and `Not` a `NegativeLookahead`. `char('a').and().star()`
       panics when it matches, and `rule = !x rule` recurses forever, and no lint reported either one,
       because the analyzer thought a lookahead consumes what its delegate does.
+    - [x] Find the nullable parsers separately (`nullable.rs`), so that the sentinel in a first set
+      means only "look past this". `&y` is nullable, but `&y z` starts with `{y}`, not `{y, z}`.
     - [ ] Fix `Transformed` (`src/reflection/transform.rs`): its `kind()` is the root's but its only
       child is the root, so `Analyzer::new` panics on the result of transforming a `Trim`
 

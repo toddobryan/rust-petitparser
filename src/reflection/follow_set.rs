@@ -19,7 +19,7 @@ use crate::{
 struct FollowFinder<'a> {
     first_sets: &'a HashMap<PtrKey, HashSet<PtrKey>>,
     follow_sets: HashMap<PtrKey, HashSet<PtrKey>>,
-    nullable_parsers: &'a HashSet<PtrKey>,
+    nullable_leaves: &'a HashSet<PtrKey>,
     sentinel: &'a Rc<dyn ParserNode>,
     /// Whether any follow set has grown since this was last cleared.
     changed: bool,
@@ -28,11 +28,11 @@ struct FollowFinder<'a> {
 impl<'a> FollowFinder<'a> {
     /// Adds `after`, what can come after `shape`, to the follow set of every child that can end it,
     /// and what can come between the children to the others. Returns what can come where `shape`
-    /// starts: its own first set, plus `after` if it can match the empty input. The shape has to be
+    /// starts: its own first set, plus `after` if that has the sentinel. The shape has to be
     /// [`unrolled`](NodeShape::unrolled).
     ///
-    /// The sentinel means "can match the empty input" in a first set, so it's filtered out of those,
-    /// but "the input can end here" in `after`, so it's kept there.
+    /// The sentinel means "look past this to see what comes next" in a first set, so it's filtered out
+    /// of those, but "the input can end here" in `after`, so it's kept there.
     fn visit(&mut self, shape: &NodeShape, after: &HashSet<PtrKey>) -> HashSet<PtrKey> {
         let mut set: HashSet<PtrKey> = HashSet::new();
         match shape {
@@ -45,7 +45,7 @@ impl<'a> FollowFinder<'a> {
             }
             NodeShape::Child(c) => {
                 self.changed |= add_all(&mut self.follow_sets, ptr(c), after.iter().copied());
-                set.extend(self.first_sets[&ptr(c)].difference(self.nullable_parsers));
+                set.extend(self.first_sets[&ptr(c)].difference(self.nullable_leaves));
                 if self.first_sets[&ptr(c)].contains(&ptr(self.sentinel)) {
                     set.extend(after);
                 }
@@ -72,10 +72,10 @@ impl<'a> FollowFinder<'a> {
                     let body_first = first(
                         body,
                         self.first_sets,
-                        self.nullable_parsers,
+                        self.nullable_leaves,
                         ptr(self.sentinel),
                     );
-                    after_body.extend(body_first.difference(self.nullable_parsers));
+                    after_body.extend(body_first.difference(self.nullable_leaves));
                 }
                 set.extend(self.visit(body, &after_body));
                 if *min == 0 {
@@ -102,7 +102,7 @@ pub(crate) fn compute_follow_sets(
     root: &Rc<dyn ParserNode>,
     parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    nullable_parsers: &HashSet<PtrKey>,
+    nullable_leaves: &HashSet<PtrKey>,
     sentinel: &Rc<dyn ParserNode>,
 ) -> HashMap<PtrKey, HashSet<PtrKey>> {
     let mut follow_sets: HashMap<PtrKey, HashSet<PtrKey>> = HashMap::new();
@@ -116,7 +116,7 @@ pub(crate) fn compute_follow_sets(
     let mut finder = FollowFinder {
         first_sets,
         follow_sets,
-        nullable_parsers,
+        nullable_leaves,
         sentinel,
         changed: true,
     };

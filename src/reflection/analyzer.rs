@@ -13,6 +13,7 @@ use crate::{
         first_set::compute_first_sets,
         follow_set::compute_follow_sets,
         internal::path::{breadth_first_search, breadth_first_search_target, depth_first_search},
+        nullable::compute_nullable_parsers,
         path::ParserPath,
     },
 };
@@ -25,10 +26,13 @@ pub(crate) fn ptr(p: &Rc<dyn ParserNode>) -> PtrKey {
 
 pub struct Analyzer {
     pub parsers: Vec<Rc<dyn ParserNode>>,
-    sentinel: Rc<dyn ParserNode>, // an EpsilonParser<()> used as nullable marker
+    /// An `EpsilonParser<()>` that isn't in `parsers`. In a first set it means "look past this parser
+    /// to see what comes next", and in a follow set "the input can end here".
+    sentinel: Rc<dyn ParserNode>,
     first_sets: HashMap<PtrKey, HashSet<PtrKey>>,
     cycle_sets: HashMap<PtrKey, Vec<Rc<dyn ParserNode>>>,
     follow_sets: HashMap<PtrKey, HashSet<PtrKey>>,
+    nullable_parsers: HashSet<PtrKey>,
     always_succeeds: HashSet<PtrKey>,
     by_ptr: HashMap<PtrKey, Rc<dyn ParserNode>>, // ptr -> Rc, for lookup
 }
@@ -58,24 +62,26 @@ impl Analyzer {
             .map(|p| (ptr(p), p.shape().unrolled()))
             .collect();
 
+        let nullable_parsers: HashSet<PtrKey> = compute_nullable_parsers(&shapes, &parsers);
+
         // The first-set members that match the empty input: the nullable leaves, such as `epsilon()`,
         // and the sentinel. A sequence leaves them out of its first set, since what it can start with
         // is whatever comes after them.
-        let nullable_parsers: HashSet<PtrKey> = shapes
+        let nullable_leaves: HashSet<PtrKey> = shapes
             .keys()
             .filter(|k| matches!(shapes[k], NodeShape::Leaf { nullable: true }))
             .copied()
             .chain(iter::once(ptr(&sentinel)))
             .collect();
 
-        let first_sets = compute_first_sets(&shapes, &parsers, &nullable_parsers, &sentinel);
-        let cycle_sets = compute_cycle_sets(&shapes, &parsers, &first_sets, ptr(&sentinel));
+        let first_sets = compute_first_sets(&shapes, &parsers, &nullable_leaves, &sentinel);
+        let cycle_sets = compute_cycle_sets(&shapes, &parsers, &nullable_parsers);
         let follow_sets = compute_follow_sets(
             &shapes,
             &root,
             &parsers,
             &first_sets,
-            &nullable_parsers,
+            &nullable_leaves,
             &sentinel,
         );
         let always_succeeds = compute_always_succeeds(&parsers);
@@ -86,6 +92,7 @@ impl Analyzer {
             first_sets,
             cycle_sets,
             follow_sets,
+            nullable_parsers,
             always_succeeds,
             by_ptr,
         }
@@ -203,8 +210,9 @@ impl Analyzer {
             .collect()
     }
 
+    /// Whether `p` can succeed without consuming input.
     pub fn is_nullable(&self, p: &Rc<dyn ParserNode>) -> bool {
-        self.first_sets[&ptr(p)].contains(&ptr(&self.sentinel))
+        self.nullable_parsers.contains(&ptr(p))
     }
 
     /// Whether `p` never fails, whatever the input.
