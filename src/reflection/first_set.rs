@@ -16,7 +16,7 @@ use crate::{
 /// The first set of a parser with this shape, going by its children's sets so far. The shape has to
 /// be [`unrolled`](NodeShape::unrolled). A `Leaf` gives an empty set, because the leaf itself is
 /// already in its set when [`compute_first_sets`] starts.
-fn first(
+pub(crate) fn first(
     shape: &NodeShape,
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
     nullable_parsers: &HashSet<PtrKey>,

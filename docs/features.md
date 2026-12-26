@@ -61,9 +61,8 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   `spacer`), never a `.star()` one. `trim()` is `trim_with(whitespace(), whitespace())`. This
   replaced a `seq!(before, self, after)` that applied each trimmer exactly once (issue #1), which
   the example grammars had worked around by passing `.star()` trimmers. The analyzer
-  sees `Trim` as a sequence with optional trimmers, from its `shape()` for first and cycle sets and
-  from `follow_steps` (`src/reflection/utilities.rs`, from upstream `a57b1ad`) for follow sets.
-  Don't add it to `is_sequence`, which would make the trimmers required.
+  sees `Trim` as a sequence whose trimmers repeat zero or more times, from its `shape()`. Don't add
+  it to `is_sequence`, which would make the trimmers required.
 - `only_if`, `only_if_with_message`, `only_if_with_factory`. The predicate and factory are any
   `'static` closure, as with dart's `where`, stored as a `KeyedFn` (`src/core/node.rs`): an
   `Rc<dyn Fn ..>` plus an `FnKey`, taken while the closure's concrete type is still known (before

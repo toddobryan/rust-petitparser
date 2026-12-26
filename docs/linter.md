@@ -13,10 +13,9 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     dart's `internal/` files: `first_set.rs` (fixed-point first sets), `cycle_set.rs` (cycle sets,
     found as strongly connected components with Tarjan's algorithm, so overlapping cycles share one
     set), `follow_set.rs` (follow
-    sets, built from the first sets), and `utilities.rs` (`is_sequence`, `is_repeating`, `add_all`,
-    and `follow_steps`, which gives a parser's steps in order with an `optional` flag each for the
-    follow sets, listing a part that can repeat more than once). The first and cycle sets come from
-    each parser's `NodeShape` instead, and the follow sets will (PORTING.md).
+    sets, built from the first sets), and `utilities.rs` (`is_sequence`, `is_repeating`, `add_all`).
+    All three are computed from each parser's `NodeShape`, which `new()` unrolls once, so none of
+    them has a case for a particular kind of parser.
     Public API: `new(root)`, `parsers`, `is_nullable(&p)`, `always_succeeds(&p)`,
     `first_set(&p)`, `cycle_set(&p)`, `follow_set(&p)`, `is_followed_by_end(&p)`, `all_children(&p)`,
     `find_path`, `find_path_to`, `find_all_paths`, `find_all_paths_to`. The path searches are in
@@ -32,10 +31,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     `first_set`/`is_nullable`, the follow set leaves out the sentinel and `is_followed_by_end`
     reports it, where dart keeps it in the set. Follow sets, and the first sets
     of a `NodeShape::Seq`, filter first-set members with dart's `isNullable` (every
-    directly nullable leaf, not just the sentinel; `nullable_parsers` in `Analyzer::new`). `follow_steps` differs
-    from dart in two ways: a repeater with `max: Some(1)` isn't followed by its own delegate,
-    since it runs at most once (`opt()` isn't a repeater, as in dart, so this is for `rep(0, Some(1))`); and
-    `Trailing::Allowed`/`Required` add a final separator step. Every `.borrow()` of a rule is its
+    directly nullable leaf, not just the sentinel; `nullable_parsers` in `Analyzer::new`).
+    They differ from dart's in that they respect a repeater's `min` and `max`: with `max: Some(1)` its
+    delegate isn't followed by itself, with `max: Some(0)` it never runs, and a separated list has only
+    as many separators as it can use, where dart always treats it as `d s d s d`. They also know
+    about `Trailing::Allowed` and `Required`. Every `.borrow()` of a rule is its
     own graph node, so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
     follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
     of dart's `expectTerminals`. `PtrKey = *const ()` for Rc identity.

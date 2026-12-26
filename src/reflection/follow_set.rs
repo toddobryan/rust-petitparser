@@ -6,17 +6,95 @@ use std::{
 };
 
 use crate::{
-    core::node::ParserNode,
+    core::node::{NodeShape, ParserNode},
     reflection::{
         analyzer::{PtrKey, ptr},
-        utilities::{SequenceStep, add_all, follow_steps},
+        first_set::first,
+        utilities::add_all,
     },
 };
+
+/// Grows the follow sets of every parser by walking the shapes that contain it.
+#[derive(Debug)]
+struct FollowFinder<'a> {
+    first_sets: &'a HashMap<PtrKey, HashSet<PtrKey>>,
+    follow_sets: HashMap<PtrKey, HashSet<PtrKey>>,
+    nullable_parsers: &'a HashSet<PtrKey>,
+    sentinel: &'a Rc<dyn ParserNode>,
+    /// Whether any follow set has grown since this was last cleared.
+    changed: bool,
+}
+
+impl<'a> FollowFinder<'a> {
+    /// Adds `after`, what can come after `shape`, to the follow set of every child that can end it,
+    /// and what can come between the children to the others. Returns what can come where `shape`
+    /// starts: its own first set, plus `after` if it can match the empty input. The shape has to be
+    /// [`unrolled`](NodeShape::unrolled).
+    ///
+    /// The sentinel means "can match the empty input" in a first set, so it's filtered out of those,
+    /// but "the input can end here" in `after`, so it's kept there.
+    fn visit(&mut self, shape: &NodeShape, after: &HashSet<PtrKey>) -> HashSet<PtrKey> {
+        let mut set: HashSet<PtrKey> = HashSet::new();
+        match shape {
+            NodeShape::Leaf {
+                nullable: is_nullable,
+            } => {
+                if *is_nullable {
+                    set.extend(after);
+                }
+            }
+            NodeShape::Child(c) => {
+                self.changed |= add_all(&mut self.follow_sets, ptr(c), after.iter().copied());
+                set.extend(self.first_sets[&ptr(c)].difference(self.nullable_parsers));
+                if self.first_sets[&ptr(c)].contains(&ptr(self.sentinel)) {
+                    set.extend(after);
+                }
+            }
+            NodeShape::Choice(choices) => {
+                for c in choices {
+                    set.extend(self.visit(c, after));
+                }
+            }
+            NodeShape::Seq(ps) => {
+                let mut acc = after.clone();
+                for p in ps.iter().rev() {
+                    acc = self.visit(p, &acc);
+                }
+                set.extend(acc);
+            }
+            NodeShape::Repeat { max: Some(0), .. } => {
+                set.extend(after);
+            }
+            NodeShape::Repeat { body, min, max, .. } => {
+                let mut after_body = after.clone();
+                // The body can be followed by another round of itself, unless it runs at most once.
+                if *max != Some(1) {
+                    let body_first = first(
+                        body,
+                        self.first_sets,
+                        self.nullable_parsers,
+                        ptr(self.sentinel),
+                    );
+                    after_body.extend(body_first.difference(self.nullable_parsers));
+                }
+                set.extend(self.visit(body, &after_body));
+                if *min == 0 {
+                    set.extend(after);
+                }
+            }
+            NodeShape::Lookahead(p) => {
+                set.extend(self.visit(p, after));
+            }
+        }
+        set
+    }
+}
 
 /// Computes the follow set of every parser in `parsers`: the terminals that can come right after
 /// it, plus `sentinel` if the input can end after it. Only `root` starts out followed by the end.
 /// Iterates to a fixed point, like the first sets it is built from.
 pub(crate) fn compute_follow_sets(
+    shapes: &HashMap<PtrKey, NodeShape>,
     root: &Rc<dyn ParserNode>,
     parsers: &[Rc<dyn ParserNode>],
     first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
@@ -31,75 +109,19 @@ pub(crate) fn compute_follow_sets(
         }
         follow_sets.insert(ptr(p), p_follow_set);
     }
-    loop {
-        let mut changed: bool = false;
+    let mut finder = FollowFinder {
+        first_sets,
+        follow_sets,
+        nullable_parsers,
+        sentinel,
+        changed: true,
+    };
+    while finder.changed {
+        finder.changed = false;
         for p in parsers {
-            changed |= expand_follow_set(p, &mut follow_sets, first_sets, nullable_parsers);
-        }
-        if !changed {
-            break;
+            let after = finder.follow_sets[&ptr(p)].clone();
+            finder.visit(&shapes[&ptr(p)], &after);
         }
     }
-    follow_sets
-}
-
-/// Grows the follow sets of `parser`'s children from `parser`'s own follow set and its children's
-/// first sets. Returns whether any set grew.
-fn expand_follow_set(
-    parser: &Rc<dyn ParserNode>,
-    follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
-    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    nullable: &HashSet<PtrKey>,
-) -> bool {
-    if let Some(steps) = follow_steps(parser) {
-        expand_follow_set_of_sequence(parser, &steps, follow_sets, first_sets, nullable)
-    } else {
-        inherit_follow_set(parser, follow_sets)
-    }
-}
-
-/// Each step's parser is followed by the first sets of the steps after it, up to and including the
-/// first one that must run and can't match empty; if there is none, it is also followed by whatever
-/// follows `parser` itself.
-fn expand_follow_set_of_sequence(
-    parser: &Rc<dyn ParserNode>,
-    steps: &[SequenceStep],
-    follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
-    first_sets: &HashMap<PtrKey, HashSet<PtrKey>>,
-    nullable: &HashSet<PtrKey>,
-) -> bool {
-    // Copied, because a child can be the parser itself (a self-referencing rule).
-    let parent: Vec<PtrKey> = follow_sets[&ptr(parser)].iter().copied().collect();
-    let mut changed = false;
-    for (i, step) in steps.iter().enumerate() {
-        let mut following: Vec<PtrKey> = Vec::new();
-        let mut reaches_end = true;
-        for next in &steps[i + 1..] {
-            let next_first = &first_sets[&ptr(&next.parser)];
-            following.extend(next_first.iter().filter(|k| !nullable.contains(k)));
-            if !next.optional && !next_first.iter().any(|k| nullable.contains(k)) {
-                reaches_end = false;
-                break;
-            }
-        }
-        if reaches_end {
-            changed |= add_all(follow_sets, ptr(&step.parser), parent.iter().copied());
-        }
-        changed |= add_all(follow_sets, ptr(&step.parser), following);
-    }
-    changed
-}
-
-/// Every child is followed by whatever follows `parser` (a choice, a wrapper, a reference, ...).
-fn inherit_follow_set(
-    parser: &Rc<dyn ParserNode>,
-    follow_sets: &mut HashMap<PtrKey, HashSet<PtrKey>>,
-) -> bool {
-    // Copied, because a child can be the parser itself (a self-referencing rule).
-    let parent: Vec<PtrKey> = follow_sets[&ptr(parser)].iter().copied().collect();
-    let mut changed = false;
-    for child in parser.children() {
-        changed |= add_all(follow_sets, ptr(&child), parent.iter().copied());
-    }
-    changed
+    finder.follow_sets
 }

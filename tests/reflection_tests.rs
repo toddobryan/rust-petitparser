@@ -801,6 +801,55 @@ fn follow_set_separated_trailing_required() {
 }
 
 #[gtest]
+fn follow_set_separated_running_once() {
+    // Not in dart, which ignores `max`: a single element has no separator after it unless a trailing
+    // one is required, and then nothing but the rest of the input follows that separator.
+    for (trailing, after_element, after_separator) in [
+        (Trailing::Disallowed, labels(&["z"]), labels(&[])),
+        (Trailing::Required, labels(&[","]), labels(&["z"])),
+    ] {
+        let parser: Rc<dyn ParserNode> = Rc::new(seq2(
+            char('a').times_with_sep(1, char(','), trailing),
+            char('z'),
+        ));
+        let analyzer = Analyzer::new(parser.clone());
+        let separated = parser.children()[0].children(); // [element, separator]
+        assert_that!(follow(&analyzer, &separated[0]), eq(&after_element));
+        assert_that!(follow(&analyzer, &separated[1]), eq(&after_separator));
+    }
+}
+
+#[gtest]
+fn follow_set_separated_nullable_element_running_twice() {
+    // Not in dart, which ignores `max`: there's only one separator, so it can't follow itself, even
+    // though the element after it can match empty.
+    let parser: Rc<dyn ParserNode> = Rc::new(seq2(
+        char('a')
+            .opt()
+            .times_with_sep(2, char(','), Trailing::Disallowed),
+        char('z'),
+    ));
+    let analyzer = Analyzer::new(parser.clone());
+    let separated = parser.children()[0].children(); // [element, separator]
+    assert_that!(follow(&analyzer, &separated[0]), eq(&labels(&[",", "z"])));
+    assert_that!(follow(&analyzer, &separated[1]), eq(&labels(&["a", "z"])));
+}
+
+#[gtest]
+fn follow_set_repeater_that_never_runs() {
+    // Not in dart: with max 0 nothing follows the delegate, and what comes before the repeater is
+    // followed by what comes after it.
+    let parser: Rc<dyn ParserNode> = Rc::new(seq3(char('x'), char('a').rep(0, Some(0)), char('z')));
+    let analyzer = Analyzer::new(parser.clone());
+    let children = parser.children(); // [x, repeater, z]
+    assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["z"])));
+    assert_that!(
+        follow(&analyzer, &children[1].children()[0]),
+        eq(&labels(&[]))
+    );
+}
+
+#[gtest]
 fn follow_set_repeater_running_at_most_once() {
     // Not in dart: with max 1 the delegate isn't followed by itself.
     let parser: Rc<dyn ParserNode> = Rc::new(char('a').rep(0, Some(1)));

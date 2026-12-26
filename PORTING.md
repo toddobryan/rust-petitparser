@@ -77,7 +77,10 @@ Replace this section at the end of each session.
     - [x] Compute cycle children from it, and delete `sequence_steps`. Checked against the old
       version the same way. They differ only for a repeat with a `max` of 0, which never runs its
       body.
-    - [ ] Compute follow sets from it, and delete `follow_steps` and `SequenceStep`
+    - [x] Compute follow sets from it, and delete `follow_steps` and `SequenceStep`. Checked against
+      the old version the same way. They differ only for a repeat with a `max` of 0, and for a
+      separated list with a `max` of 1, or of 2 if its element is nullable: the old version treated
+      every separated list as `d s d s d`.
     - [ ] Make `And` and `Not` a `Lookahead`. `char('a').and().star()` panics when it matches, and
       `rule = !x rule` recurses forever, and no lint reports either one, because the analyzer
       thinks a lookahead consumes what its delegate does.

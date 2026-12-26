@@ -8,91 +8,12 @@ use std::{
 
 use crate::{
     core::node::{NodeKind, ParserNode},
-    parser::repeater::separated::Trailing,
     reflection::analyzer::PtrKey,
 };
-
-/// One step of a parser that runs its children in order (see [`follow_steps`]).
-pub(crate) struct SequenceStep {
-    pub parser: Rc<dyn ParserNode>,
-    /// The step may run zero times, so the next step can come first even if `parser` itself can't
-    /// match empty.
-    pub optional: bool,
-}
-
-impl SequenceStep {
-    fn required(parser: Rc<dyn ParserNode>) -> Self {
-        SequenceStep {
-            parser,
-            optional: false,
-        }
-    }
-
-    fn optional(parser: Rc<dyn ParserNode>) -> Self {
-        SequenceStep {
-            parser,
-            optional: true,
-        }
-    }
-}
-
-/// The steps `parser` runs in order, for follow-set analysis, or `None` if its children are simply
-/// followed by whatever follows `parser`. A part that can repeat is listed more than once, which is
-/// how the analysis learns what can follow it on the next round.
-pub(crate) fn follow_steps(parser: &Rc<dyn ParserNode>) -> Option<Vec<SequenceStep>> {
-    match parser.kind() {
-        NodeKind::Trim => {
-            let [before, delegate, after] = trim_parts(parser);
-            Some(vec![
-                SequenceStep::optional(before.clone()),
-                SequenceStep::optional(before),
-                SequenceStep::required(delegate),
-                SequenceStep::optional(after.clone()),
-                SequenceStep::optional(after),
-            ])
-        }
-        NodeKind::SeparatedListRepeating { trailing, .. } => {
-            let [delegate, separator] = separated_parts(parser);
-            let mut steps = vec![
-                SequenceStep::required(delegate.clone()),
-                SequenceStep::required(separator.clone()),
-                SequenceStep::required(delegate.clone()),
-                SequenceStep::required(separator.clone()),
-                SequenceStep::required(delegate),
-            ];
-            // Dart has no trailing separators, so its steps always end with an element.
-            match trailing {
-                Trailing::Disallowed => (),
-                Trailing::Allowed => steps.push(SequenceStep::optional(separator)),
-                Trailing::Required => steps.push(SequenceStep::required(separator)),
-            }
-            Some(steps)
-        }
-        // A repeater that runs at most once can't be followed by its own delegate.
-        NodeKind::PossessiveRepeating { max: Some(1), .. }
-        | NodeKind::GreedyRepeating { max: Some(1), .. }
-        | NodeKind::LazyRepeating { max: Some(1), .. } => Some(each_child_once(parser)),
-        _ if is_sequence(parser) => Some(each_child_once(parser)),
-        // [delegate, delegate, limit?]: the delegate can be followed by itself.
-        _ if is_repeating(parser) => {
-            let mut steps = each_child_once(parser);
-            steps.insert(0, SequenceStep::required(steps[0].parser.clone()));
-            Some(steps)
-        }
-        _ => None,
-    }
-}
 
 pub(crate) fn trim_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>; 3] {
     let Ok(parts) = parser.children().try_into() else {
         unreachable!("Trim should always have three children")
-    };
-    parts
-}
-
-fn separated_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>; 2] {
-    let Ok(parts) = parser.children().try_into() else {
-        unreachable!("SeparatedListRepeating should always have two children")
     };
     parts
 }
@@ -104,15 +25,9 @@ pub(crate) fn limited_parts(parser: &Rc<dyn ParserNode>) -> [Rc<dyn ParserNode>;
     parts
 }
 
-fn each_child_once(parser: &Rc<dyn ParserNode>) -> Vec<SequenceStep> {
-    let children = parser.children();
-    children.into_iter().map(SequenceStep::required).collect()
-}
-
 /// A parser that runs each of its `children()` exactly once, in order: our stand-in for dart's
 /// `SequentialParser` marker. `Trim` and the separated repeater carry that marker in dart but are
-/// left out here, because some of their children can run zero times or repeat; [`follow_steps`]
-/// handles them separately.
+/// left out here, because some of their children can run zero times or repeat.
 pub(crate) fn is_sequence(parser: &Rc<dyn ParserNode>) -> bool {
     matches!(parser.kind(), NodeKind::Seq | NodeKind::Skip)
 }
