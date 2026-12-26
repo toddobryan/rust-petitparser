@@ -205,7 +205,7 @@ fn token_accessors_across_mixed_line_endings() {
 
     let expected_ends: Vec<usize> = (1..15).collect();
     assert_that!(
-        &tokens.iter().map(|t| t.end).collect::<Vec<_>>(),
+        &tokens.iter().map(|t| t.end()).collect::<Vec<_>>(),
         eq(&expected_ends)
     );
 
@@ -273,7 +273,7 @@ fn token_join_normal() {
     let expected_values: Vec<char> = buffer.chars().collect();
     assert_that!(joined.value, eq(&expected_values));
     assert_that!(joined.start(), eq(0));
-    assert_that!(joined.end, eq(buffer.chars().count()));
+    assert_that!(joined.end(), eq(buffer.chars().count()));
 }
 
 #[gtest]
@@ -286,7 +286,7 @@ fn token_join_reverse_order() {
     expected_values.reverse();
     assert_that!(joined.value, eq(&expected_values));
     assert_that!(joined.start(), eq(0));
-    assert_that!(joined.end, eq(buffer.chars().count()));
+    assert_that!(joined.end(), eq(buffer.chars().count()));
 }
 
 #[gtest]

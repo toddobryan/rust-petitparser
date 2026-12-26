@@ -2,12 +2,13 @@ use crate::core::context::{Context, HasContext, check_position};
 use crate::core::location::{TextLocation, location_at};
 use std::cmp::{max, min};
 use std::fmt::{Debug, Display};
+use std::ops::Range;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token<T> {
     pub value: T,
     pub context: Context,
-    pub end: usize,
+    end: usize,
 }
 
 impl<T> Token<T> {
@@ -30,6 +31,14 @@ impl<T> Token<T> {
 
     pub fn start(&self) -> usize {
         self.context.position()
+    }
+
+    pub fn end(&self) -> usize {
+        self.end
+    }
+
+    pub fn range(&self) -> Range<usize> {
+        self.start()..self.end
     }
 
     pub fn input(&self) -> &[char] {
