@@ -1,6 +1,7 @@
 use googletest::prelude::*;
 use rust_petitparser::prelude::*;
 use std::cell::Cell;
+use std::fmt::Debug;
 use std::rc::Rc;
 
 fn keep(_: &Rc<dyn ParserNode>) -> Action {
@@ -103,6 +104,42 @@ fn transforming_a_transformed_parser() {
     assert_that!(value(second.parse("(a)")), some(eq('a')));
 }
 
+/// `Transformed` is the same node as its root, so the handler is asked about the two of them once. If
+/// it were asked twice, tracing a transformed parser would report its root twice.
+#[gtest]
+fn transforming_a_transformed_parser_visits_its_root_once() {
+    let pair: Rc<dyn Parser<(char, char)>> = Rc::new(seq2(char('a'), char('b')));
+    let first: Rc<dyn Parser<(char, char)>> = Rc::new(transform(&pair, keep));
+    let calls = Cell::new(0);
+    let second = transform(&first, |node| {
+        if matches!(node.kind(), NodeKind::Seq) {
+            calls.set(calls.get() + 1);
+        }
+        Action::Keep
+    });
+    assert_that!(calls.get(), eq(1));
+    assert_that!(value(second.parse("ab")), some(eq(('a', 'b'))));
+}
+
+/// The analyzer finds the parts of some kinds by their position, so `Transformed`, which has its
+/// root's `kind()`, needs its root's children too.
+#[gtest]
+fn analyzing_a_transformed_parser() {
+    fn titles(parser: Rc<dyn ParserNode>) -> Vec<String> {
+        let issues = linter(parser, ALL_LINTER_RULES);
+        issues.into_iter().map(|issue| issue.title).collect()
+    }
+    fn check<T: Debug + 'static>(original: impl Parser<T>, children: usize, nullable: bool) {
+        let original: Rc<dyn Parser<T>> = Rc::new(original);
+        let copy: Rc<dyn ParserNode> = Rc::new(transform(&original, keep));
+        assert_that!(copy.children().len(), eq(children));
+        assert_that!(Analyzer::new(copy.clone()).is_nullable(&copy), eq(nullable));
+        assert_that!(titles(copy), eq(&titles(original)));
+    }
+    check(char('a').trim(), 3, false); // before, delegate, after
+    check(any().star_greedy(char('b')), 2, true); // delegate, limit
+}
+
 /// Two `Rc`s around one parser have its identity, so the handler sees it once, and the copy has
 /// one node where the original had two wrappers.
 #[gtest]
@@ -120,7 +157,7 @@ fn wrappers_of_one_parser_become_one_node() {
     assert_that!(value(copy.parse("aa")), some(eq(('a', 'a'))));
 
     let copy: Rc<dyn ParserNode> = Rc::new(copy);
-    let kids = copy.children()[0].children();
+    let kids = copy.children();
     assert!(Rc::ptr_eq(&kids[0], &kids[1]), "one node, used twice");
     // A leaf's `rebuild` returns the leaf, so it's `a` itself.
     assert_that!(kids[0].identity(), eq(a.identity()));

@@ -569,7 +569,7 @@ Dart has these, but the plan didn't list them. Todd agreed to them on 2026-12-21
   - Tests: `choice_parser_rejects_a_single_choice` and `choice_parser_rejects_an_empty_vec`
     (`tests/combinator_tests.rs:534-544`) change to match.
 
-- [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
+- [x] Let each parser describe how it runs its children, in place of `sequence_steps` and
   `follow_steps`
   - `children()` is a flat list, so the analyzer has to know from outside how each kind of parser
     runs its children. A kind nobody added a case for is silently treated as a choice, as happened

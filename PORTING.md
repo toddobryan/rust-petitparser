@@ -1,8 +1,8 @@
 # Plan
 
-## Where we left off (2026-12-23)
+## Where we left off (2026-12-25)
 
-All 1630 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
+All 1651 tests pass. The 7.3.0 port is finished; its checklist, the bugs we found in our own code
 then, and what we left out ("Not in this plan") are in [docs/porting-7.3.0.md](docs/porting-7.3.0.md).
 
 Every example from dart-petitparser-examples is now at `v7.3.0` ([docs/examples.md](docs/examples.md)):
@@ -13,7 +13,11 @@ Dart's `True`, `Value` and `Conjunction` apart; lisp, regexp, markdown and pytho
 Default messages now quote in backticks, not Dart's double quotes (Todd decided 2026-12-23), which
 also fixed `only_if`'s doubled quotes ([docs/features.md](docs/features.md)).
 
-Next: the `NodeShape` item below (Todd chose it on 2026-12-24), then "Before publishing 0.1.0".
+The `NodeShape` item below is finished (2026-12-25): each parser describes how it runs its children,
+and the analyzer computes everything but `always_succeeds` from that. `HasChildren` is now
+`ParserNode`, `ParserKind` is `NodeKind`, and both are in `src/core/node.rs`.
+
+Next: "Before publishing 0.1.0", below.
 
 Decisions for Todd:
 - Whether the `FnWithText`/`func!` rewrite ([docs/ideas.md](docs/ideas.md)) goes in 0.1.0. It breaks
@@ -40,7 +44,7 @@ Replace this section at the end of each session.
 
 ## Open items
 
-- [ ] Let each parser describe how it runs its children, in place of `sequence_steps` and
+- [x] Let each parser describe how it runs its children, in place of `sequence_steps` and
   `follow_steps`
   - `children()` is a flat list, so the analyzer has to know from outside how each kind of parser
     runs its children. A kind nobody added a case for is silently treated as a choice, as happened
@@ -87,8 +91,9 @@ Replace this section at the end of each session.
       because the analyzer thought a lookahead consumes what its delegate does.
     - [x] Find the nullable parsers separately (`nullable.rs`), so that the sentinel in a first set
       means only "look past this". `&y` is nullable, but `&y z` starts with `{y}`, not `{y, z}`.
-    - [ ] Fix `Transformed` (`src/reflection/transform.rs`): its `kind()` is the root's but its only
-      child is the root, so `Analyzer::new` panics on the result of transforming a `Trim`
+    - [x] Fix `Transformed` (`src/reflection/transform.rs`): its `kind()` was the root's but its only
+      child was the root, so `Analyzer::new` panicked on the result of transforming a `Trim`. It
+      passes `shape()` and `identity()` through to the root too now.
 
 - [ ] Before publishing 0.1.0 (checked 2026-12-24 from a separate crate)
   - [ ] License: upstream is MIT, so a port has to keep Lukas Renggli's copyright notice. Add a

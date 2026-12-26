@@ -191,7 +191,7 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
   where `Rc<dyn Parser<Ti>>` is upcast to `Rc<dyn ParserNode>` by **trait upcasting** (stable Rust
   1.86+). **Never use `self.delegate.shape()`** for a delegate: it type-checks, but it describes what's
   inside the delegate and drops the delegate from the graph. Forward `shape()` only where the parser
-  stands in for another, as `Rc` and `ExpressionParser` do.
+  stands in for another, as `Rc`, `ExpressionParser` and `Transformed` do.
 - `children()` is a provided method, the parsers in the shape from left to right, a `Repeat`'s body
   before its separator. Don't override it. The lints and `parsers_equal` rely on the positions
   (`SkipParser` → before/delegate/after; repeaters → delegate, then limit or separator).
@@ -212,9 +212,9 @@ cannot be eliminated, only made mandatory (which is what gives universal linter 
   [docs/debug-tools.md](docs/debug-tools.md)). It has no default: a leaf returns `self`, and anything with
   children returns a new instance built from `r.transformed(&child)` for each child.
   `TabularDefinition::rebuild` is the template.
-- The **linter rules themselves are NOT built yet** — this is only the `children()` reflection
-  foundation that unblocks them (dart's `linter_rules.dart`: unresolved-settable, nullable/unbounded
-  repeater, left-recursion, unreachable-choice-alternative, …).
+- The analyzer (`src/reflection/`) computes its nullable parsers and its first, cycle and follow sets
+  from `shape()` alone, and the linter rules in `linter_rules.rs` (`ALL_LINTER_RULES`) use those and
+  `kind()`; see [docs/linter.md](docs/linter.md).
 
 ## Key Design Decisions
 - `Parser<T>` is generic over `T` (not an associated type), and carries supertraits:
@@ -365,7 +365,7 @@ hit the compiler error cold):
   `regexp/` (a regular expression parser and NFA engine) + `markdown/` (a grammar that builds an
   AST, an HTML renderer and a highlighter) + `python/` (a grammar that builds an AST, with
   indentation-based suites)
-- 1630 tests passing (2026-12-23) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
+- 1651 tests passing (2026-12-25) — includes `bibtex::parser_tests::scg_bib_size_and_round_trip`, which makes a real network
   call (fetches ~9600-entry `scg.bib` from GitHub) on every test run, by deliberate choice
   (~3s, judged worth it for the coverage; not `#[ignore]`d), and
   `dart::parser_tests::parses_the_dart_grammar_source`, which fetches the Dart grammar's eight

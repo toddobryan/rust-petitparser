@@ -153,10 +153,11 @@ be reused. Only original nodes are keys.
 **`transform`** makes a `Rebuilder` with `handler: &handler`, calls `transformed(root)`, and returns
 `Transformed { root, owners: r.settables.into_values().collect() }`.
 
-**`Transformed<T>`** behaves like `ExpressionParser` (`src/expression/build.rs:105`): `parse_on` and
-`fast_parse_on` pass through to `root`; `children()` is `vec![self.root.clone()]`, which keeps the
-same pointer on every call, as the analyzer needs; `kind()` is `self.root.kind()`; and `rebuild` is
-`r.transformed(&self.root)`. Write `Debug` by hand to print only `root`. Without `owners`, every
+**`Transformed<T>`** stands in for its root, as an `Rc` does: `parse_on`, `fast_parse_on`, `kind()`,
+`shape()` and `identity()` all pass through to `root`, so the two are one node (since 2026-12-25;
+before, `root` was its only child, and the analyzer panicked on a `Transformed` whose root was a
+`Trim`). `rebuild` is `Rc::clone(&self.root).rebuild(r)`, not `r.transformed(&self.root)`, which would
+ask the handler about the same node twice and hook the root twice. Write `Debug` by hand to print only `root`. Without `owners`, every
 rule reached only through a `.borrow()` would be dropped as soon as `transform` returned, and the
 first parse would panic with "SettableParser owner dropped", the same bug `ExpressionBuilder::build` had.
 
