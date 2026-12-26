@@ -127,7 +127,7 @@ fn collect_reachable(
             min,
             max: _,
         } => collect_reachable(body, first_sets, sentinel, children) || *min == 0,
-        NodeShape::Lookahead(p) => {
+        NodeShape::PositiveLookahead(p) | NodeShape::NegativeLookahead(p) => {
             collect_reachable(p, first_sets, sentinel, children);
             true
         }

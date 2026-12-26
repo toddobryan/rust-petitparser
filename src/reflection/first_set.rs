@@ -63,11 +63,12 @@ pub(crate) fn first(
             }
             set
         }
-        NodeShape::Lookahead(limit) => {
-            let mut set = first(limit, first_sets, nullable_parsers, sentinel);
+        NodeShape::PositiveLookahead(expected) => {
+            let mut set = first(expected, first_sets, nullable_parsers, sentinel);
             set.insert(sentinel);
             set
         }
+        NodeShape::NegativeLookahead(_) => HashSet::from([sentinel]),
     }
 }
 

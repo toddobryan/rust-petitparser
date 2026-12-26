@@ -324,7 +324,8 @@ impl LinterRule for OverlappingChoice {
                 let first_i = analyzer.first_set(child_i);
                 for (j, child_j) in children.iter().enumerate().skip(i + 1) {
                     let first_j = analyzer.first_set(child_j);
-                    if is_parser_iterable_equal(&first_i, &first_j) {
+                    // A negative lookahead has nothing it can start with, so nothing to overlap.
+                    if !first_i.is_empty() && is_parser_iterable_equal(&first_i, &first_j) {
                         issues.push(LinterIssue {
                             title: self.title().to_string(),
                             severity: self.severity(),

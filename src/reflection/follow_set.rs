@@ -82,8 +82,12 @@ impl<'a> FollowFinder<'a> {
                     set.extend(after);
                 }
             }
-            NodeShape::Lookahead(p) => {
+            NodeShape::PositiveLookahead(p) => {
                 set.extend(self.visit(p, after));
+            }
+            NodeShape::NegativeLookahead(p) => {
+                self.visit(p, after);
+                set.extend(after);
             }
         }
         set

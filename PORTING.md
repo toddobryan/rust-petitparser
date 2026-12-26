@@ -54,7 +54,8 @@ Replace this section at the end of each session.
   - Dart still has both functions in 7.3.0. If this works well here, propose it upstream.
   - **Hints (2026-12-24).** In `src/core/node.rs`, beside `NodeKind`, and exported from the prelude:
     `Leaf { nullable: bool }`, `Child(Rc<dyn ParserNode>)`, `Seq(Vec<NodeShape>)`,
-    `Choice(Vec<NodeShape>)`, `Lookahead(Box<NodeShape>)` and
+    `Choice(Vec<NodeShape>)`, `PositiveLookahead(Box<NodeShape>)`,
+    `NegativeLookahead(Box<NodeShape>)` and
     `Repeat { body: Box<NodeShape>, separator: Option<(Box<NodeShape>, Trailing)>, min, max }`.
   - `fn shape(&self) -> NodeShape` on `ParserNode` has no default, so a parser can't forget it. That's
     why it goes in before 0.1.0: adding a required method later breaks every custom parser.
@@ -81,9 +82,9 @@ Replace this section at the end of each session.
       the old version the same way. They differ only for a repeat with a `max` of 0, and for a
       separated list with a `max` of 1, or of 2 if its element is nullable: the old version treated
       every separated list as `d s d s d`.
-    - [ ] Make `And` and `Not` a `Lookahead`. `char('a').and().star()` panics when it matches, and
-      `rule = !x rule` recurses forever, and no lint reports either one, because the analyzer
-      thinks a lookahead consumes what its delegate does.
+    - [x] Make `And` a `PositiveLookahead` and `Not` a `NegativeLookahead`. `char('a').and().star()`
+      panics when it matches, and `rule = !x rule` recurses forever, and no lint reported either one,
+      because the analyzer thought a lookahead consumes what its delegate does.
     - [ ] Fix `Transformed` (`src/reflection/transform.rs`): its `kind()` is the root's but its only
       child is the root, so `Analyzer::new` panics on the result of transforming a `Trim`
 

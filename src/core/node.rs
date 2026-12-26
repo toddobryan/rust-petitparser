@@ -318,7 +318,10 @@ pub enum NodeShape {
         min: usize,
         max: Option<usize>,
     },
-    Lookahead(Box<NodeShape>),
+    /// Succeeds if the body does, without consuming input.
+    PositiveLookahead(Box<NodeShape>),
+    /// Succeeds if the body fails, without consuming input.
+    NegativeLookahead(Box<NodeShape>),
 }
 
 impl NodeShape {
@@ -355,7 +358,9 @@ impl NodeShape {
                     separator.collect_children(children);
                 }
             }
-            NodeShape::Lookahead(body) => body.collect_children(children),
+            NodeShape::PositiveLookahead(body) | NodeShape::NegativeLookahead(body) => {
+                body.collect_children(children)
+            }
         }
     }
 
@@ -367,7 +372,12 @@ impl NodeShape {
             NodeShape::Leaf { .. } | NodeShape::Child(_) => self,
             NodeShape::Seq(parts) => NodeShape::Seq(all(parts)),
             NodeShape::Choice(parts) => NodeShape::Choice(all(parts)),
-            NodeShape::Lookahead(body) => NodeShape::Lookahead(Box::new(body.unrolled())),
+            NodeShape::PositiveLookahead(body) => {
+                NodeShape::PositiveLookahead(Box::new(body.unrolled()))
+            }
+            NodeShape::NegativeLookahead(body) => {
+                NodeShape::NegativeLookahead(Box::new(body.unrolled()))
+            }
             NodeShape::Repeat {
                 body,
                 separator: None,
@@ -496,7 +506,8 @@ mod tests {
                 });
                 format!("{}{{{min}..{max}{separator}}}", pattern(body))
             }
-            NodeShape::Lookahead(body) => format!("&{}", pattern(body)),
+            NodeShape::PositiveLookahead(body) => format!("&{}", pattern(body)),
+            NodeShape::NegativeLookahead(body) => format!("!{}", pattern(body)),
         }
     }
 
@@ -565,7 +576,8 @@ mod tests {
         for (shape, expected) in [
             (NodeShape::Seq(vec![list(), list()]), "(L L)"),
             (NodeShape::Choice(vec![list(), list()]), "(L | L)"),
-            (NodeShape::Lookahead(Box::new(list())), "&L"),
+            (NodeShape::PositiveLookahead(Box::new(list())), "&L"),
+            (NodeShape::NegativeLookahead(Box::new(list())), "!L"),
             (NodeShape::repeat(list(), 0, Some(2)), "L{0..2}"),
             (
                 // A list of lists, whose separator is a list too.

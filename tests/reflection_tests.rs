@@ -473,6 +473,25 @@ fn first_set_limited_repeater() {
     }
 }
 
+#[gtest]
+fn first_set_lookahead() {
+    // Not in dart, which thinks a lookahead consumes what its delegate does. What a negative one
+    // looks for is what can't come next, so it isn't in the first set.
+    let and: Rc<dyn ParserNode> = Rc::new(seq2(char('a').and(), char('z')));
+    let not: Rc<dyn ParserNode> = Rc::new(seq2(char('a').not(), char('z')));
+    for (parser, lookahead_first, sequence_first) in [
+        (and, labels(&["a", ""]), labels(&["a", "z"])),
+        (not, labels(&[""]), labels(&["z"])),
+    ] {
+        let analyzer = Analyzer::new(parser.clone());
+        assert_that!(
+            first(&analyzer, &parser.children()[0]),
+            eq(&lookahead_first)
+        );
+        assert_that!(first(&analyzer, &parser), eq(&sequence_first));
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // follow-set (dart's 'follow-set' group, including the cases upstream a57b1ad adds)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -867,6 +886,25 @@ fn follow_set_limited_repeater_running_at_most_once() {
         let children = parser.children(); // [delegate, limit]
         assert_that!(follow(&analyzer, &children[0]), eq(&labels(&["b"])));
         assert_that!(follow(&analyzer, &children[1]), eq(&labels(&[""])));
+    }
+}
+
+#[gtest]
+fn follow_set_lookahead() {
+    // Both can match empty, so what comes before one is followed by what comes after it, and by the
+    // delegate of a positive one too. The delegate of a negative one is what can't come next.
+    let and: Rc<dyn ParserNode> = Rc::new(seq3(char('x'), char('a').and(), char('z')));
+    let not: Rc<dyn ParserNode> = Rc::new(seq3(char('x'), char('a').not(), char('z')));
+    for (parser, after_x) in [(and, labels(&["a", "z"])), (not, labels(&["z"]))] {
+        let analyzer = Analyzer::new(parser.clone());
+        let children = parser.children(); // [x, lookahead, z]
+        assert_that!(follow(&analyzer, &children[0]), eq(&after_x));
+        assert_that!(follow(&analyzer, &children[1]), eq(&labels(&["z"])));
+        // The lookahead's delegate is followed by whatever follows the lookahead.
+        assert_that!(
+            follow(&analyzer, &children[1].children()[0]),
+            eq(&labels(&["z"]))
+        );
     }
 }
 

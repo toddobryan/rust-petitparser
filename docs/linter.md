@@ -35,7 +35,11 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
     They differ from dart's in that they respect a repeater's `min` and `max`: with `max: Some(1)` its
     delegate isn't followed by itself, with `max: Some(0)` it never runs, and a separated list has only
     as many separators as it can use, where dart always treats it as `d s d s d`. They also know
-    about `Trailing::Allowed` and `Required`. Every `.borrow()` of a rule is its
+    about `Trailing::Allowed` and `Required`. And they know that `And` and `Not` consume nothing, where
+    dart thinks each consumes what its delegate does: both are nullable, so `NullableRepeater` and
+    `LeftRecursion` see through them, and what comes after them counts as coming next. The delegate of
+    an `And` counts as coming next too, so `&y z` starts with `{y, z}`; that of a `Not` doesn't, so
+    `!y z` starts with `{z}`. Every `.borrow()` of a rule is its
     own graph node, so a rule's follow set lives on its body (what `set` stored, `children(&owner)[0]`); the
     follow-set tests in `reflection_tests.rs` query that, and label members by `kind()` in place
     of dart's `expectTerminals`. `PtrKey = *const ()` for Rc identity.

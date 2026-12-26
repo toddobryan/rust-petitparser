@@ -18,7 +18,7 @@ impl<T: Debug + 'static, L: Debug + 'static> ParserNode for LazyRepeatingParser<
     fn shape(&self) -> NodeShape {
         NodeShape::Seq(vec![
             NodeShape::repeat(NodeShape::Child(self.delegate.clone()), self.min, self.max),
-            NodeShape::Lookahead(Box::new(NodeShape::Child(self.limit.clone()))),
+            NodeShape::PositiveLookahead(Box::new(NodeShape::Child(self.limit.clone()))),
         ])
     }
 

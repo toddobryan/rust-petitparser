@@ -811,6 +811,16 @@ fn nullable_repeater_flags_plus_of_epsilon() {
 }
 
 #[gtest]
+fn nullable_repeater_flags_repeated_lookahead() {
+    // Not in dart, which thinks a lookahead consumes what its delegate does. Each round would
+    // succeed at the same position, so these panic with "must always consume".
+    let and: Rc<dyn ParserNode> = Rc::new(char('a').and().star());
+    assert_one_issue(and, &[&NullableRepeater], "Nullable repeater");
+    let not: Rc<dyn ParserNode> = Rc::new(char('a').not().star());
+    assert_one_issue(not, &[&NullableRepeater], "Nullable repeater");
+}
+
+#[gtest]
 fn nullable_repeater_no_issue_for_star_of_char() {
     let root: Rc<dyn ParserNode> = Rc::new(char('a').star());
     assert_no_issues(root, &[&NullableRepeater]);
@@ -963,6 +973,22 @@ fn left_recursion_flags_recursion_inside_skip_with_nullable_before() {
     let titles: Vec<&str> = issues.iter().map(|i| i.title.as_str()).collect();
     assert_that!(titles, not(is_empty()));
     assert!(titles.iter().all(|t| *t == "Left recursion"), "{titles:?}");
+}
+
+#[gtest]
+fn left_recursion_flags_recursion_after_a_lookahead() {
+    // Not in dart, which thinks a lookahead consumes what its delegate does. The lookahead leaves
+    // the position alone, so s recurses without consuming input.
+    fn titles<T: Debug + 'static>(lookahead: impl Parser<T>) -> Vec<String> {
+        let mut s: SettableParser<()> = SettableParser::undefined();
+        let s_ref = s.borrow();
+        s.set(seq2(lookahead, s_ref).constant(()));
+        let issues = linter(Rc::new(s), &[&LeftRecursion]);
+        issues.into_iter().map(|i| i.title).collect()
+    }
+    assert_that!(titles(char('x').and()), not(is_empty()));
+    assert_that!(titles(char('x').not()), not(is_empty()));
+    assert_that!(titles(char('x')), is_empty());
 }
 
 #[gtest]
@@ -1581,6 +1607,13 @@ fn overlapping_choice_flags_alternatives_with_equal_first_sets() {
 fn overlapping_choice_no_issue_when_first_sets_disjoint() {
     // [char('1'), char('2'), char('3')] -- first-sets {1}, {2}, {3} are pairwise disjoint.
     let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1'), char('2'), char('3')));
+    assert_no_issues(root, &[&OverlappingChoice]);
+}
+
+#[gtest]
+fn overlapping_choice_no_issue_for_negative_lookaheads() {
+    // Neither one has anything it can start with, so their first sets are equal but don't overlap.
+    let root: Rc<dyn ParserNode> = Rc::new(choice!(char('1').not(), char('2').not()));
     assert_no_issues(root, &[&OverlappingChoice]);
 }
 

@@ -186,7 +186,8 @@ the value type: a parser's children may each produce a different `T`, so a tree-
 non-generic `dyn` handle to recurse through — this trait *cannot* be folded into `Parser<T>` and
 cannot be eliminated, only made mandatory (which is what gives universal linter support).
 - `shape()` returns a `NodeShape`: `Leaf { nullable }`, `Child`, `Seq`, `Choice`, `Repeat` (with an
-  optional separator) or `Lookahead`. Each stored delegate goes in a `NodeShape::Child(self.delegate.clone())`,
+  optional separator), `PositiveLookahead` or `NegativeLookahead`. Each stored delegate goes in a
+  `NodeShape::Child(self.delegate.clone())`,
   where `Rc<dyn Parser<Ti>>` is upcast to `Rc<dyn ParserNode>` by **trait upcasting** (stable Rust
   1.86+). **Never use `self.delegate.shape()`** for a delegate: it type-checks, but it describes what's
   inside the delegate and drops the delegate from the graph. Forward `shape()` only where the parser

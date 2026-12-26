@@ -14,7 +14,7 @@ pub struct AndParser<T> {
 
 impl<T: Debug + 'static> ParserNode for AndParser<T> {
     fn shape(&self) -> NodeShape {
-        NodeShape::Child(self.delegate.clone())
+        NodeShape::PositiveLookahead(Box::new(NodeShape::Child(self.delegate.clone())))
     }
 
     fn kind(&self) -> NodeKind<'_> {
@@ -58,7 +58,7 @@ pub struct NotParser<T> {
 
 impl<T: Debug + 'static> ParserNode for NotParser<T> {
     fn shape(&self) -> NodeShape {
-        NodeShape::Child(self.delegate.clone())
+        NodeShape::NegativeLookahead(Box::new(NodeShape::Child(self.delegate.clone())))
     }
 
     fn kind(&self) -> NodeKind<'_> {
