@@ -218,6 +218,12 @@ impl Parser<char> for CharParser {
         }
     }
 
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        let pos = context.position();
+        let c = *context.buffer().get(pos)?;
+        self.kind.matches(c).then_some(pos + 1)
+    }
+
     fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<char>> {
         self
     }
@@ -302,6 +308,12 @@ impl Parser<char> for PredicateCharParser {
         } else {
             context.failure(self.message_for(Some(c)))
         }
+    }
+
+    fn fast_parse_on(&self, context: &Context) -> Option<usize> {
+        let pos = context.position();
+        let c = *context.buffer().get(pos)?;
+        (self.test.f)(c).then_some(pos + 1)
     }
 
     fn rebuild(self: Rc<Self>, _r: &mut Rebuilder<'_>) -> Rc<dyn Parser<char>> {
