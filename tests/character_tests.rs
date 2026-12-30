@@ -1151,3 +1151,21 @@ fn regex_bare_constructor_builds_default_message() {
     let failure = p.parse("a").unwrap_err();
     assert_that!(failure.message, eq(r"regex `\d+` to match"));
 }
+
+// The macros above check the fast path from position 0; this one also starts past it.
+#[gtest]
+fn char_parsers_fast_parse_on_any_position() {
+    let context = |position| Context::new("日1a", position);
+
+    let char_parser = digit();
+    expect_that!(char_parser.fast_parse_on(&context(0)), none());
+    expect_that!(char_parser.fast_parse_on(&context(1)), some(eq(2)));
+    expect_that!(char_parser.fast_parse_on(&context(2)), none());
+    expect_that!(char_parser.fast_parse_on(&context(3)), none());
+
+    let predicate_parser = char_if(|c| c == '1', "one");
+    expect_that!(predicate_parser.fast_parse_on(&context(0)), none());
+    expect_that!(predicate_parser.fast_parse_on(&context(1)), some(eq(2)));
+    expect_that!(predicate_parser.fast_parse_on(&context(2)), none());
+    expect_that!(predicate_parser.fast_parse_on(&context(3)), none());
+}
