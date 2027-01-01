@@ -153,3 +153,23 @@ are still in CLAUDE.md, and [design.md](design.md) keeps the storage model's his
   means `join` doesn't actually need `T: Clone` at all, and an earlier draft that collected into
   a `Vec<Token<T>>` and cloned out of it broke `Token::new` for every other caller by putting the
   bound on the whole block instead.)
+
+  **Idea (2026-12-31, nothing tried): parse a text whose positions start at an offset.** Someone who
+  puts several texts together (files, or a REPL's program and entries) can give each one its own range of
+  positions, so that a position alone says which text it's in. Today every parse starts at 0, so
+  they have to walk the finished tree and move every position in it. It's easy to miss one that's inside a
+  value instead of a node's own span, such as the place of a bad escape in a string. With a
+  `start_offset` here, `token.range()` would be right from the start.
+  - **What's in the way:** `Context::position()` is both the position that's reported and the index
+    into `buffer()`. `Context::new(input, position)` doesn't help: its `position` is an index too.
+  - **Smaller version, probably the one to try:** `position()` stays the index, so parsers that people wrote
+    themselves with `buffer()[position()]` still work. `Context` also carries `start_offset`, 0 by
+    default, and only what's reported adds it: `Token`'s `start()`, `end()` and `range()`, the
+    `position()` parser, and a failure's position. `Token::input()`, `length()`, `join` and the
+    locations need the index, so check each use of `start()` and `end()` inside the crate.
+  - **To decide:** what a failure offers, since its `context.position()` would still be the index;
+    and whether lines and columns stay relative to the one text (probably, since that's what people
+    want to read).
+  - **Without any change:** put the texts in one string and use
+    `parse_on(&Context::new(&all, start))`. The positions are then right, but only the last text ends where the
+    input does, every parse copies all of them, and lines count from the first text.
